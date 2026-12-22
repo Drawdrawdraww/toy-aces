@@ -1,0 +1,592 @@
+// Toy Aces: game loop, controls, camera, HUD, bots and multiplayer glue.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { buildWorld, ROOM } from './world.js';
+import { Plane, COLORS, PLANE_RADIUS } from './plane.js';
+import { FX } from './fx.js';
+import { Net, makeCode } from './net.js';
+import { setAniso } from './textures.js';
+import { Sound } from './sound.js';
+
+const $ = id => document.getElementById(id);
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+if (isTouch) document.body.classList.add('touch');
+
+// ---------- settings ----------
+const store = { get(k, d) { try { const v = localStorage.getItem('toyaces.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('toyaces.' + k, JSON.stringify(v)); } catch (e) { } } };
+const params = new URLSearchParams(location.search);
+const settings = {
+  name: store.get('name', 'Pilot ' + Math.floor(Math.random() * 90 + 10)),
+  color: store.get('color', COLORS[Math.floor(Math.random() * COLORS.length)]),
+  quality: params.get('q') || store.get('quality', isTouch ? 'medium' : 'high'),
+  assist: store.get('assist', true), invert: store.get('invert', false), sound: store.get('sound', true),
+};
+const Q = settings.quality;
+
+// ---------- renderer ----------
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q === 'low', powerPreference: 'high-performance' });
+const maxPR = Q === 'high' ? 2 : Q === 'medium' ? 1.5 : 1;
+let pixelRatio = Math.min(window.devicePixelRatio || 1, maxPR);
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = Q === 'low' ? 1.1 : 1.25;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = Q !== 'low'; renderer.shadowMap.type = Q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+setAniso(Math.min(renderer.capabilities.getMaxAnisotropy(), Q === 'high' ? 16 : 4));
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog('#cfdcea', 30, 95);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.02, 200);
+camera.position.set(5, 2.5, 4);
+
+$('load-msg').textContent = 'Building the house…';
+await new Promise(r => setTimeout(r, 30));
+const world = buildWorld(scene, Q);
+const fx = new FX(scene, Q);
+
+// environment reflections captured from the room itself
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.position.set(0, -1.6, 0); scene.updateMatrixWorld(true);
+  const env = pmrem.fromScene(scene, 0.02, 0.05, 120);
+  scene.position.set(0, 0, 0); scene.updateMatrixWorld(true);
+  scene.environment = env.texture; scene.environmentIntensity = Q === 'low' ? 0.9 : 0.85;
+  pmrem.dispose();
+}
+
+// ---------- post-processing ----------
+let composer = null, bloom = null;
+if (Q !== 'low') {
+  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: Q === 'high' ? 4 : 2 });
+  composer = new EffectComposer(renderer, rt);
+  composer.setPixelRatio(pixelRatio); composer.setSize(innerWidth, innerHeight);
+  composer.addPass(new RenderPass(scene, camera));
+  bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), Q === 'high' ? 0.4 : 0.3, 0.55, 1.1);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  composer.addPass(new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, time: { value: 0 }, hurt: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float time; uniform float hurt; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))+time)*43758.5453); }
+      void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = vUv-0.5; float v = smoothstep(0.85, 0.25, length(d*vec2(1.1,1.)));
+        c.rgb *= mix(0.72, 1.0, v); c.rgb += (h(vUv*vec2(913.,577.))-0.5)*0.025;
+        c.rgb = mix(c.rgb, vec3(0.9,0.12,0.08), hurt*(1.-v)*0.8); gl_FragColor = c; }`
+  }));
+  composer.passes[composer.passes.length - 1].renderToScreen = true;
+}
+const gradePass = composer ? composer.passes[composer.passes.length - 1] : null;
+
+function onResize() {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  if (composer) { composer.setPixelRatio(pixelRatio); composer.setSize(innerWidth, innerHeight); }
+}
+addEventListener('resize', onResize);
+
+// ---------- game state ----------
+const sound = new Sound(); sound.enabled = settings.sound;
+const net = new Net();
+const planes = new Map(); // id -> Plane
+let me = null, mode = null; // 'solo' | 'host' | 'client'
+let camMode = 0, now = 0, inGame = false, hurt = 0;
+const BULLET_SPEED = 16, DMG = 7, FIRE_INTERVAL = 0.085;
+const BOT_NAMES = ['Biscuit', 'Pickles', 'Noodle', 'Waffles', 'Sprout', 'Toffee', 'Pepper'];
+let botCount = 0;
+
+function addPlane(id, name, color, { bot = false, owner = null } = {}) {
+  let p = planes.get(id);
+  if (p) { p.name = name; return p; }
+  p = new Plane(id, name, color, Q); p.bot = bot; p.owner = owner; scene.add(p.mesh); planes.set(id, p);
+  return p;
+}
+function removePlane(id) { const p = planes.get(id); if (!p) return; scene.remove(p.mesh); planes.delete(id); }
+const ownsPlane = p => p === me || (p.bot && (mode === 'host' || mode === 'solo'));
+
+function spawnPoint(p) {
+  let best = world.spawns[0], bestD = -1;
+  for (const s of world.spawns) {
+    let d = 99; for (const o of planes.values()) if (o !== p && o.alive) d = Math.min(d, o.pos.distanceTo(s));
+    d += Math.random() * 1.5; if (d > bestD) { bestD = d; best = s; }
+  }
+  return best;
+}
+function respawn(p) { p.spawn(spawnPoint(p), world.center); }
+
+// ---------- controls ----------
+const keys = new Set();
+const input = { pitch: 0, roll: 0, yaw: 0, throttleDelta: 0, fire: false };
+const mouse = { x: 0, y: 0, locked: false, down: false };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  keys.add(e.code);
+  if (e.code === 'KeyC' && inGame) camMode = (camMode + 1) % 2;
+  if (e.code === 'Tab' && inGame) { e.preventDefault(); toggle('board', true); }
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Tab') toggle('board', false); });
+addEventListener('blur', () => keys.clear());
+canvas.addEventListener('click', () => { if (inGame && !isTouch && !mouse.locked) canvas.requestPointerLock?.()?.catch?.(() => { }); sound.unlock(); });
+document.addEventListener('pointerlockchange', () => { mouse.locked = document.pointerLockElement === canvas; mouse.x = mouse.y = 0; });
+document.addEventListener('mousemove', e => { if (!mouse.locked) return; mouse.x = THREE.MathUtils.clamp(mouse.x + e.movementX / 220, -1, 1); mouse.y = THREE.MathUtils.clamp(mouse.y + e.movementY / 220, -1, 1); });
+document.addEventListener('mousedown', e => { if (mouse.locked && e.button === 0) mouse.down = true; });
+document.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+
+// touch: stick, throttle, fire
+const touch = { sx: 0, sy: 0, stickId: null, fire: false, thr: 0.6 };
+if (isTouch) {
+  $('touch').classList.remove('hidden');
+  const stick = $('stick'), knob = $('knob');
+  const setStick = (t) => { const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = (t.clientX - cx) / (r.width / 2), dy = (t.clientY - cy) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } touch.sx = dx; touch.sy = dy; knob.style.transform = `translate(${dx * 48}px,${dy * 48}px)`; };
+  stick.addEventListener('pointerdown', e => { touch.stickId = e.pointerId; stick.setPointerCapture(e.pointerId); setStick(e); sound.unlock(); });
+  stick.addEventListener('pointermove', e => { if (e.pointerId === touch.stickId) setStick(e); });
+  const endStick = e => { if (e.pointerId !== touch.stickId) return; touch.stickId = null; touch.sx = touch.sy = 0; knob.style.transform = ''; };
+  stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
+  const fire = $('fire');
+  fire.addEventListener('pointerdown', e => { touch.fire = true; fire.classList.add('on'); fire.setPointerCapture(e.pointerId); sound.unlock(); });
+  const endFire = () => { touch.fire = false; fire.classList.remove('on'); };
+  fire.addEventListener('pointerup', endFire); fire.addEventListener('pointercancel', endFire);
+  const tz = $('throttle-zone'), tk = $('throttle-knob');
+  const setThr = e => { const r = tz.getBoundingClientRect(); touch.thr = THREE.MathUtils.clamp(1 - (e.clientY - r.top - 22) / (r.height - 44), 0, 1); tk.style.top = (4 + (1 - touch.thr) * (r.height - 52)) + 'px'; };
+  tz.addEventListener('pointerdown', e => { tz.setPointerCapture(e.pointerId); setThr(e); });
+  tz.addEventListener('pointermove', e => { if (e.buttons || e.pressure) setThr(e); });
+  requestAnimationFrame(() => { const r = tz.getBoundingClientRect(); tk.style.top = (4 + (1 - touch.thr) * (r.height - 52)) + 'px'; });
+}
+
+function readInput(dt) {
+  const k = c => keys.has(c) ? 1 : 0;
+  const inv = settings.invert ? -1 : 1;
+  // airplane style by default: push forward (W / up) to dive
+  let pitch = (k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp')) * inv;
+  let roll = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft');
+  let yaw = k('KeyE') - k('KeyQ');
+  if (mouse.locked) {
+    pitch += -mouse.y * inv; roll += mouse.x * 1.2;
+    const rc = Math.exp(-1.6 * dt); mouse.x *= rc; mouse.y *= rc; // stick drifts back to centre
+  }
+  if (isTouch) { pitch += touch.sy * inv; roll += touch.sx; }
+  input.pitch = THREE.MathUtils.clamp(pitch, -1, 1); input.roll = THREE.MathUtils.clamp(roll, -1, 1); input.yaw = yaw;
+  input.throttleDelta = (k('KeyR') || k('ShiftLeft') || k('ShiftRight')) - k('KeyF');
+  input.fire = keys.has('Space') || mouse.down || touch.fire;
+  const out = { pitch: input.pitch, roll: input.roll, yaw: input.yaw, assist: settings.assist };
+  if (isTouch && !keys.size) out.throttle = touch.thr; else out.throttleDelta = input.throttleDelta;
+  return out;
+}
+
+// ---------- bots ----------
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _iq = new THREE.Quaternion();
+function lineClear(a, b) { for (let i = 1; i < 8; i++) { _c.lerpVectors(a, b, i / 8); if (world.collide(_c, 0.02)) return false; } return true; }
+function avoidDir(p, fwd, desired) {
+  const probe = (dir) => { let free = 0; for (const d of [0.5, 1.0, 1.6, 2.4]) { _b.copy(p.pos).addScaledVector(dir, d); if (world.collide(_b, 0.25)) break; free = d; } return free; };
+  const ahead = probe(fwd);
+  if (ahead >= 2.4) return null;
+  const up = new THREE.Vector3(0, 1, 0); let bestDir = null, bestScore = -1e9;
+  for (const [yr, pu] of [[0, 0], [0.7, 0], [-0.7, 0], [1.3, 0], [-1.3, 0], [0, 0.6], [0, -0.5], [0.7, 0.4], [-0.7, 0.4]]) {
+    const dir = fwd.clone().applyAxisAngle(up, -yr).addScaledVector(up, pu).normalize();
+    const sc = probe(dir) * 2 + dir.dot(desired) * 0.6 - Math.abs(yr) * 0.05;
+    if (sc > bestScore) { bestScore = sc; bestDir = dir; }
+  }
+  return { dir: bestDir, danger: 1 - ahead / 2.4 };
+}
+function steerTo(p, desired) {
+  const local = desired.clone().applyQuaternion(_iq.copy(p.quat).invert());
+  return { roll: THREE.MathUtils.clamp(local.x * 3, -1, 1), pitch: THREE.MathUtils.clamp(local.y * 3.5, -1, 1), behind: local.z > 0.2, lx: local.x };
+}
+function botThink(p, dt) {
+  p.ai = p.ai || { t: 0, target: null, wander: new THREE.Vector3(Math.random() * 10 - 5, 1.8, Math.random() * 6 - 3) };
+  const ai = p.ai; ai.t -= dt;
+  if (ai.t <= 0) {
+    ai.t = 1.2 + Math.random();
+    let best = null, bd = 1e9;
+    for (const o of planes.values()) if (o !== p && o.alive && !(o.inv > 0)) { const d = o.pos.distanceTo(p.pos); if (d < bd) { bd = d; best = o; } }
+    ai.target = best;
+    if (Math.random() < 0.3) ai.wander.set(Math.random() * 10 - 5, 1.2 + Math.random() * 1.1, Math.random() * 6 - 3);
+  }
+  const fwd = p.forward(new THREE.Vector3());
+  const desired = new THREE.Vector3();
+  const t = ai.target && ai.target.alive ? ai.target : null;
+  let dist = 99;
+  if (t) { dist = t.pos.distanceTo(p.pos); _a.copy(t.pos).addScaledVector(t.vel, dist / BULLET_SPEED); _a.y = THREE.MathUtils.clamp(_a.y, 0.9, 2.5); desired.subVectors(_a, p.pos).normalize(); }
+  else desired.subVectors(ai.wander, p.pos).normalize();
+  let danger = 0;
+  const av = avoidDir(p, fwd, desired);
+  if (av) { danger = av.danger; desired.copy(av.dir); }
+  if (p.pos.y < 0.9) desired.y += (0.9 - p.pos.y) * 3; if (p.pos.y > 2.5) desired.y -= (p.pos.y - 2.5) * 3;
+  if (fwd.y < -0.5 && p.pos.y < 1.6) desired.y += 1.5;
+  desired.normalize();
+  const st = steerTo(p, desired);
+  let roll = st.roll, pitch = st.pitch;
+  if (st.behind && danger === 0) { roll = Math.sign(st.lx || 1); pitch = 0.7; }
+  const skill = p.skill ?? 0.8;
+  const throttle = danger > 0.4 ? 0.2 : t && dist > 4 ? 0.9 : 0.6;
+  const aim = fwd.angleTo(_b.subVectors(t ? _a : ai.wander, p.pos));
+  const fire = !!t && dist < 6.5 && aim < 0.12 + (1 - skill) * 0.1 && lineClear(p.pos, t.pos) && Math.random() < skill;
+  return { pitch: danger ? pitch : pitch * skill, roll, yaw: 0, throttle, assist: true, fire };
+}
+function addBot() {
+  botCount++; const id = 'bot-' + botCount + '-' + Math.floor(Math.random() * 1e4);
+  const used = new Set([...planes.values()].map(p => p.color));
+  const color = COLORS.find(c => !used.has(c)) || COLORS[botCount % COLORS.length];
+  const p = addPlane(id, 'Bot ' + BOT_NAMES[(botCount - 1) % BOT_NAMES.length], color, { bot: true });
+  p.skill = 0.7 + Math.random() * 0.2;
+  respawn(p);
+  if (mode === 'host') net.broadcast({ t: 'join', id, name: p.name, color, bot: 1 });
+  updateBoard();
+}
+function removeBot() {
+  const b = [...planes.values()].reverse().find(p => p.bot); if (!b) return;
+  removePlane(b.id); if (mode === 'host') net.broadcast({ t: 'leave', id: b.id }); updateBoard();
+}
+
+// ---------- combat ----------
+const _seg = new THREE.Vector3(), _toP = new THREE.Vector3();
+function segDist(a, b, p) { _seg.subVectors(b, a); const l2 = _seg.lengthSq(); let t = l2 ? _toP.subVectors(p, a).dot(_seg) / l2 : 0; t = THREE.MathUtils.clamp(t, 0, 1); return _toP.copy(a).addScaledVector(_seg, t).distanceTo(p); }
+function hitTest(tr, from, to) {
+  for (const p of planes.values()) {
+    if (p.id === tr.owner || !p.alive || p.inv > 0) continue;
+    if (segDist(from, to, p.pos) < PLANE_RADIUS) {
+      fx.sparks(to, 7);
+      if (tr.owner === me?.id) { hitMark(); sound.hit(); }
+      registerHit(p.id, tr.owner, tr.dmg);
+      return true;
+    }
+  }
+  return false;
+}
+function registerHit(targetId, fromId, dmg) {
+  const p = planes.get(targetId); if (!p) return;
+  if (ownsPlane(p)) applyDamage(p, dmg, fromId);
+  else if (mode === 'client') net.send('host', { t: 'hit', to: targetId, dmg, from: fromId });
+  else if (mode === 'host') net.send(targetId, { t: 'hit', to: targetId, dmg, from: fromId });
+}
+function applyDamage(p, dmg, from) {
+  if (!p.alive || p.inv > 0) return;
+  p.hp -= dmg; p.lastHitBy = from; p.lastHitTime = now;
+  if (p === me) { hurt = 1; sound.hurt(); }
+  if (p.hp <= 0) killPlane(p, from);
+}
+function killPlane(p, by) {
+  if (!p.alive) return;
+  p.alive = false; p.hp = 0; p.respawnAt = now + 3.2;
+  fx.explode(p.pos, p.color); sound.boom(p.pos.distanceTo(camera.position));
+  if (p === me) { mouse.down = false; }
+  const msg = { t: 'dead', id: p.id, by: by || null, at: [p.pos.x, p.pos.y, p.pos.z] };
+  if (mode === 'client') net.send('host', msg); else onDeath(msg);
+}
+function onDeath(msg) { // host or solo: scores
+  const v = planes.get(msg.id), k = msg.by && planes.get(msg.by);
+  if (v) v.deaths++; if (k && k !== v) k.kills++;
+  feed(msg);
+  if (mode === 'host') { net.broadcast(msg); net.broadcast({ t: 'scores', s: scoreTable() }); }
+  updateBoard();
+}
+function scoreTable() { const s = {}; for (const p of planes.values()) s[p.id] = [p.kills, p.deaths]; return s; }
+
+function fireGuns(p, dt, wantFire, local) {
+  p.fireCd -= dt; p.firing = !!wantFire && p.alive;
+  if (!p.firing || p.fireCd > 0) return;
+  p.fireCd = FIRE_INTERVAL; p.gunSide ^= 1;
+  const muzzle = p.gunMuzzle(p.gunSide, new THREE.Vector3());
+  const v = p.forward(new THREE.Vector3()).multiplyScalar(BULLET_SPEED).add(p.vel);
+  // a little spread
+  v.x += (Math.random() - 0.5) * 0.25; v.y += (Math.random() - 0.5) * 0.25; v.z += (Math.random() - 0.5) * 0.25;
+  fx.tracer(muzzle, v, p.id, local, DMG); fx.muzzle(muzzle);
+  const d = p.pos.distanceTo(camera.position);
+  if (d < 6) sound.gun(p === me ? 1 : Math.max(0.1, 1 - d / 6) * 0.6);
+}
+
+// ---------- networking ----------
+let sendT = 0, lastSnap = 0;
+net.on('data', (from, m) => {
+  if (!m || typeof m !== 'object') return;
+  if (mode === 'host') {
+    if (m.t === 'hello') {
+      const name = String(m.name || 'Pilot').slice(0, 14), color = /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : COLORS[1];
+      const p = addPlane(from, name, color); p.alive = false; p.lastSeen = now;
+      const players = {}; for (const q of planes.values()) players[q.id] = { name: q.name, color: q.color, bot: q.bot ? 1 : 0 };
+      net.send(from, { t: 'welcome', you: from, players, scores: scoreTable(), code: net.code });
+      net.broadcast({ t: 'join', id: from, name, color }, from);
+      feed({ text: name + ' joined' }); updateBoard();
+    } else if (m.t === 'st') {
+      const p = planes.get(from); if (p) p.lastSeen = now; if (p && Array.isArray(m.d)) { const wasAlive = p.remoteAlive; p.pushRemote(m.d, now); p.alive = !!m.d[10]; if (wasAlive === false && p.alive) p.buf = [p.buf[p.buf.length - 1]]; }
+    } else if (m.t === 'hit') {
+      const target = planes.get(m.to); if (DEBUG) console.log('host got hit', m.to, m.dmg, target && target.alive, target && target.inv); if (!target) return;
+      if (ownsPlane(target)) applyDamage(target, +m.dmg || 0, m.from);
+      else net.send(m.to, { t: 'hit', to: m.to, dmg: +m.dmg || 0, from: m.from });
+    } else if (m.t === 'dead') {
+      const p = planes.get(m.id); if (p && m.id === from) { fx.explode(p.pos, p.color); p.alive = false; onDeath({ t: 'dead', id: m.id, by: m.by }); sound.boom(p.pos.distanceTo(camera.position)); }
+    }
+  } else if (mode === 'client') {
+    if (m.t === 'welcome') {
+      for (const [id, info] of Object.entries(m.players)) if (id !== me.id) addPlane(id, info.name, info.color, { bot: !!info.bot });
+      applyScores(m.scores);
+    } else if (m.t === 'join') { if (m.id !== me.id) addPlane(m.id, m.name, m.color, { bot: !!m.bot }); if (!m.bot) feed({ text: m.name + ' joined' }); updateBoard(); }
+    else if (m.t === 'leave') { const p = planes.get(m.id); if (p && !p.bot) feed({ text: p.name + ' left' }); removePlane(m.id); updateBoard(); }
+    else if (m.t === 'snap') {
+      lastSnap = now;
+      for (const [id, s] of Object.entries(m.s)) { if (id === me.id) continue; const p = planes.get(id); if (p) { p.pushRemote(s, now); p.alive = !!s[10]; } }
+    } else if (m.t === 'hit') { if (m.to === me.id) applyDamage(me, +m.dmg || 0, m.from); }
+    else if (m.t === 'dead') { const p = planes.get(m.id); if (p && p !== me) { fx.explode(p.pos, p.color); p.alive = false; sound.boom(p.pos.distanceTo(camera.position)); } feed(m); }
+    else if (m.t === 'scores') applyScores(m.s);
+    else if (m.t === 'reset') { for (const p of planes.values()) p.kills = p.deaths = 0; updateBoard(); }
+  }
+});
+net.on('leave', id => { if (mode !== 'host') return; const p = planes.get(id); if (p) feed({ text: p.name + ' left' }); removePlane(id); net.broadcast({ t: 'leave', id }); updateBoard(); });
+net.on('hostgone', () => { if (mode !== 'client') return; centerMsg('The host left the match'); setTimeout(() => { location.href = location.pathname; }, 3500); });
+net.on('error', msg => setStatus(msg));
+function applyScores(s) { for (const [id, [k, d]] of Object.entries(s || {})) { const p = planes.get(id); if (p) { p.kills = k; p.deaths = d; } } updateBoard(); }
+
+function dropSilent() {
+  if (mode === 'host') for (const p of [...planes.values()]) if (!p.bot && p !== me && p.lastSeen !== undefined && now - p.lastSeen > 8) { net.conns.get(p.id)?.close(); net.conns.delete(p.id); feed({ text: p.name + ' lost connection' }); removePlane(p.id); net.broadcast({ t: 'leave', id: p.id }); updateBoard(); }
+  if (mode === 'client' && lastSnap && now - lastSnap > 10) { lastSnap = 0; net.emit('hostgone'); }
+}
+function netTick(dt) {
+  dropSilent();
+  sendT -= dt; if (sendT > 0) return; sendT = 1 / 20;
+  if (mode === 'client') net.send('host', { t: 'st', d: me.packState() });
+  else if (mode === 'host' && net.conns.size) {
+    const s = {}; for (const p of planes.values()) s[p.id] = ownsPlane(p) ? p.packState() : (p.buf.length ? p.buf[p.buf.length - 1].s : p.packState());
+    net.broadcast({ t: 'snap', s });
+  }
+}
+
+// ---------- camera ----------
+const camPos = new THREE.Vector3(5, 2.5, 4), camLook = new THREE.Vector3(), camUp = new THREE.Vector3(0, 1, 0);
+let menuAngle = 0;
+const DEBUG = params.has('debug');
+const debugCam = params.get('cam') ? params.get('cam').split(',').map(Number) : null;
+function updateCamera(dt) {
+  if (!inGame || !me) {
+    menuAngle += dt * 0.06;
+    if (debugCam) { camera.position.set(debugCam[0], debugCam[1], debugCam[2]); camera.up.set(0, 1, 0); camera.lookAt(debugCam[3], debugCam[4], debugCam[5]); camera.fov = 70; camera.updateProjectionMatrix(); return; }
+    camera.position.set(Math.cos(menuAngle) * 4.5 + 1, 2.1 + Math.sin(menuAngle * 1.7) * 0.3, Math.sin(menuAngle) * 2.8);
+    camera.up.set(0, 1, 0); camera.lookAt(-0.5, 1.1, -1.5); camera.fov = 65; camera.updateProjectionMatrix(); return;
+  }
+  const f = me.forward(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(me.quat);
+  if (!me.alive) { // watch the wreck
+    camLook.lerp(me.pos, 1 - Math.exp(-3 * dt));
+    camera.position.lerp(_a.copy(me.pos).add(_b.set(Math.cos(now * 0.4) * 1.2, 0.6, Math.sin(now * 0.4) * 1.2)), 1 - Math.exp(-2 * dt));
+    clampCam(camera.position); camera.up.set(0, 1, 0); camera.lookAt(camLook); return;
+  }
+  if (camMode === 1) {
+    camera.position.copy(me.pos).addScaledVector(up, 0.045).addScaledVector(f, -0.01);
+    camera.quaternion.copy(me.quat); camera.fov = 80; camera.updateProjectionMatrix(); return;
+  }
+  const want = _a.copy(me.pos).addScaledVector(f, -0.56).addScaledVector(up, 0.09).add(_b.set(0, 0.07, 0));
+  camPos.lerp(want, 1 - Math.exp(-9 * dt));
+  // keep the camera inside the room and out of furniture
+  const p = _c.copy(camPos); clampCam(p);
+  for (let i = 0; i < 6 && world.collide(p, 0.04); i++) p.lerp(me.pos, 0.3);
+  camera.position.copy(p);
+  camLook.copy(me.pos).addScaledVector(f, 1.4);
+  camUp.lerp(_b.copy(up).lerp(new THREE.Vector3(0, 1, 0), 0.45).normalize(), 1 - Math.exp(-6 * dt));
+  camera.up.copy(camUp); camera.lookAt(camLook);
+  const fov = 70 + (me.speed - 3) * 3.2; camera.fov += (fov - camera.fov) * (1 - Math.exp(-3 * dt)); camera.updateProjectionMatrix();
+}
+function clampCam(p) { p.x = THREE.MathUtils.clamp(p.x, ROOM.x0 + 0.08, ROOM.x1 - 0.08); p.z = THREE.MathUtils.clamp(p.z, ROOM.z0 + 0.08, ROOM.z1 - 0.08); p.y = THREE.MathUtils.clamp(p.y, 0.05, ROOM.h - 0.06); }
+
+// ---------- HUD ----------
+const markers = new Map();
+const _proj = new THREE.Vector3();
+let feedEls = [];
+function feed(m) {
+  let text = m.text;
+  if (!text) { const v = planes.get(m.id), k = m.by && planes.get(m.by); text = !v ? '' : k && k !== v ? `${k.name} shot down ${v.name}` : `${v.name} crashed`; }
+  if (!text) return;
+  const d = document.createElement('div'); d.textContent = text; $('feed').appendChild(d);
+  feedEls.push(d); if (feedEls.length > 5) feedEls.shift().remove(); setTimeout(() => d.remove(), 6200);
+}
+let hitT = 0; function hitMark() { $('hitmark').classList.add('on'); hitT = 0.12; }
+let centerT = 0; function centerMsg(t, dur = 3) { $('center-msg').textContent = t; centerT = dur; }
+function setStatus(t) { $('status').textContent = t; }
+function updateBoard() {
+  const rows = [...planes.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  const body = $('board-body'); body.textContent = '';
+  for (const p of rows) { const tr = document.createElement('tr'); for (const [v, c] of [[p.name + (p === me ? ' (you)' : ''), p.color], [p.kills], [p.deaths]]) { const td = document.createElement('td'); td.textContent = v; if (c) td.style.color = c; tr.appendChild(td); } body.appendChild(tr); }
+  const mini = $('score-mini'); mini.textContent = '';
+  for (const p of rows.slice(0, 4)) { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = p.name; a.style.color = p.color; b.textContent = p.kills; d.append(a, b); mini.appendChild(d); }
+  $('board-host').classList.toggle('hidden', !(mode === 'host' || mode === 'solo'));
+}
+function updateHUD(dt) {
+  if (!me) return;
+  $('spd').textContent = me.speed.toFixed(1); $('alt').textContent = me.pos.y.toFixed(1);
+  $('thr').style.width = (me.throttle * 100).toFixed(0) + '%'; $('hp').style.width = Math.max(0, me.hp) + '%';
+  if (hitT > 0 && (hitT -= dt) <= 0) $('hitmark').classList.remove('on');
+  if (centerT > 0) { centerT -= dt; if (centerT <= 0) $('center-msg').textContent = ''; }
+  if (!me.alive) { const s = Math.max(0, me.respawnAt - now); const k = me.lastHitBy && planes.get(me.lastHitBy); $('center-msg').textContent = (k && k !== me ? `Shot down by ${k.name}` : 'You crashed') + `\nBack in the air in ${Math.ceil(s)}`; centerT = 0.2; }
+  const W = innerWidth, H = innerHeight, f = me.forward(new THREE.Vector3());
+  const seen = new Set(); let pip = null, pipBest = 0.5;
+  for (const p of planes.values()) {
+    if (p === me || !p.alive) continue; seen.add(p.id);
+    let m = markers.get(p.id);
+    if (!m) { m = document.createElement('div'); m.className = 'mk'; m.innerHTML = '<span></span><div class="hpb"><i></i></div><div class="box"></div>'; $('markers').appendChild(m); const ar = document.createElement('div'); ar.className = 'arrow'; $('markers').appendChild(ar); m._ar = ar; markers.set(p.id, m); }
+    m.style.color = p.color; m.firstChild.textContent = p.name; m.querySelector('i').style.width = Math.max(0, p.hp) + '%';
+    _proj.copy(p.pos).project(camera);
+    const behind = _proj.z > 1, x = (_proj.x * 0.5 + 0.5) * W, y = (-_proj.y * 0.5 + 0.5) * H;
+    if (!behind && x > 0 && x < W && y > 0 && y < H) {
+      const dist = p.pos.distanceTo(camera.position); m.style.display = ''; m._ar.style.display = 'none';
+      m.style.left = x + 'px'; m.style.top = (y + 11) + 'px'; m.style.opacity = dist > 9 ? 0.6 : 1;
+      m.querySelector('.box').style.transform = `scale(${THREE.MathUtils.clamp(2 / dist, 0.5, 1.6)})`;
+      // lead indicator for the nearest target in front
+      const dir = _a.subVectors(p.pos, me.pos), d = dir.length(), ang = f.angleTo(dir);
+      if (ang < pipBest && d < 10) { pipBest = ang; pip = _b.copy(p.pos).addScaledVector(p.vel, d / BULLET_SPEED).sub(me.vel.clone().multiplyScalar(d / BULLET_SPEED)).project(camera).clone(); }
+    } else {
+      m.style.display = 'none'; const ar = m._ar; ar.style.display = ''; ar.style.color = p.color;
+      let ax = _proj.x, ay = _proj.y; if (behind) { ax = -ax; ay = -ay; }
+      const ang = Math.atan2(ay, ax), r = Math.min(W, H) * 0.42;
+      ar.style.left = (W / 2 + Math.cos(ang) * r - 9) + 'px'; ar.style.top = (H / 2 - Math.sin(ang) * r - 8) + 'px';
+      ar.style.transform = `rotate(${Math.PI / 2 - ang}rad)`;
+    }
+  }
+  for (const [id, m] of markers) if (!seen.has(id)) { m._ar.remove(); m.remove(); markers.delete(id); }
+  const pe = $('pipper');
+  if (pip && camMode === 0 && pip.z < 1) { pe.style.display = ''; pe.style.left = ((pip.x * 0.5 + 0.5) * W) + 'px'; pe.style.top = ((-pip.y * 0.5 + 0.5) * H) + 'px'; } else pe.style.display = 'none';
+  // reticle shows where the guns point
+  _proj.copy(me.pos).addScaledVector(f, 4).project(camera);
+  const rt = $('reticle'); rt.style.left = ((_proj.x * 0.5 + 0.5) * W) + 'px'; rt.style.top = ((-_proj.y * 0.5 + 0.5) * H) + 'px'; rt.style.marginLeft = rt.style.marginTop = '-17px';
+  rt.style.display = me.alive ? '' : 'none';
+}
+
+// ---------- main loop ----------
+let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0, lastRAF = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  lastRAF = performance.now();
+  frame(true);
+}
+// When the tab is hidden the browser stops drawing frames. A worker timer keeps
+// the match (and the host's relay) running in the background, without drawing.
+try {
+  const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' })));
+  w.onmessage = () => { if (document.hidden || performance.now() - lastRAF > 1500) frame(false); };
+} catch (e) { }
+function frame(draw) {
+  const t = performance.now();
+  let dt = Math.min((t - last) / 1000, draw ? 0.05 : 0.1); last = t; now += dt;
+  world.update(dt, now);
+  if (inGame && me) {
+    // local player
+    if (me.alive) {
+      const inp = readInput(dt);
+      if (settings.assist && Math.abs(inp.pitch) < 0.15 && Math.abs(inp.roll) < 0.15) {
+        const f = me.forward(new THREE.Vector3()), want = f.clone();
+        if (me.pos.y < 0.8) want.y += 0.6; if (me.pos.y > 2.6) want.y -= 0.6;
+        const av = avoidDir(me, f, want.normalize());
+        const st = steerTo(me, av ? av.dir : want);
+        if (av || me.pos.y < 0.8 || me.pos.y > 2.6) { inp.roll = st.roll * 0.85; inp.pitch = st.pitch * 0.85; }
+      }
+      me.step(inp, dt);
+      fireGuns(me, dt, input.fire, true);
+      const hit = world.collide(me.pos, PLANE_RADIUS * 0.6);
+      if (hit) killPlane(me, now - me.lastHitTime < 5 ? me.lastHitBy : null);
+      if (me.hp < 40 && Math.random() < dt * 14) fx.puff(me.pos, me.hp < 20);
+    } else if (now > me.respawnAt) { respawn(me); hurt = 0; }
+    // bots and remote planes
+    for (const p of planes.values()) {
+      if (p === me) continue;
+      if (p.bot && (mode === 'host' || mode === 'solo')) {
+        if (p.alive) {
+          const inp = botThink(p, dt); p.step(inp, dt); fireGuns(p, dt, inp.fire, true);
+          { const c = world.collide(p.pos, PLANE_RADIUS * 0.6); if (c) { if (DEBUG) console.log('crash', p.name, c, p.pos.toArray().map(v => v.toFixed(2)).join(','), 'spd', p.speed.toFixed(2), 'fy', p.forward().y.toFixed(2)); killPlane(p, now - p.lastHitTime < 5 ? p.lastHitBy : null); } }
+          if (p.hp < 40 && Math.random() < dt * 10) fx.puff(p.pos, p.hp < 20);
+        } else if (now > p.respawnAt) respawn(p);
+      } else {
+        p.interpolate(now);
+        if (p.alive) {
+          // cosmetic tracers for other players' guns
+          p.remoteFireCd -= dt;
+          if (p.firing && p.remoteFireCd <= 0) { p.remoteFireCd = FIRE_INTERVAL; p.gunSide ^= 1; const mz = p.gunMuzzle(p.gunSide, new THREE.Vector3()); fx.tracer(mz, p.forward(new THREE.Vector3()).multiplyScalar(BULLET_SPEED).add(p.vel), p.id, false, 0); fx.muzzle(mz); const d = p.pos.distanceTo(camera.position); if (d < 6) sound.gun(Math.max(0.1, 1 - d / 6) * 0.5); }
+          if (p.hp < 40 && Math.random() < dt * 10) fx.puff(p.pos, p.hp < 20);
+        }
+      }
+    }
+    for (const p of planes.values()) p.sync(dt);
+    if (mode !== 'solo') netTick(dt);
+    sound.engine(me.alive ? me.throttle : 0, me.speed);
+    hurt = Math.max(0, hurt - dt * 1.8);
+  }
+  fx.update(dt, world.collide, hitTest);
+  if (!draw) return;
+  updateCamera(dt);
+  if (inGame) updateHUD(dt);
+  if (gradePass) { gradePass.uniforms.time.value = now % 10; gradePass.uniforms.hurt.value = hurt * 0.5 + (me && me.alive && me.hp < 30 ? 0.2 + Math.sin(now * 6) * 0.1 : 0); }
+  if (composer) composer.render(); else renderer.render(scene, camera);
+  // drop resolution if the device struggles
+  fpsAcc += dt; fpsN++; fpsT += dt;
+  if (fpsT > 3) { const fps = fpsN / fpsAcc; fpsAcc = fpsN = fpsT = 0; if (fps < 38 && pixelRatio > 0.75) { pixelRatio = Math.max(0.75, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); onResize(); } }
+}
+
+// ---------- menus ----------
+function toggle(id, show) { $(id).classList.toggle('hidden', !show); }
+function buildColors() {
+  const box = $('colors'); box.textContent = '';
+  for (const c of COLORS) { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); if (c === settings.color) b.classList.add('on'); b.onclick = () => { settings.color = c; store.set('color', c); buildColors(); }; box.appendChild(b); }
+}
+function initMenu() {
+  $('name').value = settings.name;
+  $('name').addEventListener('input', e => { settings.name = e.target.value.trim().slice(0, 14) || 'Pilot'; store.set('name', settings.name); });
+  buildColors();
+  $('quality').value = Q;
+  $('quality').addEventListener('change', e => { store.set('quality', e.target.value); if (!inGame) location.reload(); else setStatus('New graphics setting applies next time you open the game.'); });
+  for (const k of ['assist', 'invert', 'sound']) { $(k).checked = settings[k]; $(k).addEventListener('change', e => { settings[k] = e.target.checked; store.set(k, settings[k]); if (k === 'sound') sound.enabled = settings[k]; }); }
+  const room = params.get('room');
+  if (room) { $('join-code').textContent = room; toggle('join-box', true); toggle('main-buttons', false); }
+  $('btn-host').onclick = () => startHost();
+  $('btn-solo').onclick = () => startSolo();
+  $('btn-join').onclick = () => startJoin(room);
+  $('btn-resume').onclick = () => { toggle('menu', false); };
+  $('btn-leave').onclick = () => { net.close(); location.href = location.pathname; };
+  $('btn-menu').onclick = () => { document.exitPointerLock?.(); toggle('menu', true); toggle('resume-box', true); toggle('join-box', false); toggle('main-buttons', false); };
+  $('btn-board').onclick = () => toggle('board', $('board').classList.contains('hidden'));
+  $('btn-invite').onclick = () => showInvite();
+  $('btn-addbot').onclick = () => addBot();
+  $('btn-rmbot').onclick = () => removeBot();
+  $('btn-reset').onclick = () => { for (const p of planes.values()) p.kills = p.deaths = 0; if (mode === 'host') { net.broadcast({ t: 'reset' }); } updateBoard(); };
+  $('btn-copy').onclick = async () => { const i = $('invite-link'); try { await navigator.clipboard.writeText(i.value); $('btn-copy').textContent = 'Copied'; } catch (e) { i.select(); $('btn-copy').textContent = 'Select and copy'; } setTimeout(() => $('btn-copy').textContent = 'Copy', 2000); };
+  for (const b of document.querySelectorAll('.panel .close')) b.onclick = () => b.closest('.panel').classList.add('hidden');
+}
+function inviteLink() { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', net.code); const sig = params.get('signal'); if (sig) u.searchParams.set('signal', sig); return u.toString(); }
+function showInvite() {
+  if (mode !== 'host' && mode !== 'client') { centerMsg('Practice mode has no invite link.\nHost a match to play with friends.', 3); return; }
+  $('invite-link').value = inviteLink(); $('invite-code').textContent = net.code; toggle('invite', true);
+}
+function enterGame(m) {
+  mode = m; inGame = true; sound.unlock();
+  toggle('menu', false); toggle('hud', true);
+  $('btn-invite').classList.toggle('hidden', m === 'solo');
+  $('room-tag').textContent = m === 'solo' ? 'Practice' : 'Room ' + net.code + (m === 'host' ? ' · you are hosting' : '');
+  respawn(me); camPos.copy(me.pos); updateBoard();
+  if (!isTouch) centerMsg('Click to steer with the mouse', 3);
+}
+function makeMe(id) { me = addPlane(id, settings.name, settings.color); }
+function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join']) $(id).disabled = b; setStatus(text || ''); }
+async function startSolo() { makeMe('me'); enterGame('solo'); for (let i = 0; i < 3; i++) addBot(); }
+async function startHost() {
+  busy(true, 'Opening a room…');
+  try {
+    const code = makeCode(); await net.host(code);
+    makeMe(net.myId); enterGame('host'); showInvite(); busy(false);
+  } catch (e) { busy(false, e.message + (/claude|usercontent/.test(location.hostname) ? ' Online play does not work in this preview, but practice against bots does.' : '')); net.close(); }
+}
+async function startJoin(code) {
+  if (!code) return;
+  busy(true, 'Connecting to room ' + code + '…');
+  try {
+    await net.join(code);
+    makeMe(net.myId); enterGame('client');
+    net.send('host', { t: 'hello', name: settings.name, color: settings.color }); busy(false);
+  } catch (e) { busy(false, e.message); net.close(); }
+}
+
+// expose a small handle for automated tests
+window.__toyaces = { get planes() { return planes; }, get camera() { return camera; }, get me() { return me; }, get mode() { return mode; }, net, startHost, startJoin, startSolo, addBot, input, keys, testHit: (id, dmg = 50) => registerHit(id, me.id, dmg), summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: p.hp, k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)) })) };
+
+initMenu();
+addEventListener('pagehide', () => net.close());
+toggle('loading', false); toggle('menu', true);
+requestAnimationFrame(loop);

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Toy Aces</title>
+<meta name="claude:search" content="Toy Aces is a 3D browser dogfight game where small painted toy planes chase and shoot each other around a sunlit living room and kitchen. Players fly with keyboard, mouse or touch controls, and friends join the same match from a shared link. It looks like a realistic home interior with sunbeams, dust and soft shadows, similar to arcade flight combat games.">
+<meta name="theme-color" content="#1b1510">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="topleft">
+    <div id="room-tag"></div>
+    <div id="feed"></div>
+  </div>
+  <div id="topright">
+    <button id="btn-board" class="chip">Scores</button>
+    <button id="btn-invite" class="chip">Invite</button>
+    <button id="btn-menu" class="chip">Menu</button>
+  </div>
+  <div id="reticle"></div>
+  <div id="pipper"></div>
+  <div id="markers"></div>
+  <div id="hitmark"></div>
+  <div id="flight">
+    <div class="row"><span class="lbl">Speed</span><b id="spd">0</b><span class="u">m/s</span></div>
+    <div class="row"><span class="lbl">Height</span><b id="alt">0</b><span class="u">m</span></div>
+    <div class="bar"><i id="thr"></i></div><div class="lbl small">Throttle</div>
+  </div>
+  <div id="health"><div class="bar hp"><i id="hp"></i></div><div class="lbl small">Hull</div></div>
+  <div id="score-mini"></div>
+  <div id="center-msg"></div>
+  <div id="touch" class="hidden">
+    <div id="stick"><div id="knob"></div></div>
+    <div id="throttle-zone"><div id="throttle-knob"></div><span>Throttle</span></div>
+    <div id="fire">Fire</div>
+  </div>
+</div>
+
+<div id="board" class="panel hidden">
+  <h2>Scores</h2>
+  <table><thead><tr><th>Pilot</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="board-body"></tbody></table>
+  <div id="board-host" class="hidden"><button id="btn-addbot" class="btn">Add bot</button><button id="btn-rmbot" class="btn">Remove bot</button><button id="btn-reset" class="btn">Reset scores</button></div>
+  <button class="btn close">Close</button>
+</div>
+
+<div id="invite" class="panel hidden">
+  <h2>Invite friends</h2>
+  <p>Send this link. Anyone who opens it joins your match.</p>
+  <div class="linkrow"><input id="invite-link" readonly><button id="btn-copy" class="btn primary">Copy</button></div>
+  <p class="small">Room code <b id="invite-code"></b>. Keep this tab open: the match runs from your device.</p>
+  <button class="btn close">Close</button>
+</div>
+
+<div id="menu" class="screen hidden">
+  <div class="menu-card">
+    <h1>Toy Aces</h1>
+    <p class="tag">Dogfight with your friends around the house.</p>
+    <label>Pilot name<input id="name" maxlength="14" autocomplete="off"></label>
+    <div class="label">Plane colour</div>
+    <div id="colors"></div>
+    <div id="join-box" class="hidden">
+      <p>You're invited to room <b id="join-code"></b>.</p>
+      <button id="btn-join" class="btn primary big">Join the match</button>
+    </div>
+    <div id="main-buttons">
+      <button id="btn-host" class="btn primary big">Host a match</button>
+      <button id="btn-solo" class="btn big">Practice against bots</button>
+    </div>
+    <div id="resume-box" class="hidden">
+      <button id="btn-resume" class="btn primary big">Back to the match</button>
+      <button id="btn-leave" class="btn big">Leave match</button>
+    </div>
+    <details>
+      <summary>Settings and controls</summary>
+      <label>Graphics
+        <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+      </label>
+      <label class="check"><input type="checkbox" id="assist" checked> Flight assist (plane levels its wings by itself)</label>
+      <label class="check"><input type="checkbox" id="invert"> Invert pitch (push up to climb)</label>
+      <label class="check"><input type="checkbox" id="sound" checked> Sound</label>
+      <div class="controls">
+        <p><b>Keyboard and mouse:</b> click to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. R or Shift adds throttle, F reduces it. Space or left click fires. C switches camera, Tab shows scores.</p>
+        <p><b>Phone:</b> left stick steers, slide the throttle, hold Fire.</p>
+      </div>
+    </details>
+    <p id="status" class="small"></p>
+  </div>
+</div>
+
+<div id="loading" class="screen"><div class="menu-card"><h1>Toy Aces</h1><p id="load-msg">Building the house…</p></div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
