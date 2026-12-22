@@ -14,6 +14,7 @@ Open the GitHub Pages link of this repo, then:
 
 - **Keyboard and mouse:** click the game to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. R or Shift adds throttle, F reduces it. Space or left click fires. C switches camera, Tab shows scores.
 - **Phone:** left stick steers, slide the throttle, hold Fire.
+- **Auto lock-on** (on by default): keep a plane inside the big circle for a moment and it locks on (the circle turns red and you hear a beep). While locked, your guns swivel up to about 25 degrees to hit where that plane is going, within 6 metres. Turn it off in Settings.
 - **Flight assist** (on by default): the wings and nose level out when you let go, the plane steers clear of walls you're about to hit, and touching furniture bumps you off with a little damage instead of a crash. Turn it off in Settings for full control and real crashes.
 - **Settings:** graphics (High, Medium, Low), flight assist, invert pitch, sound.
 

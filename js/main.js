@@ -23,7 +23,7 @@ const settings = {
   name: store.get('name', 'Pilot ' + Math.floor(Math.random() * 90 + 10)),
   color: store.get('color', COLORS[Math.floor(Math.random() * COLORS.length)]),
   quality: params.get('q') || store.get('quality', isTouch ? 'medium' : 'high'),
-  assist: store.get('assist', true), invert: store.get('invert', false), sound: store.get('sound', true),
+  assist: store.get('assist', true), autolock: store.get('autolock', true), invert: store.get('invert', false), sound: store.get('sound', true),
 };
 const Q = settings.quality;
 
@@ -312,17 +312,55 @@ function onDeath(msg) { // host or solo: scores
 }
 function scoreTable() { const s = {}; for (const p of planes.values()) s[p.id] = [p.kills, p.deaths]; return s; }
 
-function fireGuns(p, dt, wantFire, local) {
+// Direction to fire so bullets meet a moving target, or null if it's outside the guns' swivel.
+const GUN_SWIVEL = 0.45; // radians the guns can turn toward a locked target
+function leadDir(p, muzzle, t) {
+  const rel = new THREE.Vector3(), dv = new THREE.Vector3().subVectors(t.vel, p.vel);
+  let tof = t.pos.distanceTo(muzzle) / BULLET_SPEED;
+  for (let i = 0; i < 3; i++) { rel.subVectors(t.pos, muzzle).addScaledVector(dv, tof); tof = rel.length() / BULLET_SPEED; }
+  rel.normalize();
+  return p.forward(new THREE.Vector3()).angleTo(rel) <= GUN_SWIVEL ? rel : null;
+}
+function fireGuns(p, dt, wantFire, local, target = null) {
   p.fireCd -= dt; p.firing = !!wantFire && p.alive;
+  if (!p.firing) p.aimDir = null;
   if (!p.firing || p.fireCd > 0) return;
   p.fireCd = FIRE_INTERVAL; p.gunSide ^= 1;
   const muzzle = p.gunMuzzle(p.gunSide, new THREE.Vector3());
-  const v = p.forward(new THREE.Vector3()).multiplyScalar(BULLET_SPEED).add(p.vel);
+  const dir = (target && target.alive && leadDir(p, muzzle, target)) || p.forward(new THREE.Vector3());
+  p.aimDir = target ? dir.clone() : null;
+  const v = dir.clone().multiplyScalar(BULLET_SPEED).add(p.vel);
   // a little spread
   v.x += (Math.random() - 0.5) * 0.15; v.y += (Math.random() - 0.5) * 0.15; v.z += (Math.random() - 0.5) * 0.15;
   fx.tracer(muzzle, v, p.id, local, DMG); fx.muzzle(muzzle);
   const d = p.pos.distanceTo(camera.position);
   if (d < 6) sound.gun(p === me ? 1 : Math.max(0.1, 1 - d / 6) * 0.6);
+}
+
+// ---------- auto lock-on ----------
+// A plane that stays inside the lock circle and in range for a moment gets locked.
+// While locked, the guns swivel toward where it will be.
+const LOCK_RANGE = 6, LOCK_TIME = 0.35;
+const lock = { id: null, cand: null, t: 0 };
+const _sc = new THREE.Vector3();
+function lockRadius() { return Math.min(innerWidth, innerHeight) * 0.2; }
+function reticleScreen() { _sc.copy(me.pos).addScaledVector(me.forward(new THREE.Vector3()), 4).project(camera); return [(_sc.x * 0.5 + 0.5) * innerWidth, (-_sc.y * 0.5 + 0.5) * innerHeight]; }
+function screenDist(p, cx, cy) {
+  _sc.copy(p.pos).project(camera); if (_sc.z > 1) return Infinity;
+  return Math.hypot((_sc.x * 0.5 + 0.5) * innerWidth - cx, (-_sc.y * 0.5 + 0.5) * innerHeight - cy);
+}
+function updateLock(dt) {
+  if (!settings.autolock || !me.alive) { lock.id = lock.cand = null; lock.t = 0; return; }
+  const [cx, cy] = reticleScreen(), R = lockRadius();
+  const valid = (p, rScale, rangeScale) => p && p.alive && !(p.inv > 0) && p !== me && p.pos.distanceTo(me.pos) < LOCK_RANGE * rangeScale && screenDist(p, cx, cy) < R * rScale && lineClear(me.pos, p.pos);
+  if (lock.id && valid(planes.get(lock.id), 1.25, 1.15)) return; // keep the lock (with a little slack)
+  if (lock.id) { lock.id = null; sound.unlockTone(); }
+  let best = null, bd = Infinity;
+  for (const p of planes.values()) if (valid(p, 1, 1)) { const d = screenDist(p, cx, cy); if (d < bd) { bd = d; best = p; } }
+  if (!best) { lock.cand = null; lock.t = 0; return; }
+  if (best.id !== lock.cand) { lock.cand = best.id; lock.t = 0; }
+  lock.t += dt;
+  if (lock.t >= LOCK_TIME) { lock.id = best.id; sound.lockTone(); }
 }
 
 // ---------- networking ----------
@@ -475,6 +513,13 @@ function updateHUD(dt) {
   _proj.copy(me.pos).addScaledVector(f, 4).project(camera);
   const rt = $('reticle'); rt.style.left = ((_proj.x * 0.5 + 0.5) * W) + 'px'; rt.style.top = ((-_proj.y * 0.5 + 0.5) * H) + 'px'; rt.style.marginLeft = rt.style.marginTop = '-17px';
   rt.style.display = me.alive ? '' : 'none';
+  const ring = $('lockring'), R = lockRadius();
+  ring.style.display = me.alive && settings.autolock ? '' : 'none';
+  ring.style.width = ring.style.height = (R * 2) + 'px'; ring.style.left = rt.style.left; ring.style.top = rt.style.top;
+  ring.className = lock.id ? 'locked' : lock.cand ? 'locking' : '';
+  for (const [id, m] of markers) { m.classList.toggle('locked', id === lock.id); m.classList.toggle('locking', id !== lock.id && id === lock.cand); }
+  const lk = lock.id && planes.get(lock.id);
+  $('lock-label').textContent = lk ? 'Locked on ' + lk.name : '';
 }
 
 // ---------- main loop ----------
@@ -509,7 +554,8 @@ function frame(draw) {
       }
       const prev = me.pos.clone();
       me.step(inp, dt);
-      fireGuns(me, dt, input.fire, true);
+      updateLock(dt);
+      fireGuns(me, dt, input.fire, true, lock.id ? planes.get(lock.id) : null);
       touchWorld(me, prev, settings.assist);
       if (me.hp < 40 && Math.random() < dt * 14) fx.puff(me.pos, me.hp < 20);
     } else if (now > me.respawnAt) { respawn(me); hurt = 0; }
@@ -527,7 +573,7 @@ function frame(draw) {
         if (p.alive) {
           // cosmetic tracers for other players' guns
           p.remoteFireCd -= dt;
-          if (p.firing && p.remoteFireCd <= 0) { p.remoteFireCd = FIRE_INTERVAL; p.gunSide ^= 1; const mz = p.gunMuzzle(p.gunSide, new THREE.Vector3()); fx.tracer(mz, p.forward(new THREE.Vector3()).multiplyScalar(BULLET_SPEED).add(p.vel), p.id, false, 0); fx.muzzle(mz); const d = p.pos.distanceTo(camera.position); if (d < 6) sound.gun(Math.max(0.1, 1 - d / 6) * 0.5); }
+          if (p.firing && p.remoteFireCd <= 0) { p.remoteFireCd = FIRE_INTERVAL; p.gunSide ^= 1; const mz = p.gunMuzzle(p.gunSide, new THREE.Vector3()); fx.tracer(mz, (p.aimDir ? p.aimDir.clone() : p.forward(new THREE.Vector3())).multiplyScalar(BULLET_SPEED).add(p.vel), p.id, false, 0); fx.muzzle(mz); const d = p.pos.distanceTo(camera.position); if (d < 6) sound.gun(Math.max(0.1, 1 - d / 6) * 0.5); }
           if (p.hp < 40 && Math.random() < dt * 10) fx.puff(p.pos, p.hp < 20);
         }
       }
@@ -562,7 +608,7 @@ function initMenu() {
   buildColors();
   $('quality').value = Q;
   $('quality').addEventListener('change', e => { store.set('quality', e.target.value); if (!inGame) location.reload(); else setStatus('New graphics setting applies next time you open the game.'); });
-  for (const k of ['assist', 'invert', 'sound']) { $(k).checked = settings[k]; $(k).addEventListener('change', e => { settings[k] = e.target.checked; store.set(k, settings[k]); if (k === 'sound') sound.enabled = settings[k]; }); }
+  for (const k of ['assist', 'autolock', 'invert', 'sound']) { $(k).checked = settings[k]; $(k).addEventListener('change', e => { settings[k] = e.target.checked; store.set(k, settings[k]); if (k === 'sound') sound.enabled = settings[k]; }); }
   const room = params.get('room');
   if (room) { $('join-code').textContent = room; toggle('join-box', true); toggle('main-buttons', false); }
   $('btn-host').onclick = () => startHost();
@@ -613,7 +659,7 @@ async function startJoin(code) {
 }
 
 // expose a small handle for automated tests
-window.__toyaces = { get planes() { return planes; }, get camera() { return camera; }, get me() { return me; }, get mode() { return mode; }, net, startHost, startJoin, startSolo, addBot, input, keys, testHit: (id, dmg = 50) => registerHit(id, me.id, dmg), summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: p.hp, k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)) })) };
+window.__toyaces = { get planes() { return planes; }, get camera() { return camera; }, get me() { return me; }, get mode() { return mode; }, net, startHost, startJoin, startSolo, addBot, input, keys, testHit: (id, dmg = 50) => registerHit(id, me.id, dmg), lock, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: p.hp, k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)) })) };
 
 initMenu();
 addEventListener('pagehide', () => net.close());

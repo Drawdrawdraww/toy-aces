@@ -28,6 +28,15 @@ export class Sound {
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
     return f;
   }
+  tone(f1, f2, dur, vol) {
+    if (!this.ctx || !this.enabled) return; const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(f1, t); o.frequency.linearRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  lockTone() { this.tone(880, 1320, 0.12, 0.12); setTimeout(() => this.tone(1320, 1320, 0.1, 0.1), 130); }
+  unlockTone() { this.tone(700, 420, 0.15, 0.06); }
   gun(v = 1) { this.burst(0.07, 1800, 0.8, 0.22 * v); }
   hit() { this.burst(0.05, 3200, 4, 0.25); }
   hurt() { this.burst(0.12, 600, 1, 0.3); }

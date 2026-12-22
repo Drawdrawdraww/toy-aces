@@ -24,7 +24,9 @@
     <button id="btn-invite" class="chip">Invite</button>
     <button id="btn-menu" class="chip">Menu</button>
   </div>
+  <div id="lockring"></div>
   <div id="reticle"></div>
+  <div id="lock-label"></div>
   <div id="pipper"></div>
   <div id="markers"></div>
   <div id="hitmark"></div>
@@ -83,11 +85,12 @@
         <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
       </label>
       <label class="check"><input type="checkbox" id="assist" checked> Flight assist (levels the plane, steers clear of walls, bumps instead of crashing)</label>
+      <label class="check"><input type="checkbox" id="autolock" checked> Auto lock-on (guns aim at a plane inside the big circle)</label>
       <label class="check"><input type="checkbox" id="invert"> Invert pitch (push up to climb)</label>
       <label class="check"><input type="checkbox" id="sound" checked> Sound</label>
       <div class="controls">
-        <p><b>Keyboard and mouse:</b> click to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. R or Shift adds throttle, F reduces it. Space or left click fires. C switches camera, Tab shows scores.</p>
-        <p><b>Phone:</b> left stick steers, slide the throttle, hold Fire.</p>
+        <p><b>Keyboard and mouse:</b> click to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. R or Shift adds throttle, F reduces it. Space or left click fires. Keep a plane inside the big circle to lock on, then fire. C switches camera, Tab shows scores.</p>
+        <p><b>Phone:</b> left stick steers, slide the throttle, hold Fire. Keep a plane inside the big circle to lock on.</p>
       </div>
     </details>
     <p id="status" class="small"></p>

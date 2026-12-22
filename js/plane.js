@@ -147,7 +147,9 @@ export class Plane {
   }
   packState() {
     const p = this.pos, q = this.quat, r = v => Math.round(v * 1000) / 1000;
-    return [r(p.x), r(p.y), r(p.z), r(q.x), r(q.y), r(q.z), r(q.w), r(this.speed), r(this.throttle), Math.round(this.hp), this.alive ? 1 : 0, this.firing ? 1 : 0, this.inv > 0 ? 1 : 0];
+    const st = [r(p.x), r(p.y), r(p.z), r(q.x), r(q.y), r(q.z), r(q.w), r(this.speed), r(this.throttle), Math.round(this.hp), this.alive ? 1 : 0, this.firing ? 1 : 0, this.inv > 0 ? 1 : 0];
+    if (this.firing && this.aimDir) st.push(r(this.aimDir.x), r(this.aimDir.y), r(this.aimDir.z)); // where locked guns point
+    return st;
   }
   pushRemote(s, now) {
     this.buf.push({ t: now, p: new THREE.Vector3(s[0], s[1], s[2]), q: new THREE.Quaternion(s[3], s[4], s[5], s[6]), s });
@@ -168,6 +170,7 @@ export class Plane {
       this.pos.lerpVectors(a.p, c.p, k); this.quat.slerpQuaternions(a.q, c.q, k);
     }
     this.speed = last[7]; this.throttle = last[8]; this.hp = last[9]; this.firing = !!last[11]; this.inv = last[12] ? 1 : 0;
+    this.aimDir = last.length >= 16 ? (this.aimDir || new THREE.Vector3()).set(last[13], last[14], last[15]) : null;
     this.vel.set(0, 0, -1).applyQuaternion(this.quat).multiplyScalar(this.speed);
     this.remoteAlive = !!last[10];
   }
