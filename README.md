@@ -1,5 +1,9 @@
 # Toy Aces
 
+### ▶ [Play Toy Aces](https://drawdrawdraww.github.io/toy-aces/)
+
+https://drawdrawdraww.github.io/toy-aces/
+
 A 3D browser dogfight: small toy planes chase each other around a sunlit living room and kitchen. Host a match, send the link to your friends, and they join from their browser on a phone or a computer. No install, no account.
 
 ## Play
@@ -12,8 +16,9 @@ Open the GitHub Pages link of this repo, then:
 
 ## Controls
 
-- **Keyboard and mouse:** click the game to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. R or Shift adds throttle, F reduces it. Space or left click fires. C switches camera, Tab shows scores.
-- **Phone:** left stick steers, slide the throttle, hold Fire.
+- **Keyboard and mouse:** click the game to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. The mouse wheel sets the throttle (scroll up for faster, down for slower), or use R and F. Space or left click fires the guns, Shift fires a rocket. C or the View button switches to the cockpit view, Tab shows scores.
+- **Phone:** left stick steers, slide the throttle, hold Fire, tap Rocket when you have rockets. View switches to the cockpit.
+- **Rockets:** get 3 kills in a row to earn 2 rockets, then 1 more for each extra kill in the streak (up to 4). You lose them when you go down. Lock on, then fire: the rocket chases its target, but it turns slower than a plane, so a hard turn can shake it off.
 - **Auto lock-on** (on by default): keep a plane inside the big circle for a moment and it locks on (the circle turns red and you hear a beep). While locked, your guns swivel up to about 25 degrees to hit where that plane is going, within 6 metres. Turn it off in Settings.
 - **Flight assist** (on by default): the wings and nose level out when you let go, the plane steers clear of walls you're about to hit, and touching furniture bumps you off with a little damage instead of a crash. Turn it off in Settings for full control and real crashes.
 - **Settings:** graphics (High, Medium, Low), flight assist, invert pitch, sound.

@@ -37,6 +37,8 @@ export class Sound {
   }
   lockTone() { this.tone(880, 1320, 0.12, 0.12); setTimeout(() => this.tone(1320, 1320, 0.1, 0.1), 130); }
   unlockTone() { this.tone(700, 420, 0.15, 0.06); }
+  rocket(v = 1) { const f = this.burst(0.9, 500, 0.6, 0.35 * v, 'lowpass'); if (f) f.frequency.exponentialRampToValueAtTime(2400, this.ctx.currentTime + 0.6); }
+  warn() { this.tone(1500, 1500, 0.06, 0.09); }
   gun(v = 1) { this.burst(0.07, 1800, 0.8, 0.22 * v); }
   hit() { this.burst(0.05, 3200, 4, 0.25); }
   hurt() { this.burst(0.12, 600, 1, 0.3); }

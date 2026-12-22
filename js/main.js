@@ -5,7 +5,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { buildWorld, ROOM } from './world.js';
+import { buildWorld, S } from './world.js';
+import { Cockpit } from './cockpit.js';
 import { Plane, COLORS, PLANE_RADIUS, K } from './plane.js';
 import { FX } from './fx.js';
 import { Net, makeCode } from './net.js';
@@ -41,20 +42,27 @@ setAniso(Math.min(renderer.capabilities.getMaxAnisotropy(), Q === 'high' ? 16 : 
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog('#cfdcea', 30, 95);
-const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.02, 200);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.02, 320);
 camera.position.set(5, 2.5, 4);
 
 $('load-msg').textContent = 'Building the house…';
 await new Promise(r => setTimeout(r, 30));
 const world = buildWorld(scene, Q);
+const ROOM = world.room;
+// the cockpit is drawn in its own pass on top, so it never pokes into walls
+const overlay = new THREE.Scene();
+overlay.add(new THREE.HemisphereLight('#fff4e4', '#8a6a4a', 1.2));
+{ const d = new THREE.DirectionalLight('#ffe1b5', 2.2); d.position.copy(world.sunDir).multiplyScalar(10); overlay.add(d); }
+let cockpit = null;
 const fx = new FX(scene, Q);
 
 // environment reflections captured from the room itself
 {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.position.set(0, -1.6, 0); scene.updateMatrixWorld(true);
+  scene.position.set(0, -1.6 * S, 0); scene.updateMatrixWorld(true);
   const env = pmrem.fromScene(scene, 0.02, 0.05, 120);
   scene.position.set(0, 0, 0); scene.updateMatrixWorld(true);
+  overlay.environment = env.texture; overlay.environmentIntensity = 0.7;
   scene.environment = env.texture; scene.environmentIntensity = Q === 'low' ? 0.9 : 0.85;
   pmrem.dispose();
 }
@@ -66,6 +74,7 @@ if (Q !== 'low') {
   composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(pixelRatio); composer.setSize(innerWidth, innerHeight);
   composer.addPass(new RenderPass(scene, camera));
+  { const op = new RenderPass(overlay, camera); op.clear = false; op.clearDepth = true; composer.addPass(op); }
   bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), Q === 'high' ? 0.4 : 0.3, 0.55, 1.1);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
@@ -126,6 +135,7 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   keys.add(e.code);
   if (e.code === 'KeyC' && inGame) camMode = (camMode + 1) % 2;
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && inGame && !e.repeat) fireRocket();
   if (e.code === 'Tab' && inGame) { e.preventDefault(); toggle('board', true); }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
 });
@@ -134,6 +144,14 @@ addEventListener('blur', () => keys.clear());
 canvas.addEventListener('click', () => { if (inGame && !isTouch && !mouse.locked) canvas.requestPointerLock?.()?.catch?.(() => { }); sound.unlock(); });
 document.addEventListener('pointerlockchange', () => { mouse.locked = document.pointerLockElement === canvas; mouse.x = mouse.y = 0; });
 document.addEventListener('mousemove', e => { if (!mouse.locked) return; mouse.x = THREE.MathUtils.clamp(mouse.x + e.movementX / 450, -1, 1); mouse.y = THREE.MathUtils.clamp(mouse.y + e.movementY / 450, -1, 1); });
+// mouse wheel: scroll up for more throttle, down for less
+addEventListener('wheel', e => {
+  if (!inGame || !me || !me.alive || e.target.closest?.('.panel, .screen')) return;
+  e.preventDefault();
+  const step = THREE.MathUtils.clamp(-e.deltaY * (e.deltaMode === 1 ? 0.03 : 0.0012), -0.08, 0.08);
+  me.throttle = THREE.MathUtils.clamp(me.throttle + step, 0, 1); throttleFlash = 1;
+}, { passive: false });
+let throttleFlash = 0;
 document.addEventListener('mousedown', e => { if (mouse.locked && e.button === 0) mouse.down = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 
@@ -173,7 +191,7 @@ function readInput(dt) {
   // ease keys and stick in, so a tap never jerks the plane
   const ease = 1 - Math.exp(-6 * dt);
   input.pitch += (THREE.MathUtils.clamp(pitch, -1, 1) * 0.85 - input.pitch) * ease; input.roll += (THREE.MathUtils.clamp(roll, -1, 1) - input.roll) * ease; input.yaw += (yaw - input.yaw) * ease;
-  input.throttleDelta = (k('KeyR') || k('ShiftLeft') || k('ShiftRight')) - k('KeyF');
+  input.throttleDelta = k('KeyR') - k('KeyF');
   input.fire = keys.has('Space') || mouse.down || touch.fire;
   const out = { pitch: input.pitch, roll: input.roll, yaw: input.yaw, assist: settings.assist };
   if (isTouch && !keys.size) out.throttle = touch.thr; else out.throttleDelta = input.throttleDelta;
@@ -200,25 +218,25 @@ function steerTo(p, desired) {
   return { roll: THREE.MathUtils.clamp(local.x * 3, -1, 1), pitch: THREE.MathUtils.clamp(local.y * 3.5, -1, 1), behind: local.z > 0.2, lx: local.x };
 }
 function botThink(p, dt) {
-  p.ai = p.ai || { t: 0, target: null, wander: new THREE.Vector3(Math.random() * 10 - 5, 1.8, Math.random() * 6 - 3) };
+  p.ai = p.ai || { t: 0, target: null, wander: new THREE.Vector3((Math.random() * 10 - 5) * S, 2.2 * S, (Math.random() * 6 - 3) * S) };
   const ai = p.ai; ai.t -= dt;
   if (ai.t <= 0) {
     ai.t = 1.2 + Math.random();
     let best = null, bd = 1e9;
     for (const o of planes.values()) if (o !== p && o.alive && !(o.inv > 0)) { const d = o.pos.distanceTo(p.pos); if (d < bd) { bd = d; best = o; } }
     ai.target = best;
-    if (Math.random() < 0.3) ai.wander.set(Math.random() * 10 - 5, 1.2 + Math.random() * 1.1, Math.random() * 6 - 3);
+    if (Math.random() < 0.3) ai.wander.set((Math.random() * 10 - 5) * S, (1.2 + Math.random() * 1.6) * S, (Math.random() * 6 - 3) * S);
   }
   const fwd = p.forward(new THREE.Vector3());
   const desired = new THREE.Vector3();
   const t = ai.target && ai.target.alive ? ai.target : null;
   let dist = 99;
-  if (t) { dist = t.pos.distanceTo(p.pos); _a.copy(t.pos).addScaledVector(t.vel, dist / BULLET_SPEED); _a.y = THREE.MathUtils.clamp(_a.y, 0.9, 2.5); desired.subVectors(_a, p.pos).normalize(); }
+  if (t) { dist = t.pos.distanceTo(p.pos); _a.copy(t.pos).addScaledVector(t.vel, dist / BULLET_SPEED); _a.y = THREE.MathUtils.clamp(_a.y, 0.9, ROOM.h - 1.4); desired.subVectors(_a, p.pos).normalize(); }
   else desired.subVectors(ai.wander, p.pos).normalize();
   let danger = 0;
   const av = avoidDir(p, fwd, desired);
   if (av) { danger = av.danger; desired.copy(av.dir); }
-  if (p.pos.y < 0.9) desired.y += (0.9 - p.pos.y) * 3; if (p.pos.y > 2.5) desired.y -= (p.pos.y - 2.5) * 3;
+  if (p.pos.y < 0.9) desired.y += (0.9 - p.pos.y) * 3; if (p.pos.y > ROOM.h - 1.3) desired.y -= (p.pos.y - (ROOM.h - 1.3)) * 3;
   if (fwd.y < -0.5 && p.pos.y < 1.6) desired.y += 1.5;
   desired.normalize();
   const st = steerTo(p, desired);
@@ -299,13 +317,13 @@ function killPlane(p, by) {
   if (!p.alive) return;
   p.alive = false; p.hp = 0; p.respawnAt = now + 3.2;
   fx.explode(p.pos, p.color); sound.boom(p.pos.distanceTo(camera.position));
-  if (p === me) { mouse.down = false; }
+  if (p === me) { mouse.down = false; onMyDeath(); }
   const msg = { t: 'dead', id: p.id, by: by || null, at: [p.pos.x, p.pos.y, p.pos.z] };
   if (mode === 'client') net.send('host', msg); else onDeath(msg);
 }
 function onDeath(msg) { // host or solo: scores
   const v = planes.get(msg.id), k = msg.by && planes.get(msg.by);
-  if (v) v.deaths++; if (k && k !== v) k.kills++;
+  if (v) v.deaths++; if (k && k !== v) { k.kills++; if (k === me) onMyKill(); }
   feed(msg);
   if (mode === 'host') { net.broadcast(msg); net.broadcast({ t: 'scores', s: scoreTable() }); }
   updateBoard();
@@ -336,6 +354,87 @@ function fireGuns(p, dt, wantFire, local, target = null) {
   const d = p.pos.distanceTo(camera.position);
   if (d < 6) sound.gun(p === me ? 1 : Math.max(0.1, 1 - d / 6) * 0.6);
 }
+
+// ---------- rockets ----------
+// Earned with 3 kills in a row (then one more per extra kill, up to 4), lost when you go down.
+// A locked rocket chases its target but turns slower than a plane, so a hard turn can shake it off.
+const ROCKET_SPEED = 3.4, ROCKET_TURN = 1.35, ROCKET_LIFE = 5.5, ROCKET_DMG = 65, MAX_ROCKETS = 4;
+const rockets = [];
+let streak = 0, myRockets = 0, warnT = 0, rocketSeq = 0;
+const rocketGeo = (() => { const g = new THREE.CylinderGeometry(0.007, 0.007, 0.06, 10); g.rotateX(Math.PI / 2); return g; })();
+const noseGeo = (() => { const g = new THREE.ConeGeometry(0.007, 0.02, 10); g.rotateX(-Math.PI / 2); g.translate(0, 0, -0.04); return g; })();
+const finGeo = new THREE.BoxGeometry(0.03, 0.002, 0.014);
+const rocketMat = new THREE.MeshStandardMaterial({ color: '#f3efe6', roughness: 0.35 }), rocketRed = new THREE.MeshStandardMaterial({ color: '#d8261b', roughness: 0.4 });
+function rocketMesh() {
+  const g = new THREE.Group(); g.add(new THREE.Mesh(rocketGeo, rocketMat)); g.add(new THREE.Mesh(noseGeo, rocketRed));
+  for (const r of [0, Math.PI / 2]) { const f = new THREE.Mesh(finGeo, rocketRed); f.rotation.z = r; f.position.z = 0.025; g.add(f); }
+  g.traverse(o => { o.castShadow = Q !== 'low'; }); scene.add(g); return g;
+}
+function spawnRocket(id, owner, target, pos, dir, local) {
+  const r = { id, owner, target, pos: pos.clone(), vel: dir.clone().normalize().multiplyScalar(ROCKET_SPEED), life: ROCKET_LIFE, local, lost: !target, mesh: rocketMesh(), puffT: 0 };
+  r.mesh.position.copy(r.pos); rockets.push(r); return r;
+}
+function fireRocket() {
+  if (!me || !me.alive) return;
+  if (myRockets <= 0) { centerMsg(streak > 0 ? `${3 - Math.min(streak, 3)} more kill${3 - streak === 1 ? '' : 's'} in a row for rockets` : 'Get 3 kills in a row to earn rockets', 1.6); return; }
+  const t = lock.id && planes.get(lock.id);
+  if (!t) { centerMsg('Lock on to a plane first', 1.4); return; }
+  myRockets--;
+  const id = me.id + ':' + (++rocketSeq), pos = me.gunMuzzle(rocketSeq % 2, new THREE.Vector3()).addScaledVector(new THREE.Vector3(0, -1, 0).applyQuaternion(me.quat), 0.02);
+  const dir = me.forward(new THREE.Vector3());
+  spawnRocket(id, me.id, t.id, pos, dir, true); sound.rocket();
+  const msg = { t: 'rk', id, o: me.id, tg: t.id, p: pos.toArray(), d: dir.toArray() };
+  if (mode === 'client') net.send('host', msg); else if (mode === 'host') net.broadcast(msg);
+}
+function blast(pos) {
+  fx.explode(pos, '#5a5550'); sound.boom(pos.distanceTo(camera.position) * 0.8);
+}
+function endRocket(r, pos, notify) {
+  r.dead = true; scene.remove(r.mesh); blast(pos || r.pos);
+  if (notify && r.local) { const msg = { t: 'rkx', id: r.id, p: (pos || r.pos).toArray() }; if (mode === 'client') net.send('host', msg); else if (mode === 'host') net.broadcast(msg); }
+}
+const _rd = new THREE.Vector3(), _rq = new THREE.Quaternion();
+function updateRockets(dt) {
+  let incoming = null;
+  for (const r of rockets) {
+    if (r.dead) continue;
+    r.life -= dt; if (r.life <= 0) { endRocket(r, null, true); continue; }
+    const t = !r.lost && planes.get(r.target);
+    if (t && t.alive) {
+      const dist = t.pos.distanceTo(r.pos);
+      _rd.copy(t.pos).addScaledVector(t.vel, Math.min(dist / ROCKET_SPEED, 0.5)).sub(r.pos).normalize();
+      const cur = r.vel.clone().normalize(), ang = cur.angleTo(_rd);
+      if (ang > 1.3) r.lost = true; // the target got out of its sight: it flies on blind
+      else { const k = Math.min(1, ROCKET_TURN * dt / Math.max(ang, 1e-4)); _rq.setFromUnitVectors(cur, _rd); _rq.slerp(new THREE.Quaternion(), 1 - k); r.vel.applyQuaternion(_rq).setLength(ROCKET_SPEED); }
+      if (t === me && !r.lost) incoming = Math.min(incoming ?? 99, dist);
+    } else r.lost = true;
+    const prev = r.pos.clone(); r.pos.addScaledVector(r.vel, dt);
+    r.mesh.position.copy(r.pos); r.mesh.lookAt(_rd.copy(r.pos).add(r.vel));
+    r.puffT -= dt; if (r.puffT <= 0) { r.puffT = 0.025; fx.sprite('fire', r.pos, new THREE.Vector3(), 0.02, 0.08, 1, '#ffb050'); fx.puff(prev, false); }
+    // hits: any plane but the shooter
+    let hitPlane = null;
+    for (const p of planes.values()) if (p.id !== r.owner && p.alive && !(p.inv > 0) && segDist(prev, r.pos, p.pos) < 0.12) { hitPlane = p; break; }
+    if (hitPlane) {
+      if (r.local) { registerHit(hitPlane.id, r.owner, ROCKET_DMG); if (r.owner === me?.id) { hitMark(); sound.hit(); } }
+      endRocket(r, r.pos, true); continue;
+    }
+    if (world.collide(r.pos, 0.01)) endRocket(r, r.pos, true);
+  }
+  for (let i = rockets.length - 1; i >= 0; i--) if (rockets[i].dead) rockets.splice(i, 1);
+  // warn the pilot a rocket is chasing them
+  const w = $('warn');
+  if (incoming !== null && me.alive) {
+    w.textContent = 'Rocket on your tail! Turn hard to shake it off'; w.classList.remove('hidden');
+    warnT -= dt; if (warnT <= 0) { warnT = THREE.MathUtils.clamp(incoming / 8, 0.12, 0.5); sound.warn(); }
+  } else w.classList.add('hidden');
+  return incoming !== null;
+}
+function onMyKill() {
+  streak++;
+  if (streak === 3) { myRockets = Math.min(MAX_ROCKETS, myRockets + 2); centerMsg('3 kills in a row!\nRockets ready: press Shift' + (isTouch ? ' or tap Rocket' : ''), 3); sound.lockTone(); }
+  else if (streak > 3) { myRockets = Math.min(MAX_ROCKETS, myRockets + 1); centerMsg(`${streak} kills in a row! +1 rocket`, 2); }
+}
+function onMyDeath() { streak = 0; myRockets = 0; }
 
 // ---------- auto lock-on ----------
 // A plane that stays inside the lock circle and in range for a moment gets locked.
@@ -381,6 +480,8 @@ net.on('data', (from, m) => {
       const target = planes.get(m.to); if (DEBUG) console.log('host got hit', m.to, m.dmg, target && target.alive, target && target.inv); if (!target) return;
       if (ownsPlane(target)) applyDamage(target, +m.dmg || 0, m.from);
       else net.send(m.to, { t: 'hit', to: m.to, dmg: +m.dmg || 0, from: m.from });
+    } else if (m.t === 'rk' && m.o === from) { onRemoteRocket(m); net.broadcast(m, from);
+    } else if (m.t === 'rkx' && String(m.id).startsWith(from + ':')) { onRemoteRocketEnd(m); net.broadcast(m, from);
     } else if (m.t === 'dead') {
       const p = planes.get(m.id); if (p && m.id === from) { fx.explode(p.pos, p.color); p.alive = false; onDeath({ t: 'dead', id: m.id, by: m.by }); sound.boom(p.pos.distanceTo(camera.position)); }
     }
@@ -394,7 +495,9 @@ net.on('data', (from, m) => {
       lastSnap = now;
       for (const [id, s] of Object.entries(m.s)) { if (id === me.id) continue; const p = planes.get(id); if (p) { p.pushRemote(s, now); p.alive = !!s[10]; } }
     } else if (m.t === 'hit') { if (m.to === me.id) applyDamage(me, +m.dmg || 0, m.from); }
-    else if (m.t === 'dead') { const p = planes.get(m.id); if (p && p !== me) { fx.explode(p.pos, p.color); p.alive = false; sound.boom(p.pos.distanceTo(camera.position)); } feed(m); }
+    else if (m.t === 'dead') { const p = planes.get(m.id); if (p && p !== me) { fx.explode(p.pos, p.color); p.alive = false; sound.boom(p.pos.distanceTo(camera.position)); } if (m.by === me.id && m.id !== me.id) onMyKill(); feed(m); }
+    else if (m.t === 'rk') onRemoteRocket(m);
+    else if (m.t === 'rkx') onRemoteRocketEnd(m);
     else if (m.t === 'scores') applyScores(m.s);
     else if (m.t === 'reset') { for (const p of planes.values()) p.kills = p.deaths = 0; updateBoard(); }
   }
@@ -402,6 +505,12 @@ net.on('data', (from, m) => {
 net.on('leave', id => { if (mode !== 'host') return; const p = planes.get(id); if (p) feed({ text: p.name + ' left' }); removePlane(id); net.broadcast({ t: 'leave', id }); updateBoard(); });
 net.on('hostgone', () => { if (mode !== 'client') return; centerMsg('The host left the match'); setTimeout(() => { location.href = location.pathname; }, 3500); });
 net.on('error', msg => setStatus(msg));
+function onRemoteRocket(m) {
+  if (!Array.isArray(m.p) || !Array.isArray(m.d) || rockets.some(r => r.id === m.id)) return;
+  spawnRocket(String(m.id), m.o, m.tg, new THREE.Vector3().fromArray(m.p), new THREE.Vector3().fromArray(m.d), false);
+  const d = new THREE.Vector3().fromArray(m.p).distanceTo(camera.position); if (d < 8) sound.rocket(Math.max(0.2, 1 - d / 8));
+}
+function onRemoteRocketEnd(m) { const r = rockets.find(x => x.id === m.id); if (r && !r.dead && Array.isArray(m.p)) endRocket(r, new THREE.Vector3().fromArray(m.p), false); }
 function applyScores(s) { for (const [id, [k, d]] of Object.entries(s || {})) { const p = planes.get(id); if (p) { p.kills = k; p.deaths = d; } } updateBoard(); }
 
 function dropSilent() {
@@ -419,6 +528,7 @@ function netTick(dt) {
 }
 
 // ---------- camera ----------
+const _cq = new THREE.Quaternion(), _cx = new THREE.Vector3(1, 0, 0);
 const camPos = new THREE.Vector3(5, 2.5, 4), camLook = new THREE.Vector3(), camUp = new THREE.Vector3(0, 1, 0);
 let menuAngle = 0;
 const DEBUG = params.has('debug');
@@ -427,8 +537,8 @@ function updateCamera(dt) {
   if (!inGame || !me) {
     menuAngle += dt * 0.06;
     if (debugCam) { camera.position.set(debugCam[0], debugCam[1], debugCam[2]); camera.up.set(0, 1, 0); camera.lookAt(debugCam[3], debugCam[4], debugCam[5]); camera.fov = 70; camera.updateProjectionMatrix(); return; }
-    camera.position.set(Math.cos(menuAngle) * 4.5 + 1, 2.1 + Math.sin(menuAngle * 1.7) * 0.3, Math.sin(menuAngle) * 2.8);
-    camera.up.set(0, 1, 0); camera.lookAt(-0.5, 1.1, -1.5); camera.fov = 65; camera.updateProjectionMatrix(); return;
+    camera.position.set((Math.cos(menuAngle) * 4.5 + 1) * S, (2.1 + Math.sin(menuAngle * 1.7) * 0.3) * S, Math.sin(menuAngle) * 2.8 * S);
+    camera.up.set(0, 1, 0); camera.lookAt(-0.5 * S, 1.1 * S, -1.5 * S); camera.fov = 65; camera.updateProjectionMatrix(); return;
   }
   const f = me.forward(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(me.quat);
   if (!me.alive) { // watch the wreck
@@ -437,8 +547,8 @@ function updateCamera(dt) {
     clampCam(camera.position); camera.up.set(0, 1, 0); camera.lookAt(camLook); return;
   }
   if (camMode === 1) {
-    camera.position.copy(me.pos).addScaledVector(up, 0.045 * K).addScaledVector(f, -0.01 * K);
-    camera.quaternion.copy(me.quat); camera.fov = 80; camera.updateProjectionMatrix(); return;
+    camera.position.copy(me.pos).addScaledVector(up, 0.035).addScaledVector(f, 0.01);
+    camera.quaternion.copy(me.quat).multiply(_cq.setFromAxisAngle(_cx, -0.06)); camera.fov = 78; camera.updateProjectionMatrix(); return;
   }
   const want = _a.copy(me.pos).addScaledVector(f, -0.36).addScaledVector(up, 0.055).add(_b.set(0, 0.045, 0));
   camPos.lerp(want, 1 - Math.exp(-9 * dt));
@@ -478,7 +588,11 @@ function updateBoard() {
 function updateHUD(dt) {
   if (!me) return;
   $('spd').textContent = me.speed.toFixed(1); $('alt').textContent = me.pos.y.toFixed(1);
-  $('thr').style.width = (me.throttle * 100).toFixed(0) + '%'; $('hp').style.width = Math.max(0, me.hp) + '%';
+  $('thr').style.width = (me.throttle * 100).toFixed(0) + '%';
+  if (throttleFlash > 0) { throttleFlash -= dt * 2; $('flight').style.borderColor = `rgba(255,170,80,${Math.max(0, throttleFlash)})`; }
+  $('rockets').textContent = myRockets > 0 ? `Rockets ${'●'.repeat(myRockets)}${isTouch ? '' : '  (Shift)'}` : `Kill streak ${streak}/3 for rockets`;
+  $('rockets').classList.toggle('ready', myRockets > 0);
+  $('rocket-btn').classList.toggle('hidden', !(isTouch && myRockets > 0)); $('hp').style.width = Math.max(0, me.hp) + '%';
   if (hitT > 0 && (hitT -= dt) <= 0) $('hitmark').classList.remove('on');
   if (centerT > 0) { centerT -= dt; if (centerT <= 0) $('center-msg').textContent = ''; }
   if (!me.alive) { const s = Math.max(0, me.respawnAt - now); const k = me.lastHitBy && planes.get(me.lastHitBy); $('center-msg').textContent = (k && k !== me ? `Shot down by ${k.name}` : 'You crashed') + `\nBack in the air in ${Math.ceil(s)}`; centerT = 0.2; }
@@ -545,12 +659,12 @@ function frame(draw) {
       const inp = readInput(dt);
       if (settings.assist) {
         const f = me.forward(new THREE.Vector3()), want = f.clone();
-        if (me.pos.y < 0.6) want.y += 0.6; if (me.pos.y > 2.8) want.y -= 0.6;
+        if (me.pos.y < 0.6) want.y += 0.6; if (me.pos.y > ROOM.h - 0.8) want.y -= 0.6;
         const av = avoidDir(me, f, want.normalize());
         const idle = Math.abs(inp.pitch) < 0.15 && Math.abs(inp.roll) < 0.15;
         // when you're not steering, or about to hit something, the assist helps steer clear
         const k = idle ? 0.85 : av ? THREE.MathUtils.clamp((av.danger - 0.5) * 1.6, 0, 0.8) : 0;
-        if (k > 0 && (av || me.pos.y < 0.6 || me.pos.y > 2.8)) { const st = steerTo(me, av ? av.dir : want); inp.roll += (st.roll - inp.roll) * k; inp.pitch += (st.pitch - inp.pitch) * k; }
+        if (k > 0 && (av || me.pos.y < 0.6 || me.pos.y > ROOM.h - 0.8)) { const st = steerTo(me, av ? av.dir : want); inp.roll += (st.roll - inp.roll) * k; inp.pitch += (st.pitch - inp.pitch) * k; }
       }
       const prev = me.pos.clone();
       me.step(inp, dt);
@@ -585,12 +699,18 @@ function frame(draw) {
     sound.engine(me.alive ? me.throttle : 0, me.speed);
     hurt = Math.max(0, hurt - dt * 1.8);
   }
+  const warned = inGame && me ? updateRockets(dt) : false;
   fx.update(dt, world.collide, hitTest);
   if (!draw) return;
   updateCamera(dt);
+  if (me) {
+    if (camMode === 1 && me.alive) me.mesh.visible = false;
+    $('flight').classList.toggle('hidden', camMode === 1 && me.alive);
+    cockpit?.update(dt, { visible: inGame && camMode === 1 && me.alive, throttle: me.throttle, speed: me.speed, maxSpeed: 4.2 * K, hp: me.hp, pitch: input.pitch, roll: input.roll, firing: me.firing, rockets: myRockets, locked: !!lock.id, locking: !!lock.cand, warn: warned }, camera);
+  }
   if (inGame) updateHUD(dt);
   if (gradePass) { gradePass.uniforms.time.value = now % 10; gradePass.uniforms.hurt.value = hurt * 0.5 + (me && me.alive && me.hp < 30 ? 0.2 + Math.sin(now * 6) * 0.1 : 0); }
-  if (composer) composer.render(); else renderer.render(scene, camera);
+  if (composer) composer.render(); else { renderer.autoClear = false; renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(overlay, camera); }
   // drop resolution if the device struggles
   fpsAcc += dt; fpsN++; fpsT += dt;
   if (fpsT > 3) { const fps = fpsN / fpsAcc; fpsAcc = fpsN = fpsT = 0; if (fps < 38 && pixelRatio > 0.75) { pixelRatio = Math.max(0.75, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); onResize(); } }
@@ -618,6 +738,8 @@ function initMenu() {
   $('btn-leave').onclick = () => { net.close(); location.href = location.pathname; };
   $('btn-menu').onclick = () => { document.exitPointerLock?.(); toggle('menu', true); toggle('resume-box', true); toggle('join-box', false); toggle('main-buttons', false); };
   $('btn-board').onclick = () => toggle('board', $('board').classList.contains('hidden'));
+  $('btn-view').onclick = () => { camMode = (camMode + 1) % 2; };
+  $('rocket-btn').addEventListener('pointerdown', e => { e.preventDefault(); fireRocket(); });
   $('btn-invite').onclick = () => showInvite();
   $('btn-addbot').onclick = () => addBot();
   $('btn-rmbot').onclick = () => removeBot();
@@ -638,7 +760,7 @@ function enterGame(m) {
   respawn(me); camPos.copy(me.pos); updateBoard();
   if (!isTouch) centerMsg('Click to steer with the mouse', 3);
 }
-function makeMe(id) { me = addPlane(id, settings.name, settings.color); }
+function makeMe(id) { me = addPlane(id, settings.name, settings.color); cockpit = new Cockpit(overlay, settings.color); }
 function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join']) $(id).disabled = b; setStatus(text || ''); }
 async function startSolo() { makeMe('me'); enterGame('solo'); for (let i = 0; i < 3; i++) addBot(); }
 async function startHost() {
@@ -659,7 +781,7 @@ async function startJoin(code) {
 }
 
 // expose a small handle for automated tests
-window.__toyaces = { get planes() { return planes; }, get camera() { return camera; }, get me() { return me; }, get mode() { return mode; }, net, startHost, startJoin, startSolo, addBot, input, keys, testHit: (id, dmg = 50) => registerHit(id, me.id, dmg), lock, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: p.hp, k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)) })) };
+window.__toyaces = { get planes() { return planes; }, get camera() { return camera; }, get me() { return me; }, get mode() { return mode; }, net, startHost, startJoin, startSolo, addBot, input, keys, testHit: (id, dmg = 50) => registerHit(id, me.id, dmg), lock, rockets, fireRocket, get myRockets() { return myRockets; }, set myRockets(v) { myRockets = v; }, get streak() { return streak; }, onMyKill, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: p.hp, k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)) })) };
 
 initMenu();
 addEventListener('pagehide', () => net.close());

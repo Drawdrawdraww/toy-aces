@@ -20,6 +20,7 @@
     <div id="feed"></div>
   </div>
   <div id="topright">
+    <button id="btn-view" class="chip">View</button>
     <button id="btn-board" class="chip">Scores</button>
     <button id="btn-invite" class="chip">Invite</button>
     <button id="btn-menu" class="chip">Menu</button>
@@ -35,13 +36,15 @@
     <div class="row"><span class="lbl">Height</span><b id="alt">0</b><span class="u">m</span></div>
     <div class="bar"><i id="thr"></i></div><div class="lbl small">Throttle</div>
   </div>
-  <div id="health"><div class="bar hp"><i id="hp"></i></div><div class="lbl small">Hull</div></div>
+  <div id="health"><div id="rockets"></div><div class="bar hp"><i id="hp"></i></div><div class="lbl small">Hull</div></div>
+  <div id="warn" class="hidden"></div>
   <div id="score-mini"></div>
   <div id="center-msg"></div>
   <div id="touch" class="hidden">
     <div id="stick"><div id="knob"></div></div>
     <div id="throttle-zone"><div id="throttle-knob"></div><span>Throttle</span></div>
     <div id="fire">Fire</div>
+    <div id="rocket-btn" class="hidden">Rocket</div>
   </div>
 </div>
 
@@ -89,8 +92,8 @@
       <label class="check"><input type="checkbox" id="invert"> Invert pitch (push up to climb)</label>
       <label class="check"><input type="checkbox" id="sound" checked> Sound</label>
       <div class="controls">
-        <p><b>Keyboard and mouse:</b> click to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. R or Shift adds throttle, F reduces it. Space or left click fires. Keep a plane inside the big circle to lock on, then fire. C switches camera, Tab shows scores.</p>
-        <p><b>Phone:</b> left stick steers, slide the throttle, hold Fire. Keep a plane inside the big circle to lock on.</p>
+        <p><b>Keyboard and mouse:</b> click to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. Mouse wheel (or R and F) sets the throttle. Space or left click fires guns, Shift fires a rocket once you've earned them. Keep a plane inside the big circle to lock on, then fire. C or the View button switches to the cockpit, Tab shows scores.</p>
+        <p><b>Phone:</b> left stick steers, slide the throttle, hold Fire. Keep a plane inside the big circle to lock on. Get 3 kills in a row to earn rockets.</p>
       </div>
     </details>
     <p id="status" class="small"></p>

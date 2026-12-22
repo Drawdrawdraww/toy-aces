@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import * as T from './textures.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-export const ROOM = { x0: -8, x1: 8, z0: -5.5, z1: 5.5, h: 3.6 };
+export const ROOM = { x0: -8, x1: 8, z0: -5.5, z1: 5.5, h: 4.6 }; // model units, before scaling
+export const S = 1.6; // the whole house is scaled up by this much
 const BAYS = [[-6.2, -3.4], [-1.4, 1.4], [3.4, 6.2]]; // window openings in the back wall
 const WIN_Y0 = 0.8, WIN_Y1 = 3.15;
 
@@ -96,6 +97,9 @@ export function buildWorld(scene, quality) {
   }
   // planes cannot leave the room, so the walls and windows are the room bounds (see collide())
 
+  // picture rail around the taller walls
+  for (const [w, d, x, z] of [[x1 - x0, 0.04, 0, z1 - 0.02], [x1 - x0, 0.04, 0, z0 + 0.02], [0.04, z1 - z0, x0 + 0.02, 0], [0.04, z1 - z0, x1 - 0.02, 0]])
+    box(w, 0.06, d, M.frame, x, 3.45, z, { collide: false, cast: false });
   // ceiling beams
   for (const bx of [-6, -3, 0, 3, 6]) box(0.22, 0.26, z1 - z0, M.beam, bx, H - 0.13, 0);
 
@@ -232,12 +236,13 @@ export function buildWorld(scene, quality) {
   // ---------- curtains, door, pictures ----------
   const linen = new THREE.MeshStandardMaterial({ map: T.noisy('#efe4d0', { scale: 2, amount: 0.08, weave: 0.1, seed: 51 }), roughness: 1, side: THREE.DoubleSide });
   for (const [a, b] of BAYS) {
-    cyl(0.015, 0.015, b - a + 1.2, M.brass, (a + b) / 2, H - 0.32, z0 + 0.16, { collide: false, seg: 10 }).rotation.z = Math.PI / 2;
+    const CT = WIN_Y1 + 0.35;
+    cyl(0.015, 0.015, b - a + 1.2, M.brass, (a + b) / 2, CT, z0 + 0.16, { collide: false, seg: 10 }).rotation.z = Math.PI / 2;
     for (const [cx, w] of [[a - 0.22, 0.62], [b + 0.22, 0.62]]) {
-      const g = new THREE.PlaneGeometry(w, H - 0.5, 28, 6), pa = g.attributes.position;
+      const g = new THREE.PlaneGeometry(w, CT - 0.15, 28, 6), pa = g.attributes.position;
       for (let i = 0; i < pa.count; i++) { const u = pa.getX(i), v = pa.getY(i); pa.setZ(i, Math.sin(u * 28) * 0.035 + Math.sin(u * 11 + 1) * 0.02 + (v < -1.2 ? Math.sin(u * 28) * 0.01 : 0)); }
       g.computeVertexNormals();
-      const c = new THREE.Mesh(g, linen); c.position.set(cx, (H - 0.5) / 2 + 0.12, z0 + 0.16); c.castShadow = !lo; c.receiveShadow = !lo; group.add(c);
+      const c = new THREE.Mesh(g, linen); c.position.set(cx, (CT - 0.15) / 2 + 0.12, z0 + 0.16); c.castShadow = !lo; c.receiveShadow = !lo; group.add(c);
     }
   }
   // door on the front wall
@@ -277,12 +282,14 @@ export function buildWorld(scene, quality) {
   for (const [a, b] of BAYS) plant((a + b) / 2 + 0.6, z0 + 0.12, 0.55, WIN_Y0);
 
   // ---------- ceiling fan (a moving hazard) ----------
-  const fan = new THREE.Group(); fan.position.set(4.6, H - 0.55, 1.0); group.add(fan);
-  cyl(0.02, 0.02, 0.5, M.brass, 4.6, H - 0.25, 1.0, { collide: false });
+  const FAN_Y = 3.25;
+  const fan = new THREE.Group(); fan.position.set(4.6, FAN_Y, 1.0); group.add(fan);
+  cyl(0.02, 0.02, H - FAN_Y, M.brass, 4.6, (H + FAN_Y) / 2, 1.0, { collide: false });
+  colliders.push(new THREE.Box3(new THREE.Vector3(4.55, FAN_Y, 0.95), new THREE.Vector3(4.65, H, 1.05)));
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.12, 24), M.brass); fan.add(hub);
   for (let i = 0; i < 4; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.012, 0.14), M.walnut); bl.position.x = 0.45; const arm = new THREE.Group(); arm.rotation.y = i * Math.PI / 2; arm.add(bl); bl.castShadow = !lo; fan.add(arm); }
   animated.push(dt => { fan.rotation.y -= dt * 4.5; });
-  const fanHazard = { c: fan.position.clone(), r: 0.85, y0: H - 0.62, y1: H - 0.2 };
+  const fanHazard = { c: fan.position.clone(), r: 0.85, y0: FAN_Y - 0.07, y1: FAN_Y + 0.12 };
 
   // ---------- outside: garden and sky ----------
   const outside = new THREE.Group(); group.add(outside);
@@ -380,13 +387,22 @@ export function buildWorld(scene, quality) {
 
   // ---------- spawn points ----------
   const spawns = [
-    [-6, 1.8, 3.8], [6, 1.9, -3.5], [-1, 2.0, 4.2], [0, 1.8, -4], [6.5, 1.9, 4.4], [-6.8, 2.0, -4.2], [2.5, 2.1, -1.2], [-2.5, 2.0, 1.5]
+    [-6, 2.3, 3.8], [6, 2.4, -3.5], [-1, 2.5, 4.2], [0, 2.3, -4], [6.5, 2.4, 4.4], [-6.8, 2.5, -4.2], [2.5, 2.6, -1.2], [-2.5, 2.5, 1.5]
   ].map(a => new THREE.Vector3(...a));
+
+  // ---------- scale the whole house up ----------
+  group.scale.setScalar(S); group.updateMatrixWorld(true);
+  for (const b of colliders) { b.min.multiplyScalar(S); b.max.multiplyScalar(S); }
+  fanHazard.c.multiplyScalar(S); fanHazard.r *= S; fanHazard.y0 *= S; fanHazard.y1 *= S;
+  for (const sp of spawns) sp.multiplyScalar(S);
+  group.traverse(o => { if (o.isPointLight) { o.distance *= S; o.intensity *= S * S; } });
+  if (sun.castShadow) { const sc = sun.shadow.camera; sc.left *= S; sc.right *= S; sc.top *= S; sc.bottom *= S; sc.near *= S; sc.far *= S; sc.updateProjectionMatrix(); sun.shadow.normalBias *= S; }
+  const RX0 = x0 * S, RX1 = x1 * S, RZ0 = z0 * S, RZ1 = z1 * S, RH = H * S;
 
   // ---------- collision ----------
   const _p = new THREE.Vector3();
   function collide(p, r = 0.1) {
-    if (p.x < x0 + r || p.x > x1 - r || p.z < z0 + r || p.z > z1 - r || p.y < r * 0.6 || p.y > H - r) return 'wall';
+    if (p.x < RX0 + r || p.x > RX1 - r || p.z < RZ0 + r || p.z > RZ1 - r || p.y < r * 0.6 || p.y > RH - r) return 'wall';
     for (const b of colliders) if (p.x > b.min.x - r && p.x < b.max.x + r && p.y > b.min.y - r && p.y < b.max.y + r && p.z > b.min.z - r && p.z < b.max.z + r) return 'object';
     _p.set(p.x - fanHazard.c.x, 0, p.z - fanHazard.c.z);
     if (p.y > fanHazard.y0 && p.y < fanHazard.y1 && _p.length() < fanHazard.r) return 'fan';
@@ -395,7 +411,7 @@ export function buildWorld(scene, quality) {
 
   // like collide(), but also says which way to bounce
   function contact(p, r = 0.1) {
-    const pens = [[p.x - (x0 + r), 1, 0, 0], [(x1 - r) - p.x, -1, 0, 0], [p.z - (z0 + r), 0, 0, 1], [(z1 - r) - p.z, 0, 0, -1], [p.y - r * 0.6, 0, 1, 0], [(H - r) - p.y, 0, -1, 0]];
+    const pens = [[p.x - (RX0 + r), 1, 0, 0], [(RX1 - r) - p.x, -1, 0, 0], [p.z - (RZ0 + r), 0, 0, 1], [(RZ1 - r) - p.z, 0, 0, -1], [p.y - r * 0.6, 0, 1, 0], [(RH - r) - p.y, 0, -1, 0]];
     let best = null;
     for (const [d, nx, ny, nz] of pens) if (d < 0 && (!best || d < best.d)) best = { d, n: new THREE.Vector3(nx, ny, nz), type: 'wall' };
     if (best) return best;
@@ -413,5 +429,5 @@ export function buildWorld(scene, quality) {
 
   function update(dt, t) { for (const f of animated) f(dt, t); }
 
-  return { group, colliders, collide, contact, update, spawns, sun, sunDir, center: new THREE.Vector3(0, 1.6, 0), pendants };
+  return { group, colliders, collide, contact, update, spawns, sun, sunDir, center: new THREE.Vector3(0, 1.6 * S, 0), room: { x0: RX0, x1: RX1, z0: RZ0, z1: RZ1, h: RH }, pendants };
 }

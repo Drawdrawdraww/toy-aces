@@ -96,3 +96,10 @@ body.touch #topright{right:calc(14px + env(safe-area-inset-right))}
 body.touch #health{bottom:calc(12px + env(safe-area-inset-bottom))}
 @media (max-height:500px){.menu-card{padding:16px;gap:8px}#colors button{width:34px;height:34px}.btn.big{padding:10px;font-size:16px}#stick,#fire{bottom:calc(40px + env(safe-area-inset-bottom))}#throttle-zone{bottom:calc(30px + env(safe-area-inset-bottom));height:140px}h1{font-size:34px}}
 @media (prefers-reduced-motion:reduce){#feed div{animation:none}}
+
+#rockets{font:700 14px Fredoka;margin-bottom:4px;color:var(--dim);text-shadow:0 1px 3px #000}
+#rockets.ready{color:#ffc23a;font-size:16px}
+#warn{position:absolute;left:50%;top:18%;transform:translateX(-50%);background:rgba(160,20,10,.8);border:2px solid #ff6a50;border-radius:12px;padding:8px 16px;font:700 18px Fredoka;animation:pulse2 .3s infinite alternate;white-space:nowrap}
+@keyframes pulse2{to{background:rgba(220,40,20,.9)}}
+#rocket-btn{position:absolute;right:calc(36px + env(safe-area-inset-right));bottom:calc(240px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;background:rgba(255,190,50,.7);border:3px solid rgba(255,240,200,.7);display:grid;place-items:center;font:700 16px Fredoka;color:#2a1405;pointer-events:auto}
+@media (max-height:500px){#rocket-btn{bottom:calc(160px + env(safe-area-inset-bottom));width:70px;height:70px}}
