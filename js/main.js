@@ -5,16 +5,17 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { buildWorld, S } from './world.js';
-import { Cockpit } from './cockpit.js';
-import { Plane, COLORS, PLANE_RADIUS, K } from './plane.js';
-import { FX } from './fx.js';
-import { Net, makeCode, cleanCode } from './net.js';
-import { setAniso } from './textures.js';
-import { Sound } from './sound.js';
+import { buildWorld, S } from './world.js?v=9';
+import { Cockpit } from './cockpit.js?v=9';
+import { Plane, COLORS, PLANE_RADIUS, K } from './plane.js?v=9';
+import { FX } from './fx.js?v=9';
+import { Net, makeCode, cleanCode } from './net.js?v=9';
+import { setAniso } from './textures.js?v=9';
+import { Sound } from './sound.js?v=9';
 
 const $ = id => document.getElementById(id);
-const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+// a phone or tablet: touch is the main input and there's no mouse or trackpad
+const isTouch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 if (isTouch) document.body.classList.add('touch');
 
 // ---------- settings ----------
@@ -803,9 +804,11 @@ const canFullscreen = () => !!(document.documentElement.requestFullscreen || doc
 const isStandalone = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
 function updateFsButton() { const on = !!(document.fullscreenElement || document.webkitFullscreenElement) || isStandalone(); $('btn-fs').classList.toggle('hidden', !isTouch || on); }
 document.addEventListener('fullscreenchange', updateFsButton); document.addEventListener('webkitfullscreenchange', updateFsButton);
+function checkRotate() { toggle('rotate', isTouch && inGame && innerHeight > innerWidth * 1.05); }
+addEventListener('resize', () => checkRotate()); addEventListener('orientationchange', () => setTimeout(checkRotate, 200));
 function enterGame(m) {
   goFullscreen();
-  mode = m; inGame = true; sound.unlock(); document.body.classList.add('playing');
+  mode = m; inGame = true; sound.unlock(); document.body.classList.add('playing'); checkRotate();
   toggle('menu', false); toggle('hud', true);
   $('btn-invite').classList.toggle('hidden', m === 'solo');
   $('room-tag').textContent = m === 'solo' ? 'Practice' : 'Room ' + net.code.toUpperCase() + (m === 'host' ? ' · you are hosting' : '');

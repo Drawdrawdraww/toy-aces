@@ -116,5 +116,4 @@ body.touch #health{bottom:calc(12px + env(safe-area-inset-bottom))}
 #rocket-arrow{position:absolute;width:28px;height:28px;background:#ff3b2a;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%);filter:drop-shadow(0 0 6px #ff3b2a);animation:pulse .25s infinite alternate}
 #rocket-arrow.onscreen{clip-path:none;border-radius:50%;background:transparent;border:3px solid #ff3b2a}
 
-#rotate{display:none;z-index:30}
-@media (orientation:portrait) and (pointer:coarse){body.playing #rotate{display:grid}}
+#rotate{z-index:30}

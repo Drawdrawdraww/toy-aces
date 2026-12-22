@@ -1,6 +1,6 @@
 // The house: a sunlit open-plan kitchen and living room, built from simple shapes.
 import * as THREE from 'three';
-import * as T from './textures.js';
+import * as T from './textures.js?v=9';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const ROOM = { x0: -8, x1: 8, z0: -5.5, z1: 5.5, h: 4.6 }; // model units, before scaling

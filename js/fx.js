@@ -1,6 +1,6 @@
 // Visual effects: tracers, sparks, fireballs, smoke and debris.
 import * as THREE from 'three';
-import { softSprite, smokeSprite } from './textures.js';
+import { softSprite, smokeSprite } from './textures.js?v=9';
 
 export class FX {
   constructor(scene, quality) {
