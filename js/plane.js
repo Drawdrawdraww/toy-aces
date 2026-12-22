@@ -115,7 +115,8 @@ export class Plane {
     let rollRate, pitchIn = inp.pitch;
     if (inp.assist) {
       // the stick asks for a bank angle; let go and the wings level out
-      const want = -inp.roll * 0.85; rollRate = THREE.MathUtils.clamp((want - bank) * 3, -2.2, 2.2);
+      // pulling while rolling banks harder, for a tight break turn
+      const want = -inp.roll * (0.85 + 0.4 * Math.max(0, inp.pitch) * Math.abs(inp.roll)); rollRate = THREE.MathUtils.clamp((want - bank) * 3, -2.4, 2.4);
       // let go of pitch and the nose eases back to level
       if (Math.abs(pitchIn) < 0.08) pitchIn = THREE.MathUtils.clamp(-nose * 1.6, -0.6, 0.6);
     } else rollRate = -inp.roll * 2.4;

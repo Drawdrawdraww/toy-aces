@@ -252,7 +252,7 @@ function botThink(p, dt) {
   if (!danger && (chaser || (tail && !fire))) { ai.breakDir = ai.breakDir || (Math.random() < 0.5 ? -1 : 1); roll = ai.breakDir; pitch = 0.9; } else ai.breakDir = 0;
   // rockets: one every so often when locked on (plus streak rockets), aimed like a player's
   p.rocketCd = (p.rocketCd ?? 15) - dt;
-  if (t && p.rocketCd <= 0 && (p.botRockets || 0) > 0 && dist < 7 && aim < 0.3 && lineClear(p.pos, t.pos)) { p.rocketCd = 18 + Math.random() * 10; botRocket(p, t); }
+  if (t && p.rocketCd <= 0 && (p.botRockets || 0) > 0 && dist < 7 && aim < 0.3 && lineClear(p.pos, t.pos)) { p.rocketCd = 22 + Math.random() * 10; botRocket(p, t); }
   if (p.rocketCd <= 0 && !(p.botRockets > 0)) { p.botRockets = 1; p.rocketCd = 4; }
   return { pitch: danger ? pitch : pitch * skill, roll, yaw: 0, throttle, assist: true, fire };
 }
@@ -366,8 +366,9 @@ function fireGuns(p, dt, wantFire, local, target = null) {
 
 // ---------- rockets ----------
 // Earned with 3 kills in a row (then one more per extra kill, up to 3), lost when you go down.
-// A locked rocket chases its target but turns slower than a plane, so a hard turn can shake it off.
-const ROCKET_SPEED = 3.4, ROCKET_TURN = 1.35, ROCKET_LIFE = 5.5, ROCKET_DMG = 65, MAX_ROCKETS = 3;
+// A locked rocket flies straight for a moment, then chases its target. It turns slower than a plane,
+// loses you if you get more than about 35 degrees off its nose, and loses you behind furniture.
+const ROCKET_SPEED = 2.5, ROCKET_TURN = 0.6, ROCKET_LIFE = 6, ROCKET_DMG = 65, MAX_ROCKETS = 3, ROCKET_ARM = 0.6, ROCKET_SIGHT = 0.6;
 const rockets = [];
 let streak = 0, myRockets = 0, warnT = 0, rocketSeq = 0;
 const rocketGeo = (() => { const g = new THREE.CylinderGeometry(0.007, 0.007, 0.06, 10); g.rotateX(Math.PI / 2); return g; })();
@@ -380,7 +381,7 @@ function rocketMesh() {
   g.traverse(o => { o.castShadow = Q !== 'low'; }); scene.add(g); return g;
 }
 function spawnRocket(id, owner, target, pos, dir, local) {
-  const r = { id, owner, target, pos: pos.clone(), vel: dir.clone().normalize().multiplyScalar(ROCKET_SPEED), life: ROCKET_LIFE, local, lost: !target, mesh: rocketMesh(), puffT: 0 };
+  const r = { id, owner, target, pos: pos.clone(), vel: dir.clone().normalize().multiplyScalar(ROCKET_SPEED), life: ROCKET_LIFE, age: 0, local, lost: !target, mesh: rocketMesh(), puffT: 0, losT: 0 };
   r.mesh.position.copy(r.pos); rockets.push(r); return r;
 }
 function botRocket(p, t) {
@@ -414,15 +415,19 @@ function updateRockets(dt) {
   let incoming = null;
   for (const r of rockets) {
     if (r.dead) continue;
-    r.life -= dt; if (r.life <= 0) { endRocket(r, null, true); continue; }
+    r.life -= dt; r.age += dt; if (r.life <= 0) { endRocket(r, null, true); continue; }
     const t = !r.lost && planes.get(r.target);
     if (t && t.alive) {
       const dist = t.pos.distanceTo(r.pos);
-      _rd.copy(t.pos).addScaledVector(t.vel, Math.min(dist / ROCKET_SPEED, 0.5)).sub(r.pos).normalize();
+      _rd.copy(t.pos).addScaledVector(t.vel, Math.min(dist / ROCKET_SPEED, 0.15)).sub(r.pos).normalize();
       const cur = r.vel.clone().normalize(), ang = cur.angleTo(_rd);
-      if (ang > 1.3) r.lost = true; // the target got out of its sight: it flies on blind
-      else { const k = Math.min(1, ROCKET_TURN * dt / Math.max(ang, 1e-4)); _rq.setFromUnitVectors(cur, _rd); _rq.slerp(new THREE.Quaternion(), 1 - k); r.vel.applyQuaternion(_rq).setLength(ROCKET_SPEED); }
-      if (t === me && !r.lost) incoming = Math.min(incoming ?? 99, dist);
+      // furniture between the rocket and its target breaks the lock
+      r.losT -= dt; if (r.losT <= 0) { r.losT = 0.15; if (!lineClear(r.pos, t.pos)) r.lost = true; }
+      if (r.age > ROCKET_ARM && ang > ROCKET_SIGHT) r.lost = true; // you got out of its sight: it flies on blind
+      // turning across its path (about 70 degrees off its heading) also shakes it off
+      if (r.age > ROCKET_ARM && dist > 0.35 && t.vel.lengthSq() > 0.01 && cur.angleTo(_c.copy(t.vel).normalize()) > 1.2) r.lost = true;
+      else if (r.age > ROCKET_ARM && !r.lost) { const k = Math.min(1, ROCKET_TURN * dt / Math.max(ang, 1e-4)); _rq.setFromUnitVectors(cur, _rd); _rq.slerp(new THREE.Quaternion(), 1 - k); r.vel.applyQuaternion(_rq).setLength(ROCKET_SPEED); }
+      if (t === me && !r.lost) { if (incoming === null || dist < incoming.d) incoming = { d: dist, pos: r.pos }; }
     } else r.lost = true;
     const prev = r.pos.clone(); r.pos.addScaledVector(r.vel, dt);
     r.mesh.position.copy(r.pos); r.mesh.lookAt(_rd.copy(r.pos).add(r.vel));
@@ -437,12 +442,19 @@ function updateRockets(dt) {
     if (world.collide(r.pos, 0.01)) endRocket(r, r.pos, true);
   }
   for (let i = rockets.length - 1; i >= 0; i--) if (rockets[i].dead) rockets.splice(i, 1);
-  // warn the pilot a rocket is chasing them
-  const w = $('warn');
+  // warn the pilot a rocket is chasing them, and show where it's coming from
+  const w = $('warn'), arr = $('rocket-arrow');
   if (incoming !== null && me.alive) {
-    w.textContent = 'Rocket on your tail! Turn hard to shake it off'; w.classList.remove('hidden');
-    warnT -= dt; if (warnT <= 0) { warnT = THREE.MathUtils.clamp(incoming / 8, 0.12, 0.5); sound.warn(); }
-  } else w.classList.add('hidden');
+    w.textContent = incoming.d < 2.5 ? 'Rocket close! Turn hard now, or duck behind furniture' : 'Rocket on your tail! Turn hard to shake it off';
+    w.classList.remove('hidden');
+    warnT -= dt; if (warnT <= 0) { warnT = THREE.MathUtils.clamp(incoming.d / 10, 0.1, 0.45); sound.warn(); }
+    _sc.copy(incoming.pos).project(camera);
+    let ax = _sc.x, ay = _sc.y; if (_sc.z > 1) { ax = -ax; ay = -ay; }
+    const onScreen = _sc.z <= 1 && Math.abs(_sc.x) < 0.9 && Math.abs(_sc.y) < 0.9;
+    const W = innerWidth, H = innerHeight;
+    if (onScreen) { arr.style.left = ((_sc.x * 0.5 + 0.5) * W - 14) + 'px'; arr.style.top = ((-_sc.y * 0.5 + 0.5) * H - 14) + 'px'; arr.className = 'onscreen'; arr.style.transform = ''; }
+    else { const a = Math.atan2(ay, ax), rr = Math.min(W, H) * 0.38; arr.style.left = (W / 2 + Math.cos(a) * rr - 14) + 'px'; arr.style.top = (H / 2 - Math.sin(a) * rr - 14) + 'px'; arr.className = ''; arr.style.transform = `rotate(${Math.PI / 2 - a}rad)`; }
+  } else { w.classList.add('hidden'); arr.className = 'hidden'; }
   return incoming !== null;
 }
 function onMyKill() {
@@ -600,6 +612,7 @@ function updateBoard() {
   const mini = $('score-mini'); mini.textContent = '';
   for (const p of rows.slice(0, 4)) { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = p.name; a.style.color = p.color; b.textContent = p.kills; d.append(a, b); mini.appendChild(d); }
   $('board-host').classList.toggle('hidden', !(mode === 'host' || mode === 'solo'));
+  $('btn-addbot').classList.toggle('hidden', mode !== 'solo'); $('btn-rmbot').classList.toggle('hidden', mode !== 'solo');
 }
 function updateHUD(dt) {
   if (!me) return;
@@ -763,6 +776,8 @@ function initMenu() {
   $('btn-menu').onclick = () => { document.exitPointerLock?.(); toggle('menu', true); toggle('resume-box', true); toggle('join-box', false); toggle('main-buttons', false); };
   $('btn-board').onclick = () => toggle('board', $('board').classList.contains('hidden'));
   $('btn-view').onclick = () => { camMode = (camMode + 1) % 2; };
+  $('btn-fs').onclick = () => { if (canFullscreen()) goFullscreen(); else toggle('ios-tip', true); };
+  if (isTouch && !canFullscreen() && !isStandalone()) toggle('ios-hint', true);
   $('rocket-btn').addEventListener('pointerdown', e => { e.preventDefault(); fireRocket(); });
   $('btn-invite').onclick = () => showInvite();
   $('btn-addbot').onclick = () => addBot();
@@ -776,8 +791,21 @@ function showInvite() {
   if (mode !== 'host' && mode !== 'client') { centerMsg('Practice mode has no invite link.\nHost a match to play with friends.', 3); return; }
   $('invite-link').value = inviteLink(); $('invite-code').textContent = net.code.toUpperCase(); toggle('invite', true);
 }
+function goFullscreen() {
+  if (!isTouch) return;
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req && !document.fullscreenElement && !document.webkitFullscreenElement) {
+    try { const pr = req.call(el, { navigationUI: 'hide' }); pr?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => { })).catch?.(() => { }); } catch (e) { }
+  }
+  updateFsButton();
+}
+const canFullscreen = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const isStandalone = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+function updateFsButton() { const on = !!(document.fullscreenElement || document.webkitFullscreenElement) || isStandalone(); $('btn-fs').classList.toggle('hidden', !isTouch || on); }
+document.addEventListener('fullscreenchange', updateFsButton); document.addEventListener('webkitfullscreenchange', updateFsButton);
 function enterGame(m) {
-  mode = m; inGame = true; sound.unlock();
+  goFullscreen();
+  mode = m; inGame = true; sound.unlock(); document.body.classList.add('playing');
   toggle('menu', false); toggle('hud', true);
   $('btn-invite').classList.toggle('hidden', m === 'solo');
   $('room-tag').textContent = m === 'solo' ? 'Practice' : 'Room ' + net.code.toUpperCase() + (m === 'host' ? ' · you are hosting' : '');
@@ -791,7 +819,7 @@ async function startHost() {
   busy(true, 'Opening a room…');
   try {
     const code = makeCode(); await net.host(code);
-    makeMe(net.myId); enterGame('host'); for (let i = 0; i < 2; i++) addBot(); showInvite(); busy(false);
+    makeMe(net.myId); enterGame('host'); showInvite(); busy(false);
   } catch (e) { busy(false, e.message + (/claude|usercontent/.test(location.hostname) ? ' Online play does not work in this preview, but practice against bots does.' : '')); net.close(); }
 }
 async function startJoin(code) {
@@ -815,7 +843,7 @@ async function startJoin(code) {
 }
 
 // expose a small handle for automated tests
-window.__toyaces = { world, get planes() { return planes; }, get camera() { return camera; }, get me() { return me; }, get mode() { return mode; }, net, startHost, startJoin, startSolo, addBot, input, keys, testHit: (id, dmg = 50) => registerHit(id, me.id, dmg), lock, rockets, fireRocket, get myRockets() { return myRockets; }, set myRockets(v) { myRockets = v; }, get streak() { return streak; }, onMyKill, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: p.hp, k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)) })) };
+window.__toyaces = { world, get planes() { return planes; }, get camera() { return camera; }, get me() { return me; }, get mode() { return mode; }, net, startHost, startJoin, startSolo, addBot, input, keys, testHit: (id, dmg = 50) => registerHit(id, me.id, dmg), botRocket, lock, rockets, fireRocket, get myRockets() { return myRockets; }, set myRockets(v) { myRockets = v; }, get streak() { return streak; }, onMyKill, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: p.hp, k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)) })) };
 
 initMenu();
 addEventListener('pagehide', () => net.close());

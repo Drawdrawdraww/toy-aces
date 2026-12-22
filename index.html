@@ -6,6 +6,13 @@
 <title>Toy Aces</title>
 <meta name="claude:search" content="Toy Aces is a 3D browser dogfight game where small painted toy planes chase and shoot each other around a sunlit living room and kitchen. Players fly with keyboard, mouse or touch controls, and friends join the same match from a shared link. It looks like a realistic home interior with sunbeams, dust and soft shadows, similar to arcade flight combat games.">
 <meta name="theme-color" content="#1b1510">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Toy Aces">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/jsm/" } }
@@ -20,6 +27,7 @@
     <div id="feed"></div>
   </div>
   <div id="topright">
+    <button id="btn-fs" class="chip hidden">Full screen</button>
     <button id="btn-view" class="chip">View</button>
     <button id="btn-board" class="chip">Scores</button>
     <button id="btn-invite" class="chip">Invite</button>
@@ -38,6 +46,7 @@
   </div>
   <div id="health"><div id="rockets"></div><div class="bar hp"><i id="hp"></i></div><div class="lbl small">Hull</div></div>
   <div id="warn" class="hidden"></div>
+  <div id="rocket-arrow" class="hidden"></div>
   <div id="score-mini"></div>
   <div id="center-msg"></div>
   <div id="touch" class="hidden">
@@ -61,7 +70,7 @@
   <div class="bigcode" id="invite-code"></div>
   <div class="linkrow"><input id="invite-link" readonly aria-label="Invite link"></div>
   <div class="linkrow"><button id="btn-share" class="btn primary">Share link</button><button id="btn-copy" class="btn">Copy link</button></div>
-  <p class="small">Keep this tab open: the match runs from your device. Two bots keep you company until friends arrive.</p>
+  <p class="small">Keep this tab open: the match runs from your device.</p>
   <button class="btn close">Start flying</button>
 </div>
 
@@ -104,10 +113,17 @@
         <p><b>Phone:</b> left stick steers, slide the throttle, hold Fire. Keep a plane inside the big circle to lock on. Get 3 kills in a row to earn rockets.</p>
       </div>
     </details>
+    <p id="ios-hint" class="small hidden">On iPhone, tap Share, then Add to Home Screen, and open Toy Aces from there to play full screen.</p>
     <p id="status" class="small"></p>
   </div>
 </div>
 
+<div id="ios-tip" class="panel hidden">
+  <h2>Full screen on iPhone</h2>
+  <p>Safari on iPhone can't hide its bars for games. Tap Share, then Add to Home Screen, and open Toy Aces from your home screen: it opens full screen.</p>
+  <button class="btn close">OK</button>
+</div>
+<div id="rotate" class="screen"><div class="menu-card"><h2>Turn your phone sideways</h2><p>Toy Aces plays in landscape.</p></div></div>
 <div id="loading" class="screen"><div class="menu-card"><h1>Toy Aces</h1><p id="load-msg">Building the house…</p></div></div>
 
 <script type="module" src="js/main.js"></script>
