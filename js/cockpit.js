@@ -1,85 +1,116 @@
-// First-person cockpit: a toy dashboard with gauges, the plane's nose and wings,
-// and a control stick with a red fire button that moves with your steering.
+// First-person cockpit, laid out like Hamouda's sketch: a big arched dashboard with a dark rim,
+// the pink nose and spinning propeller above it, three round gauges, a slot panel for rockets,
+// and a hand on the control stick with a red fire button. Needles and lights follow real values.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-export class Cockpit {
-  constructor(parent, color) {
-    this.group = new THREE.Group(); this.group.visible = false; parent.add(this.group);
-    const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12 });
-    const cream = new THREE.MeshPhysicalMaterial({ color: '#f3ecdd', roughness: 0.35, clearcoat: 0.8 });
-    const dark = new THREE.MeshStandardMaterial({ color: '#2a2522', roughness: 0.55 });
-    const rubber = new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.85 });
-    const metal = new THREE.MeshStandardMaterial({ color: '#8d8f93', metalness: 0.9, roughness: 0.3 });
-    const add = (geo, mat, x, y, z, parent = this.group) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.renderOrder = 10; parent.add(m); return m; };
+const SKIN = '#f2d3a8', NOSE = '#f4a3c0';
 
-    // nose with spinning propeller
-    const NY = -0.235;
-    const nose = new THREE.CylinderGeometry(0.05, 0.085, 0.55, 32); nose.rotateX(Math.PI / 2);
-    add(nose, paint, 0, NY, -0.66);
-    const cowl = new THREE.CylinderGeometry(0.042, 0.052, 0.08, 32, 1, true); cowl.rotateX(Math.PI / 2); add(cowl, metal, 0, NY, -0.96);
-    const spin = new THREE.ConeGeometry(0.025, 0.07, 24); spin.rotateX(-Math.PI / 2); add(spin, cream, 0, NY, -1.03);
-    this.prop = new THREE.Group(); this.prop.position.set(0, NY, -1.0); this.group.add(this.prop);
-    for (const a of [0, Math.PI]) { const arm = new THREE.Group(); arm.rotation.z = a; const b = add(new THREE.BoxGeometry(0.022, 0.16, 0.005), new THREE.MeshStandardMaterial({ color: '#6b4325', roughness: 0.5 }), 0, 0.08, 0, arm); b.rotation.y = 0.35; this.prop.add(arm); }
-    this.disc = add(new THREE.CircleGeometry(0.17, 32), new THREE.MeshBasicMaterial({ color: '#d8c8b0', transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }), 0, NY, -1.005);
-    // wings reaching out at the lower corners
-    for (const sx of [-1, 1]) {
-      const w = add(new RoundedBoxGeometry(0.9, 0.02, 0.26, 2, 0.01), paint, sx * 0.62, -0.3, -0.42); w.rotation.z = sx * 0.04;
-      add(new THREE.BoxGeometry(0.12, 0.022, 0.26), cream, sx * 1.02, -0.32, -0.42);
-    }
-    // canopy frame arch
-    const arch = new THREE.TorusGeometry(0.46, 0.006, 8, 48, Math.PI); add(arch, dark, 0, -0.16, -0.42);
-    // dashboard with gauges
-    const dash = new THREE.Group(); dash.position.set(-0.03, -0.165, -0.3); dash.rotation.x = -0.5; this.group.add(dash);
-    add(new RoundedBoxGeometry(0.3, 0.085, 0.05, 3, 0.016), paint, 0, 0, 0, dash);
-    this.canvas = document.createElement('canvas'); this.canvas.width = 1024; this.canvas.height = 256;
-    this.tex = new THREE.CanvasTexture(this.canvas); this.tex.colorSpace = THREE.SRGBColorSpace;
-    const face = add(new THREE.PlaneGeometry(0.275, 0.07), new THREE.MeshStandardMaterial({ map: this.tex, roughness: 0.4, emissive: '#ffffff', emissiveMap: this.tex, emissiveIntensity: 0.35 }), 0, 0, 0.026, dash);
-    void face;
-    // control stick
-    this.stick = new THREE.Group(); this.stick.position.set(0.15, -0.27, -0.24); this.group.add(this.stick);
-    add(new THREE.ConeGeometry(0.035, 0.04, 16), rubber, 0.15, -0.27, -0.24);
-    add(new THREE.CylinderGeometry(0.006, 0.007, 0.12, 12), metal, 0, 0.06, 0, this.stick);
-    const grip = add(new THREE.CapsuleGeometry(0.014, 0.05, 6, 12), dark, 0, 0.135, 0, this.stick); grip.rotation.x = 0.15;
-    this.fireBtn = add(new THREE.SphereGeometry(0.01, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d8261b', roughness: 0.3, emissive: '#ff2a10', emissiveIntensity: 0.2 }), 0, 0.17, 0.002, this.stick);
-    this.rocketBtn = add(new THREE.CylinderGeometry(0.005, 0.005, 0.006, 12), new THREE.MeshStandardMaterial({ color: '#e8b52a', roughness: 0.3, emissive: '#ffb020', emissiveIntensity: 0 }), 0.012, 0.15, -0.008, this.stick);
-    this.rocketBtn.rotation.z = Math.PI / 2;
-    this.drawT = 0;
+function gaugeFace(label, ticks = 10) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#fbf6ec'; x.beginPath(); x.arc(128, 128, 124, 0, 7); x.fill();
+  for (let i = 0; i <= ticks; i++) {
+    const a = Math.PI * (0.75 + 1.5 * i / ticks), big = i % 5 === 0;
+    x.strokeStyle = '#2d2724'; x.lineWidth = big ? 8 : 4; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(128 + Math.cos(a) * (big ? 84 : 94), 128 + Math.sin(a) * (big ? 84 : 94)); x.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108); x.stroke();
   }
-  draw(st) {
-    const c = this.canvas.getContext('2d'), W = 1024, H = 256;
-    c.fillStyle = '#231d19'; c.fillRect(0, 0, W, H);
-    const dial = (cx, label, v, max, col, text) => {
-      c.save(); c.translate(cx, 120);
-      c.fillStyle = '#f4ecdc'; c.beginPath(); c.arc(0, 0, 92, 0, 7); c.fill();
-      c.strokeStyle = '#3a312b'; c.lineWidth = 10; c.stroke();
-      for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.75 + 1.5 * i / 10); c.strokeStyle = '#3a312b'; c.lineWidth = i % 5 ? 3 : 6; c.beginPath(); c.moveTo(Math.cos(a) * 70, Math.sin(a) * 70); c.lineTo(Math.cos(a) * 84, Math.sin(a) * 84); c.stroke(); }
-      const a = Math.PI * (0.75 + 1.5 * Math.min(1, Math.max(0, v / max)));
-      c.strokeStyle = col; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * 72, Math.sin(a) * 72); c.stroke();
-      c.fillStyle = '#3a312b'; c.beginPath(); c.arc(0, 0, 10, 0, 7); c.fill();
-      c.font = '700 22px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText(label, 0, 46); c.font = '700 26px Fredoka, sans-serif'; c.fillText(text, 0, 76);
-      c.restore();
+  // red zone at the top of the scale
+  x.strokeStyle = '#e2412f'; x.lineWidth = 10; x.beginPath(); x.arc(128, 128, 104, Math.PI * 1.95, Math.PI * 2.25); x.stroke();
+  x.fillStyle = '#2d2724'; x.font = '700 34px Fredoka, sans-serif'; x.textAlign = 'center'; x.fillText(label, 128, 196);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function motionTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.strokeStyle = 'rgba(40,34,30,0.55)'; x.lineCap = 'round';
+  for (let i = 0; i < 6; i++) { x.lineWidth = 3 + (i % 2) * 2; x.beginPath(); x.arc(128, 128, 70 + i * 9, Math.PI * (1.05 + i * 0.02), Math.PI * (1.45 - i * 0.03)); x.stroke(); x.beginPath(); x.arc(128, 128, 70 + i * 9, Math.PI * (0.05 + i * 0.02), Math.PI * (0.45 - i * 0.03)); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+export class Cockpit {
+  constructor(parent) {
+    this.group = new THREE.Group(); this.group.visible = false; parent.add(this.group);
+    const plastic = (color, rough = 0.38) => new THREE.MeshPhysicalMaterial({ color, roughness: rough, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+    const face = plastic('#efe9de', 0.5), rimM = plastic('#45474b', 0.45), nose = plastic(NOSE, 0.32), grey = plastic('#8a8c90', 0.4);
+    const black = new THREE.MeshStandardMaterial({ color: '#1d1b1a', roughness: 0.6 }), skin = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.75 });
+    this.rimM = rimM;
+    const add = (geo, mat, x, y, z, parent = this.group) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+    const Z = -0.36; // dashboard depth in front of the eyes
+
+    // arched dashboard: the top edge rises to just under the middle of the view
+    const arch = (t) => { const x = -0.62 + t * 1.24, k = x / 0.62; return new THREE.Vector2(x, -0.005 - 0.27 * Math.pow(Math.abs(k), 2.2)); };
+    const shape = new THREE.Shape(); shape.moveTo(-0.62, -0.6);
+    for (let i = 0; i <= 40; i++) { const p = arch(i / 40); shape.lineTo(p.x, p.y); }
+    shape.lineTo(0.62, -0.6); shape.lineTo(-0.62, -0.6);
+    const dashGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 4, curveSegments: 12 });
+    add(dashGeo, face, 0, 0, Z - 0.05);
+    // thick dark rim along the top edge
+    const rimPts = []; for (let i = 0; i <= 40; i++) { const p = arch(i / 40); rimPts.push(new THREE.Vector3(p.x, p.y + 0.004, Z + 0.012)); }
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPts), 80, 0.022, 14, false), rimM, 0, 0, 0);
+    // pink nose of the plane, peeking over the middle of the rim
+    const hump = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2); hump.scale(0.2, 0.05, 0.35);
+    add(hump, nose, 0, -0.02, Z - 0.3);
+    const stripPts = []; for (let i = 12; i <= 28; i++) { const p = arch(i / 40); stripPts.push(new THREE.Vector3(p.x, p.y + 0.028, Z - 0.008)); }
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(stripPts), 40, 0.012, 10, false), nose, 0, 0, 0);
+    // propeller: two blades sticking up over the nose, with motion lines
+    this.prop = new THREE.Group(); this.prop.position.set(0, -0.03, Z - 0.26); this.group.add(this.prop);
+    for (const a of [0, Math.PI]) { const arm = new THREE.Group(); arm.rotation.z = a; const b = add(new RoundedBoxGeometry(0.035, 0.24, 0.01, 2, 0.005), black, 0, 0.13, 0, arm); b.rotation.y = 0.4; this.prop.add(arm); }
+    add(new THREE.SphereGeometry(0.03, 16, 12), nose, 0, -0.03, Z - 0.25);
+    this.blur = add(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: motionTexture(), transparent: true, depthWrite: false, opacity: 0.8 }), 0, -0.03, Z - 0.245);
+    // three round gauges: throttle (left), speed (centre, higher), hull (right)
+    this.gauges = [];
+    const gauge = (x, y, r, label) => {
+      const g = new THREE.Group(); g.position.set(x, y, Z + 0.004); this.group.add(g);
+      const bez = new THREE.CylinderGeometry(r * 1.12, r * 1.18, 0.022, 40); bez.rotateX(Math.PI / 2); add(bez, black, 0, 0, 0, g);
+      add(new THREE.CircleGeometry(r, 48), new THREE.MeshStandardMaterial({ map: gaugeFace(label), roughness: 0.5 }), 0, 0, 0.0115, g);
+      const needle = new THREE.Group(); needle.position.z = 0.014; g.add(needle);
+      add(new THREE.BoxGeometry(r * 0.07, r * 0.82, 0.003), new THREE.MeshStandardMaterial({ color: '#d42a1e', roughness: 0.4 }), 0, r * 0.36, 0, needle);
+      add(new THREE.CylinderGeometry(r * 0.1, r * 0.1, 0.006, 16).rotateX(Math.PI / 2), black, 0, 0, 0.016, g);
+      const glass = new THREE.CircleGeometry(r, 48); add(glass, new THREE.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.12, roughness: 0.05, clearcoat: 1 }), 0, 0, 0.02, g);
+      this.gauges.push(needle); return g;
     };
-    dial(150, 'SPEED', st.speed, st.maxSpeed, '#e2412f', st.speed.toFixed(1));
-    dial(400, 'THROTTLE', st.throttle, 1, '#f08a24', Math.round(st.throttle * 100) + '%');
-    dial(650, 'HULL', st.hp, 100, st.hp > 40 ? '#3fa55a' : '#e2412f', Math.round(st.hp) + '');
-    // lock lamp and rocket lamps
-    c.fillStyle = st.locked ? '#ff3b2a' : st.locking ? '#ffb84a' : '#4a3d35'; c.beginPath(); c.arc(860, 70, 34, 0, 7); c.fill();
-    c.fillStyle = '#f4ecdc'; c.font = '700 22px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('LOCK', 860, 135);
-    for (let i = 0; i < 4; i++) { c.fillStyle = i < st.rockets ? '#ffc23a' : '#4a3d35'; c.fillRect(800 + i * 32, 170, 22, 40); }
-    c.fillStyle = '#f4ecdc'; c.font = '700 18px Fredoka, sans-serif'; c.fillText('ROCKETS', 860, 240);
-    if (st.warn) { c.fillStyle = Math.floor(performance.now() / 200) % 2 ? '#ff3b2a' : '#7a1a12'; c.fillRect(0, 0, W, 16); c.fillRect(0, H - 16, W, 16); }
-    this.tex.needsUpdate = true;
+    gauge(-0.27, -0.17, 0.062, 'THROTTLE');
+    gauge(0, -0.105, 0.066, 'SPEED');
+    gauge(0.27, -0.17, 0.062, 'HULL');
+    // slot panel at lower right: one window per rocket, and a lock lamp
+    const panel = new THREE.Group(); panel.position.set(0.125, -0.225, Z + 0.006); this.group.add(panel);
+    add(new RoundedBoxGeometry(0.13, 0.075, 0.016, 2, 0.006), plastic('#f7f3ea', 0.45), 0, 0, 0, panel);
+    this.slots = [];
+    for (let i = 0; i < 3; i++) {
+      add(new RoundedBoxGeometry(0.022, 0.055, 0.006, 2, 0.006), black, -0.035 + i * 0.035, 0, 0.007, panel);
+      const s = add(new RoundedBoxGeometry(0.014, 0.045, 0.004, 2, 0.004), new THREE.MeshStandardMaterial({ color: '#3a332e', emissive: '#ffb020', emissiveIntensity: 0, roughness: 0.4 }), -0.035 + i * 0.035, 0, 0.01, panel);
+      this.slots.push(s);
+    }
+    this.lockLamp = add(new THREE.SphereGeometry(0.011, 16, 10), new THREE.MeshStandardMaterial({ color: '#5a1a14', emissive: '#ff2a10', emissiveIntensity: 0, roughness: 0.3 }), 0.075, 0.03, 0.01, panel);
+    // control stick held by a hand, bottom centre
+    this.stick = new THREE.Group(); this.stick.position.set(-0.02, -0.37, -0.27); this.group.add(this.stick);
+    add(new THREE.CylinderGeometry(0.01, 0.012, 0.16, 12), grey, 0, 0.08, 0, this.stick);
+    const grip = add(new THREE.CapsuleGeometry(0.03, 0.06, 6, 16), grey, 0, 0.19, 0, this.stick);
+    this.fireBtn = add(new THREE.SphereGeometry(0.017, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#e02a1c', roughness: 0.3, emissive: '#ff2a10', emissiveIntensity: 0.15 }), -0.012, 0.235, 0.012, this.stick);
+    this.fireBtn.rotation.x = 0.25;
+    // hand: palm wrapped round the grip, four fingers, thumb resting by the red button, and a sleeve
+    const hand = new THREE.Group(); hand.position.set(0, 0.18, 0); this.stick.add(hand);
+    const palm = add(new THREE.SphereGeometry(1, 20, 14), skin, 0.01, -0.005, 0.03, hand); palm.scale.set(0.045, 0.05, 0.03);
+    for (let i = 0; i < 4; i++) { const f = add(new THREE.CapsuleGeometry(0.011, 0.045, 4, 10), skin, -0.012, 0.022 - i * 0.017, 0.022, hand); f.rotation.z = Math.PI / 2 - 0.15; f.rotation.y = 0.5; }
+    const thumb = add(new THREE.CapsuleGeometry(0.011, 0.035, 4, 10), skin, -0.03, 0.045, 0.02, hand); thumb.rotation.z = -0.7; thumb.rotation.x = 0.4;
+    this.thumb = thumb;
+    const sleeve = add(new THREE.CylinderGeometry(0.045, 0.055, 0.2, 18), new THREE.MeshStandardMaterial({ color: '#7a5233', roughness: 0.9 }), 0.03, -0.1, 0.09, hand); sleeve.rotation.x = 0.9;
+    this.t = 0;
   }
   update(dt, st, camera) {
     this.group.visible = st.visible; if (!st.visible) return;
     this.group.position.copy(camera.position); this.group.quaternion.copy(camera.quaternion);
-    this.prop.rotation.z += dt * (25 + st.throttle * 55); this.disc.material.opacity = 0.08 + st.throttle * 0.1;
-    this.stick.rotation.x += ((-st.pitch * 0.35) - this.stick.rotation.x) * Math.min(1, dt * 12);
-    this.stick.rotation.z += ((-st.roll * 0.35) - this.stick.rotation.z) * Math.min(1, dt * 12);
-    this.fireBtn.material.emissiveIntensity = st.firing ? 2.5 : 0.2; this.fireBtn.position.y = st.firing ? 0.166 : 0.17;
-    this.rocketBtn.material.emissiveIntensity = st.rockets > 0 ? 1.5 + Math.sin(performance.now() / 150) : 0;
-    this.drawT -= dt; if (this.drawT <= 0) { this.drawT = 0.08; this.draw(st); }
+    this.t += dt;
+    this.prop.rotation.z += dt * (20 + st.throttle * 45);
+    this.blur.rotation.z = -this.t * 3; this.blur.material.opacity = 0.35 + st.throttle * 0.55;
+    const ang = v => Math.PI * (1.25 - 1.5 * Math.min(1, Math.max(0, v)));
+    const target = [st.throttle, st.speed / st.maxSpeed, st.hp / 100];
+    this.gauges.forEach((n, i) => { const want = ang(target[i]) - Math.PI / 2; n.rotation.z += (want - n.rotation.z) * Math.min(1, dt * 8); });
+    this.stick.rotation.x += ((-st.pitch * 0.3) - this.stick.rotation.x) * Math.min(1, dt * 12);
+    this.stick.rotation.z += ((-st.roll * 0.3) - this.stick.rotation.z) * Math.min(1, dt * 12);
+    this.fireBtn.material.emissiveIntensity = st.firing ? 2.5 : 0.15; this.fireBtn.position.y = st.firing ? 0.229 : 0.235;
+    this.thumb.position.y = st.firing ? 0.04 : 0.045;
+    this.slots.forEach((s, i) => { s.material.emissiveIntensity = i < st.rockets ? 1.8 : 0; });
+    this.lockLamp.material.emissiveIntensity = st.locked ? 3 : st.locking ? (Math.sin(this.t * 25) > 0 ? 2 : 0) : 0;
+    this.rimM.emissive.set(st.warn && Math.sin(this.t * 20) > 0 ? '#c01a0e' : '#000000'); this.rimM.emissiveIntensity = st.warn ? 1.2 : 0;
   }
-  setColor(color) { this.group.traverse(o => { if (o.material && o.material.clearcoat === 1 && o.material.color) o.material.color.set(color); }); }
 }

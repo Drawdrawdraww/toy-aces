@@ -14,6 +14,7 @@ function peerOptions() {
   if (sig) { const [host, port, sec] = sig.split(':'); Object.assign(opts, { host, port: +port || 443, secure: sec ? sec === 'secure' : (+port === 443), path: '/' }); }
   return opts;
 }
+export function cleanCode(c) { return String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5); }
 export function makeCode() { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
 
 export class Net {
@@ -45,7 +46,7 @@ export class Net {
       const peer = this.peer = new window.Peer(peerOptions());
       const to = setTimeout(() => rej(new Error('Could not reach the host. The match may have ended, or your network blocks direct connections.')), 20000);
       peer.on('open', id => {
-        this.myId = id;
+        this.myId = id; this.emit('progress', 'Found the matchmaking server, reaching your friend…');
         const conn = peer.connect(PREFIX + code, { serialization: 'json', reliable: true });
         conn.on('open', () => { clearTimeout(to); this.conns.set('host', conn); res(id); });
         conn.on('data', d => this.emit('data', 'host', d));

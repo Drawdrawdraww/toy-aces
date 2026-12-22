@@ -10,15 +10,18 @@ A 3D browser dogfight: small toy planes chase each other around a sunlit living 
 
 Open the GitHub Pages link of this repo, then:
 
-- **Host a match** opens a room and shows an invite link. Send it to your friends. Keep your tab open, because the match runs from your device.
-- **Practice against bots** works offline, with three bots.
+- **Host a match** opens a room with a 5-letter code. Tap **Share link** (or Copy) and send it to your friends, or just tell them the code: they type it on the start screen under Play with friends. Keep your tab open, because the match runs from your device.
+- Friends who open the link go straight into the match (first-timers tap Join once).
+- **Practice against bots** works offline, with three bots. Hosted matches start with two bots until friends arrive.
 - The host can add or remove bots from the Scores panel.
 
 ## Controls
 
 - **Keyboard and mouse:** click the game to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. The mouse wheel sets the throttle (scroll up for faster, down for slower), or use R and F. Space or left click fires the guns, Shift fires a rocket. C or the View button switches to the cockpit view, Tab shows scores.
 - **Phone:** left stick steers, slide the throttle, hold Fire, tap Rocket when you have rockets. View switches to the cockpit.
-- **Rockets:** get 3 kills in a row to earn 2 rockets, then 1 more for each extra kill in the streak (up to 4). You lose them when you go down. Lock on, then fire: the rocket chases its target, but it turns slower than a plane, so a hard turn can shake it off.
+- **Rockets:** get 3 kills in a row to earn 2 rockets, then 1 more for each extra kill in the streak (up to 3). You lose them when you go down. Lock on, then fire: the rocket chases its target, but it turns slower than a plane, so a hard turn can shake it off. Bots fire rockets too, every so often.
+- **Cockpit view:** a toy dashboard with throttle, speed and hull gauges, a rocket slot panel with a lock lamp, the pink nose and propeller, and your hand on the stick.
+- You can fly under the dining table and the coffee table.
 - **Auto lock-on** (on by default): keep a plane inside the big circle for a moment and it locks on (the circle turns red and you hear a beep). While locked, your guns swivel up to about 25 degrees to hit where that plane is going, within 6 metres. Turn it off in Settings.
 - **Flight assist** (on by default): the wings and nose level out when you let go, the plane steers clear of walls you're about to hit, and touching furniture bumps you off with a little damage instead of a crash. Turn it off in Settings for full control and real crashes.
 - **Settings:** graphics (High, Medium, Low), flight assist, invert pitch, sound.

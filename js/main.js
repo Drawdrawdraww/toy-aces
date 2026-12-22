@@ -9,7 +9,7 @@ import { buildWorld, S } from './world.js';
 import { Cockpit } from './cockpit.js';
 import { Plane, COLORS, PLANE_RADIUS, K } from './plane.js';
 import { FX } from './fx.js';
-import { Net, makeCode } from './net.js';
+import { Net, makeCode, cleanCode } from './net.js';
 import { setAniso } from './textures.js';
 import { Sound } from './sound.js';
 
@@ -221,7 +221,7 @@ function botThink(p, dt) {
   p.ai = p.ai || { t: 0, target: null, wander: new THREE.Vector3((Math.random() * 10 - 5) * S, 2.2 * S, (Math.random() * 6 - 3) * S) };
   const ai = p.ai; ai.t -= dt;
   if (ai.t <= 0) {
-    ai.t = 1.2 + Math.random();
+    ai.t = 0.5 + Math.random() * 0.5;
     let best = null, bd = 1e9;
     for (const o of planes.values()) if (o !== p && o.alive && !(o.inv > 0)) { const d = o.pos.distanceTo(p.pos); if (d < bd) { bd = d; best = o; } }
     ai.target = best;
@@ -243,9 +243,17 @@ function botThink(p, dt) {
   let roll = st.roll, pitch = st.pitch;
   if (st.behind && danger === 0) { roll = Math.sign(st.lx || 1); pitch = 0.7; }
   const skill = p.skill ?? 0.8;
-  const throttle = danger > 0.4 ? 0.2 : t && dist > 3 ? 0.85 : 0.5;
+  const throttle = danger > 0.4 ? 0.25 : t && dist > 3 ? 1 : 0.6;
   const aim = fwd.angleTo(_b.subVectors(t ? _a : ai.wander, p.pos));
-  const fire = !!t && dist < 5 && aim < 0.12 + (1 - skill) * 0.1 && lineClear(p.pos, t.pos) && Math.random() < skill;
+  const fire = !!t && dist < 6 && aim < 0.4 && lineClear(p.pos, t.pos);
+  // break hard when a rocket is chasing it, or an enemy sits on its tail
+  const chaser = rockets.find(r => !r.dead && !r.lost && r.target === p.id);
+  let tail = null; for (const o of planes.values()) if (o !== p && o.alive && o.pos.distanceTo(p.pos) < 3.5 && fwd.dot(_c.subVectors(o.pos, p.pos).normalize()) < -0.6) { tail = o; break; }
+  if (!danger && (chaser || (tail && !fire))) { ai.breakDir = ai.breakDir || (Math.random() < 0.5 ? -1 : 1); roll = ai.breakDir; pitch = 0.9; } else ai.breakDir = 0;
+  // rockets: one every so often when locked on (plus streak rockets), aimed like a player's
+  p.rocketCd = (p.rocketCd ?? 15) - dt;
+  if (t && p.rocketCd <= 0 && (p.botRockets || 0) > 0 && dist < 7 && aim < 0.3 && lineClear(p.pos, t.pos)) { p.rocketCd = 18 + Math.random() * 10; botRocket(p, t); }
+  if (p.rocketCd <= 0 && !(p.botRockets > 0)) { p.botRockets = 1; p.rocketCd = 4; }
   return { pitch: danger ? pitch : pitch * skill, roll, yaw: 0, throttle, assist: true, fire };
 }
 function addBot() {
@@ -253,7 +261,7 @@ function addBot() {
   const used = new Set([...planes.values()].map(p => p.color));
   const color = COLORS.find(c => !used.has(c)) || COLORS[botCount % COLORS.length];
   const p = addPlane(id, 'Bot ' + BOT_NAMES[(botCount - 1) % BOT_NAMES.length], color, { bot: true });
-  p.skill = 0.7 + Math.random() * 0.2;
+  p.skill = 0.92 + Math.random() * 0.08; p.rocketCd = 10 + Math.random() * 8; p.botRockets = 1;
   respawn(p);
   if (mode === 'host') net.broadcast({ t: 'join', id, name: p.name, color, bot: 1 });
   updateBoard();
@@ -323,7 +331,8 @@ function killPlane(p, by) {
 }
 function onDeath(msg) { // host or solo: scores
   const v = planes.get(msg.id), k = msg.by && planes.get(msg.by);
-  if (v) v.deaths++; if (k && k !== v) { k.kills++; if (k === me) onMyKill(); }
+  if (v) v.deaths++; if (k && k !== v) { k.kills++; if (k === me) onMyKill(); if (k.bot) { k.botStreak = (k.botStreak || 0) + 1; if (k.botStreak >= 3) k.botRockets = Math.min(MAX_ROCKETS, (k.botRockets || 0) + 1); } }
+  if (v && v.bot) v.botStreak = 0;
   feed(msg);
   if (mode === 'host') { net.broadcast(msg); net.broadcast({ t: 'scores', s: scoreTable() }); }
   updateBoard();
@@ -356,9 +365,9 @@ function fireGuns(p, dt, wantFire, local, target = null) {
 }
 
 // ---------- rockets ----------
-// Earned with 3 kills in a row (then one more per extra kill, up to 4), lost when you go down.
+// Earned with 3 kills in a row (then one more per extra kill, up to 3), lost when you go down.
 // A locked rocket chases its target but turns slower than a plane, so a hard turn can shake it off.
-const ROCKET_SPEED = 3.4, ROCKET_TURN = 1.35, ROCKET_LIFE = 5.5, ROCKET_DMG = 65, MAX_ROCKETS = 4;
+const ROCKET_SPEED = 3.4, ROCKET_TURN = 1.35, ROCKET_LIFE = 5.5, ROCKET_DMG = 65, MAX_ROCKETS = 3;
 const rockets = [];
 let streak = 0, myRockets = 0, warnT = 0, rocketSeq = 0;
 const rocketGeo = (() => { const g = new THREE.CylinderGeometry(0.007, 0.007, 0.06, 10); g.rotateX(Math.PI / 2); return g; })();
@@ -373,6 +382,13 @@ function rocketMesh() {
 function spawnRocket(id, owner, target, pos, dir, local) {
   const r = { id, owner, target, pos: pos.clone(), vel: dir.clone().normalize().multiplyScalar(ROCKET_SPEED), life: ROCKET_LIFE, local, lost: !target, mesh: rocketMesh(), puffT: 0 };
   r.mesh.position.copy(r.pos); rockets.push(r); return r;
+}
+function botRocket(p, t) {
+  p.botRockets = Math.max(0, (p.botRockets || 0) - 1);
+  const id = p.id + ':' + (++rocketSeq), pos = p.gunMuzzle(rocketSeq % 2, new THREE.Vector3()), dir = p.forward(new THREE.Vector3());
+  spawnRocket(id, p.id, t.id, pos, dir, true);
+  const d = pos.distanceTo(camera.position); if (d < 8) sound.rocket(Math.max(0.2, 1 - d / 8));
+  if (mode === 'host') net.broadcast({ t: 'rk', id, o: p.id, tg: t.id, p: pos.toArray(), d: dir.toArray() });
 }
 function fireRocket() {
   if (!me || !me.alive) return;
@@ -659,12 +675,12 @@ function frame(draw) {
       const inp = readInput(dt);
       if (settings.assist) {
         const f = me.forward(new THREE.Vector3()), want = f.clone();
-        if (me.pos.y < 0.6) want.y += 0.6; if (me.pos.y > ROOM.h - 0.8) want.y -= 0.6;
+        if (me.pos.y < 0.3) want.y += 0.6; if (me.pos.y > ROOM.h - 0.8) want.y -= 0.6;
         const av = avoidDir(me, f, want.normalize());
         const idle = Math.abs(inp.pitch) < 0.15 && Math.abs(inp.roll) < 0.15;
         // when you're not steering, or about to hit something, the assist helps steer clear
         const k = idle ? 0.85 : av ? THREE.MathUtils.clamp((av.danger - 0.5) * 1.6, 0, 0.8) : 0;
-        if (k > 0 && (av || me.pos.y < 0.6 || me.pos.y > ROOM.h - 0.8)) { const st = steerTo(me, av ? av.dir : want); inp.roll += (st.roll - inp.roll) * k; inp.pitch += (st.pitch - inp.pitch) * k; }
+        if (k > 0 && (av || me.pos.y < 0.3 || me.pos.y > ROOM.h - 0.8)) { const st = steerTo(me, av ? av.dir : want); inp.roll += (st.roll - inp.roll) * k; inp.pitch += (st.pitch - inp.pitch) * k; }
       }
       const prev = me.pos.clone();
       me.step(inp, dt);
@@ -678,7 +694,7 @@ function frame(draw) {
       if (p === me) continue;
       if (p.bot && (mode === 'host' || mode === 'solo')) {
         if (p.alive) {
-          const inp = botThink(p, dt); const prev = p.pos.clone(); p.step(inp, dt); fireGuns(p, dt, inp.fire, true);
+          const inp = botThink(p, dt); const prev = p.pos.clone(); p.step(inp, dt); fireGuns(p, dt, inp.fire, true, inp.fire ? p.ai?.target : null);
           touchWorld(p, prev, true);
           if (p.hp < 40 && Math.random() < dt * 10) fx.puff(p.pos, p.hp < 20);
         } else if (now > p.respawnAt) respawn(p);
@@ -706,6 +722,7 @@ function frame(draw) {
   if (me) {
     if (camMode === 1 && me.alive) me.mesh.visible = false;
     $('flight').classList.toggle('hidden', camMode === 1 && me.alive);
+    $('health').classList.toggle('hidden', camMode === 1 && me.alive);
     cockpit?.update(dt, { visible: inGame && camMode === 1 && me.alive, throttle: me.throttle, speed: me.speed, maxSpeed: 4.2 * K, hp: me.hp, pitch: input.pitch, roll: input.roll, firing: me.firing, rockets: myRockets, locked: !!lock.id, locking: !!lock.cand, warn: warned }, camera);
   }
   if (inGame) updateHUD(dt);
@@ -729,8 +746,15 @@ function initMenu() {
   $('quality').value = Q;
   $('quality').addEventListener('change', e => { store.set('quality', e.target.value); if (!inGame) location.reload(); else setStatus('New graphics setting applies next time you open the game.'); });
   for (const k of ['assist', 'autolock', 'invert', 'sound']) { $(k).checked = settings[k]; $(k).addEventListener('change', e => { settings[k] = e.target.checked; store.set(k, settings[k]); if (k === 'sound') sound.enabled = settings[k]; }); }
-  const room = params.get('room');
-  if (room) { $('join-code').textContent = room; toggle('join-box', true); toggle('main-buttons', false); }
+  const room = cleanCode(params.get('room'));
+  if (room) {
+    $('join-code').textContent = room; toggle('join-box', true); toggle('main-buttons', false);
+    // returning pilots go straight in from the link; first-timers can set a name and tap Join
+    if (store.get('name', null)) setTimeout(() => startJoin(room), 300);
+  }
+  $('code-form').addEventListener('submit', e => { e.preventDefault(); const c = cleanCode($('code-input').value); if (c.length === 5) startJoin(c); else setStatus('Room codes have 5 letters and numbers.'); });
+  $('code-input').addEventListener('input', e => { e.target.value = cleanCode(e.target.value).toUpperCase(); });
+  $('btn-share').onclick = async () => { const url = inviteLink(); if (navigator.share) { try { await navigator.share({ title: 'Toy Aces', text: 'Join my Toy Aces dogfight! Room ' + net.code.toUpperCase(), url }); return; } catch (e) { if (e.name === 'AbortError') return; } } $('btn-copy').click(); };
   $('btn-host').onclick = () => startHost();
   $('btn-solo').onclick = () => startSolo();
   $('btn-join').onclick = () => startJoin(room);
@@ -750,38 +774,48 @@ function initMenu() {
 function inviteLink() { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', net.code); const sig = params.get('signal'); if (sig) u.searchParams.set('signal', sig); return u.toString(); }
 function showInvite() {
   if (mode !== 'host' && mode !== 'client') { centerMsg('Practice mode has no invite link.\nHost a match to play with friends.', 3); return; }
-  $('invite-link').value = inviteLink(); $('invite-code').textContent = net.code; toggle('invite', true);
+  $('invite-link').value = inviteLink(); $('invite-code').textContent = net.code.toUpperCase(); toggle('invite', true);
 }
 function enterGame(m) {
   mode = m; inGame = true; sound.unlock();
   toggle('menu', false); toggle('hud', true);
   $('btn-invite').classList.toggle('hidden', m === 'solo');
-  $('room-tag').textContent = m === 'solo' ? 'Practice' : 'Room ' + net.code + (m === 'host' ? ' · you are hosting' : '');
+  $('room-tag').textContent = m === 'solo' ? 'Practice' : 'Room ' + net.code.toUpperCase() + (m === 'host' ? ' · you are hosting' : '');
   respawn(me); camPos.copy(me.pos); updateBoard();
   if (!isTouch) centerMsg('Click to steer with the mouse', 3);
 }
-function makeMe(id) { me = addPlane(id, settings.name, settings.color); cockpit = new Cockpit(overlay, settings.color); }
-function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join']) $(id).disabled = b; setStatus(text || ''); }
+function makeMe(id) { me = addPlane(id, settings.name, settings.color); cockpit = new Cockpit(overlay); }
+function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join', 'btn-join-code']) $(id).disabled = b; setStatus(text || ''); $('status').classList.toggle('busy', b); }
 async function startSolo() { makeMe('me'); enterGame('solo'); for (let i = 0; i < 3; i++) addBot(); }
 async function startHost() {
   busy(true, 'Opening a room…');
   try {
     const code = makeCode(); await net.host(code);
-    makeMe(net.myId); enterGame('host'); showInvite(); busy(false);
+    makeMe(net.myId); enterGame('host'); for (let i = 0; i < 2; i++) addBot(); showInvite(); busy(false);
   } catch (e) { busy(false, e.message + (/claude|usercontent/.test(location.hostname) ? ' Online play does not work in this preview, but practice against bots does.' : '')); net.close(); }
 }
 async function startJoin(code) {
-  if (!code) return;
-  busy(true, 'Connecting to room ' + code + '…');
-  try {
-    await net.join(code);
-    makeMe(net.myId); enterGame('client');
-    net.send('host', { t: 'hello', name: settings.name, color: settings.color }); busy(false);
-  } catch (e) { busy(false, e.message); net.close(); }
+  code = cleanCode(code); if (!code || mode) return;
+  busy(true, 'Connecting to room ' + code.toUpperCase() + '…');
+  net.on('progress', t => setStatus(t));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await net.join(code);
+      makeMe(net.myId); enterGame('client');
+      net.send('host', { t: 'hello', name: settings.name, color: settings.color }); busy(false);
+      try { history.replaceState(null, '', inviteLink()); } catch (e) { }
+      return;
+    } catch (e) {
+      net.close();
+      if (attempt === 0 && !/No match is running/.test(e.message)) { setStatus('Trying again…'); await new Promise(r => setTimeout(r, 800)); continue; }
+      busy(false, e.message); toggle('join-box', false); toggle('main-buttons', true); $('code-input').value = code.toUpperCase();
+      return;
+    }
+  }
 }
 
 // expose a small handle for automated tests
-window.__toyaces = { get planes() { return planes; }, get camera() { return camera; }, get me() { return me; }, get mode() { return mode; }, net, startHost, startJoin, startSolo, addBot, input, keys, testHit: (id, dmg = 50) => registerHit(id, me.id, dmg), lock, rockets, fireRocket, get myRockets() { return myRockets; }, set myRockets(v) { myRockets = v; }, get streak() { return streak; }, onMyKill, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: p.hp, k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)) })) };
+window.__toyaces = { world, get planes() { return planes; }, get camera() { return camera; }, get me() { return me; }, get mode() { return mode; }, net, startHost, startJoin, startSolo, addBot, input, keys, testHit: (id, dmg = 50) => registerHit(id, me.id, dmg), lock, rockets, fireRocket, get myRockets() { return myRockets; }, set myRockets(v) { myRockets = v; }, get streak() { return streak; }, onMyKill, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: p.hp, k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)) })) };
 
 initMenu();
 addEventListener('pagehide', () => net.close());

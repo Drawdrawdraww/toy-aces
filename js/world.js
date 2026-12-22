@@ -159,7 +159,9 @@ export function buildWorld(scene, quality) {
   const tx = -0.8, tz = -2.4;
   box(2.1, 0.05, 1.0, M.walnut, tx, 0.75, tz, { collide: false, r: 0.015 });
   for (const [dx, dz] of [[-0.95, -0.42], [0.95, -0.42], [-0.95, 0.42], [0.95, 0.42]]) box(0.06, 0.73, 0.06, M.walnut, tx + dx, 0.365, tz + dz, { collide: false });
-  colliders.push(new THREE.Box3(new THREE.Vector3(tx - 1.05, 0, tz - 0.5), new THREE.Vector3(tx + 1.05, 0.78, tz + 0.5)));
+  // only the top and the legs block: there's room to fly underneath
+  colliders.push(new THREE.Box3(new THREE.Vector3(tx - 1.05, 0.72, tz - 0.5), new THREE.Vector3(tx + 1.05, 0.78, tz + 0.5)));
+  for (const [dx, dz] of [[-0.95, -0.42], [0.95, -0.42], [-0.95, 0.42], [0.95, 0.42]]) colliders.push(new THREE.Box3(new THREE.Vector3(tx + dx - 0.035, 0, tz + dz - 0.035), new THREE.Vector3(tx + dx + 0.035, 0.73, tz + dz + 0.035)));
   function chair(x, z, ry) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; group.add(g);
     box(0.44, 0.04, 0.42, M.darkwood, 0, 0.46, 0, { parent: g, collide: false });
@@ -188,7 +190,8 @@ export function buildWorld(scene, quality) {
   // coffee table with books and a mug
   box(1.2, 0.05, 0.65, M.walnut, 4.6, 0.42, 1.0, { collide: false, r: 0.015 });
   for (const [dx, dz] of [[-0.55, -0.27], [0.55, -0.27], [-0.55, 0.27], [0.55, 0.27]]) box(0.05, 0.4, 0.05, M.walnut, 4.6 + dx, 0.2, 1.0 + dz, { collide: false });
-  colliders.push(new THREE.Box3(new THREE.Vector3(3.98, 0, 0.66), new THREE.Vector3(5.22, 0.45, 1.34)));
+  colliders.push(new THREE.Box3(new THREE.Vector3(3.98, 0.39, 0.66), new THREE.Vector3(5.22, 0.45, 1.34)));
+  for (const [dx, dz] of [[-0.55, -0.27], [0.55, -0.27], [-0.55, 0.27], [0.55, 0.27]]) colliders.push(new THREE.Box3(new THREE.Vector3(4.6 + dx - 0.03, 0, 1.0 + dz - 0.03), new THREE.Vector3(4.6 + dx + 0.03, 0.4, 1.0 + dz + 0.03)));
   box(0.32, 0.05, 0.24, new THREE.MeshStandardMaterial({ color: '#2e4a63', roughness: 0.7 }), 4.4, 0.47, 0.95, { collide: false });
   box(0.28, 0.04, 0.2, new THREE.MeshStandardMaterial({ color: '#c9b38a', roughness: 0.7 }), 4.42, 0.515, 0.93, { collide: false });
   cyl(0.045, 0.04, 0.1, M.ceramic, 4.95, 0.5, 1.1, { collide: false });

@@ -57,10 +57,12 @@
 
 <div id="invite" class="panel hidden">
   <h2>Invite friends</h2>
-  <p>Send this link. Anyone who opens it joins your match.</p>
-  <div class="linkrow"><input id="invite-link" readonly><button id="btn-copy" class="btn primary">Copy</button></div>
-  <p class="small">Room code <b id="invite-code"></b>. Keep this tab open: the match runs from your device.</p>
-  <button class="btn close">Close</button>
+  <p>Friends open the link, or type the room code on the start screen.</p>
+  <div class="bigcode" id="invite-code"></div>
+  <div class="linkrow"><input id="invite-link" readonly aria-label="Invite link"></div>
+  <div class="linkrow"><button id="btn-share" class="btn primary">Share link</button><button id="btn-copy" class="btn">Copy link</button></div>
+  <p class="small">Keep this tab open: the match runs from your device. Two bots keep you company until friends arrive.</p>
+  <button class="btn close">Start flying</button>
 </div>
 
 <div id="menu" class="screen hidden">
@@ -71,11 +73,17 @@
     <div class="label">Plane colour</div>
     <div id="colors"></div>
     <div id="join-box" class="hidden">
-      <p>You're invited to room <b id="join-code"></b>.</p>
+      <p class="invite-line">You're invited to room <b id="join-code"></b></p>
       <button id="btn-join" class="btn primary big">Join the match</button>
     </div>
     <div id="main-buttons">
+      <div class="label">Play with friends</div>
       <button id="btn-host" class="btn primary big">Host a match</button>
+      <form id="code-form" class="coderow" autocomplete="off">
+        <input id="code-input" maxlength="5" placeholder="Room code" aria-label="Room code" autocapitalize="characters" spellcheck="false">
+        <button id="btn-join-code" class="btn" type="submit">Join</button>
+      </form>
+      <div class="label">On your own</div>
       <button id="btn-solo" class="btn big">Practice against bots</button>
     </div>
     <div id="resume-box" class="hidden">
