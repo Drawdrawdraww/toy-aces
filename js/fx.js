@@ -8,7 +8,7 @@ export class FX {
     this.glowTex = softSprite('rgba(255,240,200,1)', 'rgba(255,120,20,0)');
     this.smokeTex = smokeSprite();
     // tracer pool
-    const tg = new THREE.CylinderGeometry(0.006, 0.006, 0.28, 6); tg.rotateX(Math.PI / 2);
+    const tg = new THREE.CylinderGeometry(0.004, 0.004, 0.16, 6); tg.rotateX(Math.PI / 2);
     this.tracerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.6, 1.2), transparent: true, opacity: 0.95, depthWrite: false });
     this.tracers = [];
     for (let i = 0; i < 260; i++) { const m = new THREE.Mesh(tg, this.tracerMat); m.visible = false; scene.add(m); this.tracers.push({ m, life: 0, vel: new THREE.Vector3(), owner: null, local: false, dmg: 0, prev: new THREE.Vector3() }); }
@@ -20,7 +20,7 @@ export class FX {
     }
     // debris
     this.debris = [];
-    const dg = new THREE.BoxGeometry(0.035, 0.012, 0.05);
+    const dg = new THREE.BoxGeometry(0.022, 0.008, 0.03);
     for (let i = 0; i < 60; i++) { const m = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ color: '#888', roughness: 0.4 })); m.castShadow = quality !== 'low'; m.visible = false; scene.add(m); this.debris.push({ m, life: 0, vel: new THREE.Vector3(), spin: new THREE.Vector3() }); }
     // flash light
     this.flash = new THREE.PointLight('#ffb060', 0, 6, 2); scene.add(this.flash);
@@ -40,18 +40,18 @@ export class FX {
     else { m.map = this.smokeTex; m.blending = THREE.NormalBlending; m.color.set(color || '#5a5550'); }
     m.needsUpdate = true; p.s.position.copy(pos); p.s.scale.setScalar(size); p.s.visible = true; p.s.material.rotation = Math.random() * 6.28;
   }
-  muzzle(pos) { this.sprite('fire', pos, _zero, 0.05, 0.05, 1, '#ffd890'); }
+  muzzle(pos) { this.sprite('fire', pos, _zero, 0.03, 0.05, 1, '#ffd890'); }
   sparks(pos, n = 6) {
-    for (let i = 0; i < n; i++) this.sprite('fire', pos, _tmp.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(1.6), 0.025, 0.25 + Math.random() * 0.2, 0.5, '#ffcf70');
+    for (let i = 0; i < n; i++) this.sprite('fire', pos, _tmp.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(1.0), 0.016, 0.25 + Math.random() * 0.2, 0.5, '#ffcf70');
   }
-  puff(pos, dark = false) { this.sprite('smoke', pos, _tmp.set((Math.random() - 0.5) * 0.1, 0.18, (Math.random() - 0.5) * 0.1), 0.06, 1.6, 4, dark ? '#2c2a28' : '#8a8580'); }
+  puff(pos, dark = false) { this.sprite('smoke', pos, _tmp.set((Math.random() - 0.5) * 0.06, 0.12, (Math.random() - 0.5) * 0.06), 0.04, 1.6, 4, dark ? '#2c2a28' : '#8a8580'); }
   explode(pos, color) {
-    for (let i = 0; i < 14; i++) this.sprite('fire', pos, _tmp.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(1.4), 0.12 + Math.random() * 0.12, 0.35 + Math.random() * 0.35, 3, i % 2 ? '#ffb347' : '#ff6a2a');
+    for (let i = 0; i < 14; i++) this.sprite('fire', pos, _tmp.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(0.9), 0.08 + Math.random() * 0.08, 0.35 + Math.random() * 0.35, 3, i % 2 ? '#ffb347' : '#ff6a2a');
     for (let i = 0; i < 12; i++) this.sprite('smoke', _tmp2.copy(pos).add(_tmp.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.15)), _tmp.set((Math.random() - 0.5) * 0.4, 0.15 + Math.random() * 0.3, (Math.random() - 0.5) * 0.4), 0.15, 2.5 + Math.random(), 5, '#3a3633');
     for (let i = 0; i < 14; i++) {
       const d = this.debris[this.di = (this.di + 1) % this.debris.length];
       d.m.material.color.set(i % 3 ? color : '#f5efe2'); d.m.position.copy(pos); d.m.visible = true; d.life = 4;
-      d.vel.set(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).multiplyScalar(3); d.spin.set(Math.random() * 10, Math.random() * 10, Math.random() * 10);
+      d.vel.set(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).multiplyScalar(2); d.spin.set(Math.random() * 10, Math.random() * 10, Math.random() * 10);
     }
     this.flash.position.copy(pos); this.flash.intensity = 6;
   }

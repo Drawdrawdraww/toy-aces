@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 
 export const COLORS = ['#e2412f', '#2f7fd6', '#f2b22a', '#3fa55a', '#8e4fd1', '#f06aa1', '#1fb5b0', '#f4efe6'];
-export const PLANE_RADIUS = 0.13;
+// K sets the plane's size and speed relative to the house: smaller, slower planes make the house feel bigger.
+export const K = 0.5;
+export const PLANE_RADIUS = 0.13 * K;
 
 const _shapes = {};
 function roundedWing(span, chord, tip, sweep = 0) {
@@ -36,7 +38,7 @@ export function makePlaneMesh(color, quality = 'high') {
   const woodM = new THREE.MeshStandardMaterial({ color: '#6b4325', roughness: 0.5 });
 
   const root = new THREE.Group();
-  const body = new THREE.Group(); body.scale.setScalar(0.1); root.add(body);
+  const body = new THREE.Group(); body.scale.setScalar(0.1 * K); root.add(body);
   const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !lo; m.receiveShadow = !lo; body.add(m); return m; };
 
   // fuselage (lathe along Y, turned to point the nose at -Z)
@@ -83,7 +85,7 @@ export function makePlaneMesh(color, quality = 'high') {
 
 // ---------- flight model ----------
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _wy = new THREE.Vector3(0, 1, 0);
-export const SPEED = { min: 1.2, max: 4.6 };
+export const SPEED = { min: 1.1 * K, max: 4.2 * K };
 
 export class Plane {
   constructor(id, name, color, quality) {
@@ -101,34 +103,38 @@ export class Plane {
   spawn(p, lookAt) {
     this.pos.copy(p);
     const m = new THREE.Matrix4().lookAt(p, lookAt, _wy); this.quat.setFromRotationMatrix(m);
-    this.speed = 2.6; this.throttle = 0.5; this.hp = 100; this.alive = true; this.inv = 2.5; this.ang.set(0, 0, 0);
+    this.speed = 2.4 * K; this.throttle = 0.45; this.hp = 100; this.alive = true; this.inv = 2.5; this.ang.set(0, 0, 0);
     this.lastHitBy = null;
   }
   bank() { _r.set(1, 0, 0).applyQuaternion(this.quat); _u.set(0, 1, 0).applyQuaternion(this.quat); return Math.atan2(_r.y, _u.y); }
   // input: {pitch, roll, yaw, throttleDelta|throttle, assist}
   step(inp, dt) {
-    if (inp.throttle !== undefined) this.throttle = inp.throttle; else this.throttle = THREE.MathUtils.clamp(this.throttle + (inp.throttleDelta || 0) * dt * 0.8, 0, 1);
+    if (inp.throttle !== undefined) this.throttle = inp.throttle; else this.throttle = THREE.MathUtils.clamp(this.throttle + (inp.throttleDelta || 0) * dt * 0.6, 0, 1);
     const fwd = this.forward(new THREE.Vector3());
-    const bank = this.bank();
-    let rollRate;
-    if (inp.assist) { const want = -inp.roll * 1.15; rollRate = THREE.MathUtils.clamp((want - bank) * 4.5, -3.2, 3.2); }
-    else rollRate = -inp.roll * 3.2;
-    const ctrl = THREE.MathUtils.clamp((this.speed - 0.6) / 2.0, 0.25, 1); // controls get soft when slow
-    const target = _v.set(inp.pitch * 2.4 * ctrl, -inp.yaw * 0.9 * ctrl, rollRate * ctrl);
-    this.ang.lerp(target, 1 - Math.exp(-7 * dt));
+    const bank = this.bank(), nose = Math.asin(THREE.MathUtils.clamp(fwd.y, -1, 1));
+    let rollRate, pitchIn = inp.pitch;
+    if (inp.assist) {
+      // the stick asks for a bank angle; let go and the wings level out
+      const want = -inp.roll * 0.85; rollRate = THREE.MathUtils.clamp((want - bank) * 3, -2.2, 2.2);
+      // let go of pitch and the nose eases back to level
+      if (Math.abs(pitchIn) < 0.08) pitchIn = THREE.MathUtils.clamp(-nose * 1.6, -0.6, 0.6);
+    } else rollRate = -inp.roll * 2.4;
+    const ctrl = THREE.MathUtils.clamp((this.speed - 0.6 * K) / (2.0 * K), 0.3, 1); // controls get soft when slow
+    const target = _v.set(pitchIn * 1.5 * ctrl, -inp.yaw * 0.6 * ctrl, rollRate * ctrl);
+    this.ang.lerp(target, 1 - Math.exp(-4 * dt));
     _e.set(this.ang.x * dt, this.ang.y * dt, this.ang.z * dt, 'XYZ');
     this.quat.multiply(_q.setFromEuler(_e));
     // banked planes turn
-    const turn = Math.sin(bank) * 1.9 * Math.max(0, Math.cos(Math.asin(THREE.MathUtils.clamp(fwd.y, -1, 1))));
+    const turn = Math.sin(bank) * 1.35 * Math.max(0, Math.cos(nose));
     this.quat.premultiply(_q.setFromAxisAngle(_wy, turn * dt * ctrl));
     // pull the nose down a little when stalling
-    if (this.speed < 1.5) { _r.set(1, 0, 0).applyQuaternion(this.quat); this.quat.premultiply(_q.setFromAxisAngle(_r, -(1.5 - this.speed) * 0.9 * dt)); }
+    if (this.speed < 1.4 * K) { _r.set(1, 0, 0).applyQuaternion(this.quat); this.quat.premultiply(_q.setFromAxisAngle(_r, -(1.4 * K - this.speed) / K * 0.8 * dt)); }
     this.quat.normalize();
     const tgt = SPEED.min + this.throttle * (SPEED.max - SPEED.min);
-    this.speed += (tgt - this.speed) * 0.9 * dt - fwd.y * 3.2 * dt;
-    this.speed = THREE.MathUtils.clamp(this.speed, 0.7, 7.5);
+    this.speed += (tgt - this.speed) * 0.9 * dt - fwd.y * 3.0 * K * dt;
+    this.speed = THREE.MathUtils.clamp(this.speed, 0.7 * K, 7 * K);
     this.vel.copy(fwd).multiplyScalar(this.speed);
-    this.vel.y -= Math.max(0, 1.4 - this.speed) * 0.7;
+    this.vel.y -= Math.max(0, 1.3 * K - this.speed) * 0.7;
     this.pos.addScaledVector(this.vel, dt);
     if (this.inv > 0) this.inv -= dt;
   }
@@ -165,5 +171,5 @@ export class Plane {
     this.vel.set(0, 0, -1).applyQuaternion(this.quat).multiplyScalar(this.speed);
     this.remoteAlive = !!last[10];
   }
-  gunMuzzle(side, out) { return out.set(side ? 0.075 : -0.075, -0.012, -0.08).applyQuaternion(this.quat).add(this.pos); }
+  gunMuzzle(side, out) { return out.set((side ? 0.075 : -0.075) * K, -0.012 * K, -0.08 * K).applyQuaternion(this.quat).add(this.pos); }
 }

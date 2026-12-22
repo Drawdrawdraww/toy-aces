@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { buildWorld, ROOM } from './world.js';
-import { Plane, COLORS, PLANE_RADIUS } from './plane.js';
+import { Plane, COLORS, PLANE_RADIUS, K } from './plane.js';
 import { FX } from './fx.js';
 import { Net, makeCode } from './net.js';
 import { setAniso } from './textures.js';
@@ -95,7 +95,7 @@ const net = new Net();
 const planes = new Map(); // id -> Plane
 let me = null, mode = null; // 'solo' | 'host' | 'client'
 let camMode = 0, now = 0, inGame = false, hurt = 0;
-const BULLET_SPEED = 16, DMG = 7, FIRE_INTERVAL = 0.085;
+const BULLET_SPEED = 10, DMG = 7, FIRE_INTERVAL = 0.085, HIT_R = 0.1;
 const BOT_NAMES = ['Biscuit', 'Pickles', 'Noodle', 'Waffles', 'Sprout', 'Toffee', 'Pepper'];
 let botCount = 0;
 
@@ -133,7 +133,7 @@ addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Tab') togg
 addEventListener('blur', () => keys.clear());
 canvas.addEventListener('click', () => { if (inGame && !isTouch && !mouse.locked) canvas.requestPointerLock?.()?.catch?.(() => { }); sound.unlock(); });
 document.addEventListener('pointerlockchange', () => { mouse.locked = document.pointerLockElement === canvas; mouse.x = mouse.y = 0; });
-document.addEventListener('mousemove', e => { if (!mouse.locked) return; mouse.x = THREE.MathUtils.clamp(mouse.x + e.movementX / 220, -1, 1); mouse.y = THREE.MathUtils.clamp(mouse.y + e.movementY / 220, -1, 1); });
+document.addEventListener('mousemove', e => { if (!mouse.locked) return; mouse.x = THREE.MathUtils.clamp(mouse.x + e.movementX / 450, -1, 1); mouse.y = THREE.MathUtils.clamp(mouse.y + e.movementY / 450, -1, 1); });
 document.addEventListener('mousedown', e => { if (mouse.locked && e.button === 0) mouse.down = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 
@@ -167,10 +167,12 @@ function readInput(dt) {
   let yaw = k('KeyE') - k('KeyQ');
   if (mouse.locked) {
     pitch += -mouse.y * inv; roll += mouse.x * 1.2;
-    const rc = Math.exp(-1.6 * dt); mouse.x *= rc; mouse.y *= rc; // stick drifts back to centre
+    const rc = Math.exp(-2.2 * dt); mouse.x *= rc; mouse.y *= rc; // stick drifts back to centre
   }
-  if (isTouch) { pitch += touch.sy * inv; roll += touch.sx; }
-  input.pitch = THREE.MathUtils.clamp(pitch, -1, 1); input.roll = THREE.MathUtils.clamp(roll, -1, 1); input.yaw = yaw;
+  if (isTouch) { const ex = v => v * Math.abs(v) * 0.75 + v * 0.25; pitch += ex(touch.sy) * inv; roll += ex(touch.sx); }
+  // ease keys and stick in, so a tap never jerks the plane
+  const ease = 1 - Math.exp(-6 * dt);
+  input.pitch += (THREE.MathUtils.clamp(pitch, -1, 1) * 0.85 - input.pitch) * ease; input.roll += (THREE.MathUtils.clamp(roll, -1, 1) - input.roll) * ease; input.yaw += (yaw - input.yaw) * ease;
   input.throttleDelta = (k('KeyR') || k('ShiftLeft') || k('ShiftRight')) - k('KeyF');
   input.fire = keys.has('Space') || mouse.down || touch.fire;
   const out = { pitch: input.pitch, roll: input.roll, yaw: input.yaw, assist: settings.assist };
@@ -182,16 +184,16 @@ function readInput(dt) {
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _iq = new THREE.Quaternion();
 function lineClear(a, b) { for (let i = 1; i < 8; i++) { _c.lerpVectors(a, b, i / 8); if (world.collide(_c, 0.02)) return false; } return true; }
 function avoidDir(p, fwd, desired) {
-  const probe = (dir) => { let free = 0; for (const d of [0.5, 1.0, 1.6, 2.4]) { _b.copy(p.pos).addScaledVector(dir, d); if (world.collide(_b, 0.25)) break; free = d; } return free; };
+  const probe = (dir) => { let free = 0; for (const d of [0.3, 0.6, 1.0, 1.5]) { _b.copy(p.pos).addScaledVector(dir, d); if (world.collide(_b, 0.15)) break; free = d; } return free; };
   const ahead = probe(fwd);
-  if (ahead >= 2.4) return null;
+  if (ahead >= 1.5) return null;
   const up = new THREE.Vector3(0, 1, 0); let bestDir = null, bestScore = -1e9;
   for (const [yr, pu] of [[0, 0], [0.7, 0], [-0.7, 0], [1.3, 0], [-1.3, 0], [0, 0.6], [0, -0.5], [0.7, 0.4], [-0.7, 0.4]]) {
     const dir = fwd.clone().applyAxisAngle(up, -yr).addScaledVector(up, pu).normalize();
     const sc = probe(dir) * 2 + dir.dot(desired) * 0.6 - Math.abs(yr) * 0.05;
     if (sc > bestScore) { bestScore = sc; bestDir = dir; }
   }
-  return { dir: bestDir, danger: 1 - ahead / 2.4 };
+  return { dir: bestDir, danger: 1 - ahead / 1.5 };
 }
 function steerTo(p, desired) {
   const local = desired.clone().applyQuaternion(_iq.copy(p.quat).invert());
@@ -223,9 +225,9 @@ function botThink(p, dt) {
   let roll = st.roll, pitch = st.pitch;
   if (st.behind && danger === 0) { roll = Math.sign(st.lx || 1); pitch = 0.7; }
   const skill = p.skill ?? 0.8;
-  const throttle = danger > 0.4 ? 0.2 : t && dist > 4 ? 0.9 : 0.6;
+  const throttle = danger > 0.4 ? 0.2 : t && dist > 3 ? 0.85 : 0.5;
   const aim = fwd.angleTo(_b.subVectors(t ? _a : ai.wander, p.pos));
-  const fire = !!t && dist < 6.5 && aim < 0.12 + (1 - skill) * 0.1 && lineClear(p.pos, t.pos) && Math.random() < skill;
+  const fire = !!t && dist < 5 && aim < 0.12 + (1 - skill) * 0.1 && lineClear(p.pos, t.pos) && Math.random() < skill;
   return { pitch: danger ? pitch : pitch * skill, roll, yaw: 0, throttle, assist: true, fire };
 }
 function addBot() {
@@ -243,13 +245,36 @@ function removeBot() {
   removePlane(b.id); if (mode === 'host') net.broadcast({ t: 'leave', id: b.id }); updateBoard();
 }
 
+// ---------- touching walls and furniture ----------
+// With flight assist the plane bounces off and loses some hull; without it, it crashes.
+const _m4 = new THREE.Matrix4(), _wup = new THREE.Vector3(0, 1, 0);
+function touchWorld(p, prev, forgiving) {
+  const c = world.contact(p.pos, PLANE_RADIUS * 0.8);
+  if (!c) return;
+  if (DEBUG) console.log('touch', p.name, c.type, p.pos.toArray().map(v => v.toFixed(2)).join(','));
+  const by = now - p.lastHitTime < 5 ? p.lastHitBy : null;
+  if (!forgiving) { killPlane(p, by); return; }
+  const f = p.forward(new THREE.Vector3());
+  f.reflect(c.n); if (c.n.y === 0) f.y *= 0.4; f.normalize();
+  if (Math.abs(f.y) > 0.9) { f.y *= 0.5; f.normalize(); }
+  p.pos.copy(prev).addScaledVector(c.n, 0.015);
+  if (world.collide(p.pos, PLANE_RADIUS * 0.8)) p.pos.addScaledVector(c.n, 0.05);
+  p.quat.setFromRotationMatrix(_m4.lookAt(p.pos, _a.copy(p.pos).add(f), _wup));
+  p.ang.set(0, 0, 0); p.speed = Math.max(p.speed * 0.6, 0.9 * K);
+  fx.sparks(p.pos, 5);
+  if (p === me) { hurt = Math.max(hurt, 0.6); sound.hurt(); }
+  if (p.inv > 0) return;
+  p.hp -= c.type === 'fan' ? 25 : 8;
+  if (p.hp <= 0) killPlane(p, by);
+}
+
 // ---------- combat ----------
 const _seg = new THREE.Vector3(), _toP = new THREE.Vector3();
 function segDist(a, b, p) { _seg.subVectors(b, a); const l2 = _seg.lengthSq(); let t = l2 ? _toP.subVectors(p, a).dot(_seg) / l2 : 0; t = THREE.MathUtils.clamp(t, 0, 1); return _toP.copy(a).addScaledVector(_seg, t).distanceTo(p); }
 function hitTest(tr, from, to) {
   for (const p of planes.values()) {
     if (p.id === tr.owner || !p.alive || p.inv > 0) continue;
-    if (segDist(from, to, p.pos) < PLANE_RADIUS) {
+    if (segDist(from, to, p.pos) < HIT_R) {
       fx.sparks(to, 7);
       if (tr.owner === me?.id) { hitMark(); sound.hit(); }
       registerHit(p.id, tr.owner, tr.dmg);
@@ -294,7 +319,7 @@ function fireGuns(p, dt, wantFire, local) {
   const muzzle = p.gunMuzzle(p.gunSide, new THREE.Vector3());
   const v = p.forward(new THREE.Vector3()).multiplyScalar(BULLET_SPEED).add(p.vel);
   // a little spread
-  v.x += (Math.random() - 0.5) * 0.25; v.y += (Math.random() - 0.5) * 0.25; v.z += (Math.random() - 0.5) * 0.25;
+  v.x += (Math.random() - 0.5) * 0.15; v.y += (Math.random() - 0.5) * 0.15; v.z += (Math.random() - 0.5) * 0.15;
   fx.tracer(muzzle, v, p.id, local, DMG); fx.muzzle(muzzle);
   const d = p.pos.distanceTo(camera.position);
   if (d < 6) sound.gun(p === me ? 1 : Math.max(0.1, 1 - d / 6) * 0.6);
@@ -370,23 +395,23 @@ function updateCamera(dt) {
   const f = me.forward(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(me.quat);
   if (!me.alive) { // watch the wreck
     camLook.lerp(me.pos, 1 - Math.exp(-3 * dt));
-    camera.position.lerp(_a.copy(me.pos).add(_b.set(Math.cos(now * 0.4) * 1.2, 0.6, Math.sin(now * 0.4) * 1.2)), 1 - Math.exp(-2 * dt));
+    camera.position.lerp(_a.copy(me.pos).add(_b.set(Math.cos(now * 0.4) * 0.9, 0.45, Math.sin(now * 0.4) * 0.9)), 1 - Math.exp(-2 * dt));
     clampCam(camera.position); camera.up.set(0, 1, 0); camera.lookAt(camLook); return;
   }
   if (camMode === 1) {
-    camera.position.copy(me.pos).addScaledVector(up, 0.045).addScaledVector(f, -0.01);
+    camera.position.copy(me.pos).addScaledVector(up, 0.045 * K).addScaledVector(f, -0.01 * K);
     camera.quaternion.copy(me.quat); camera.fov = 80; camera.updateProjectionMatrix(); return;
   }
-  const want = _a.copy(me.pos).addScaledVector(f, -0.56).addScaledVector(up, 0.09).add(_b.set(0, 0.07, 0));
+  const want = _a.copy(me.pos).addScaledVector(f, -0.36).addScaledVector(up, 0.055).add(_b.set(0, 0.045, 0));
   camPos.lerp(want, 1 - Math.exp(-9 * dt));
   // keep the camera inside the room and out of furniture
   const p = _c.copy(camPos); clampCam(p);
-  for (let i = 0; i < 6 && world.collide(p, 0.04); i++) p.lerp(me.pos, 0.3);
+  for (let i = 0; i < 6 && world.collide(p, 0.03); i++) p.lerp(me.pos, 0.3);
   camera.position.copy(p);
-  camLook.copy(me.pos).addScaledVector(f, 1.4);
+  camLook.copy(me.pos).addScaledVector(f, 0.9);
   camUp.lerp(_b.copy(up).lerp(new THREE.Vector3(0, 1, 0), 0.45).normalize(), 1 - Math.exp(-6 * dt));
   camera.up.copy(camUp); camera.lookAt(camLook);
-  const fov = 70 + (me.speed - 3) * 3.2; camera.fov += (fov - camera.fov) * (1 - Math.exp(-3 * dt)); camera.updateProjectionMatrix();
+  const fov = 70 + (me.speed - 1.2) * 5; camera.fov += (fov - camera.fov) * (1 - Math.exp(-3 * dt)); camera.updateProjectionMatrix();
 }
 function clampCam(p) { p.x = THREE.MathUtils.clamp(p.x, ROOM.x0 + 0.08, ROOM.x1 - 0.08); p.z = THREE.MathUtils.clamp(p.z, ROOM.z0 + 0.08, ROOM.z1 - 0.08); p.y = THREE.MathUtils.clamp(p.y, 0.05, ROOM.h - 0.06); }
 
@@ -431,7 +456,7 @@ function updateHUD(dt) {
     if (!behind && x > 0 && x < W && y > 0 && y < H) {
       const dist = p.pos.distanceTo(camera.position); m.style.display = ''; m._ar.style.display = 'none';
       m.style.left = x + 'px'; m.style.top = (y + 11) + 'px'; m.style.opacity = dist > 9 ? 0.6 : 1;
-      m.querySelector('.box').style.transform = `scale(${THREE.MathUtils.clamp(2 / dist, 0.5, 1.6)})`;
+      m.querySelector('.box').style.transform = `scale(${THREE.MathUtils.clamp(1.2 / dist, 0.5, 1.6)})`;
       // lead indicator for the nearest target in front
       const dir = _a.subVectors(p.pos, me.pos), d = dir.length(), ang = f.angleTo(dir);
       if (ang < pipBest && d < 10) { pipBest = ang; pip = _b.copy(p.pos).addScaledVector(p.vel, d / BULLET_SPEED).sub(me.vel.clone().multiplyScalar(d / BULLET_SPEED)).project(camera).clone(); }
@@ -473,17 +498,19 @@ function frame(draw) {
     // local player
     if (me.alive) {
       const inp = readInput(dt);
-      if (settings.assist && Math.abs(inp.pitch) < 0.15 && Math.abs(inp.roll) < 0.15) {
+      if (settings.assist) {
         const f = me.forward(new THREE.Vector3()), want = f.clone();
-        if (me.pos.y < 0.8) want.y += 0.6; if (me.pos.y > 2.6) want.y -= 0.6;
+        if (me.pos.y < 0.6) want.y += 0.6; if (me.pos.y > 2.8) want.y -= 0.6;
         const av = avoidDir(me, f, want.normalize());
-        const st = steerTo(me, av ? av.dir : want);
-        if (av || me.pos.y < 0.8 || me.pos.y > 2.6) { inp.roll = st.roll * 0.85; inp.pitch = st.pitch * 0.85; }
+        const idle = Math.abs(inp.pitch) < 0.15 && Math.abs(inp.roll) < 0.15;
+        // when you're not steering, or about to hit something, the assist helps steer clear
+        const k = idle ? 0.85 : av ? THREE.MathUtils.clamp((av.danger - 0.5) * 1.6, 0, 0.8) : 0;
+        if (k > 0 && (av || me.pos.y < 0.6 || me.pos.y > 2.8)) { const st = steerTo(me, av ? av.dir : want); inp.roll += (st.roll - inp.roll) * k; inp.pitch += (st.pitch - inp.pitch) * k; }
       }
+      const prev = me.pos.clone();
       me.step(inp, dt);
       fireGuns(me, dt, input.fire, true);
-      const hit = world.collide(me.pos, PLANE_RADIUS * 0.6);
-      if (hit) killPlane(me, now - me.lastHitTime < 5 ? me.lastHitBy : null);
+      touchWorld(me, prev, settings.assist);
       if (me.hp < 40 && Math.random() < dt * 14) fx.puff(me.pos, me.hp < 20);
     } else if (now > me.respawnAt) { respawn(me); hurt = 0; }
     // bots and remote planes
@@ -491,8 +518,8 @@ function frame(draw) {
       if (p === me) continue;
       if (p.bot && (mode === 'host' || mode === 'solo')) {
         if (p.alive) {
-          const inp = botThink(p, dt); p.step(inp, dt); fireGuns(p, dt, inp.fire, true);
-          { const c = world.collide(p.pos, PLANE_RADIUS * 0.6); if (c) { if (DEBUG) console.log('crash', p.name, c, p.pos.toArray().map(v => v.toFixed(2)).join(','), 'spd', p.speed.toFixed(2), 'fy', p.forward().y.toFixed(2)); killPlane(p, now - p.lastHitTime < 5 ? p.lastHitBy : null); } }
+          const inp = botThink(p, dt); const prev = p.pos.clone(); p.step(inp, dt); fireGuns(p, dt, inp.fire, true);
+          touchWorld(p, prev, true);
           if (p.hp < 40 && Math.random() < dt * 10) fx.puff(p.pos, p.hp < 20);
         } else if (now > p.respawnAt) respawn(p);
       } else {
@@ -505,6 +532,8 @@ function frame(draw) {
         }
       }
     }
+    // hull slowly repairs itself after a few quiet seconds
+    for (const p of planes.values()) if (ownsPlane(p) && p.alive && p.hp < 100 && now - p.lastHitTime > 6) p.hp = Math.min(100, p.hp + dt * 4);
     for (const p of planes.values()) p.sync(dt);
     if (mode !== 'solo') netTick(dt);
     sound.engine(me.alive ? me.throttle : 0, me.speed);

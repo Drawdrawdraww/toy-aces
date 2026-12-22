@@ -393,7 +393,25 @@ export function buildWorld(scene, quality) {
     return null;
   }
 
+  // like collide(), but also says which way to bounce
+  function contact(p, r = 0.1) {
+    const pens = [[p.x - (x0 + r), 1, 0, 0], [(x1 - r) - p.x, -1, 0, 0], [p.z - (z0 + r), 0, 0, 1], [(z1 - r) - p.z, 0, 0, -1], [p.y - r * 0.6, 0, 1, 0], [(H - r) - p.y, 0, -1, 0]];
+    let best = null;
+    for (const [d, nx, ny, nz] of pens) if (d < 0 && (!best || d < best.d)) best = { d, n: new THREE.Vector3(nx, ny, nz), type: 'wall' };
+    if (best) return best;
+    for (const b of colliders) {
+      if (p.x > b.min.x - r && p.x < b.max.x + r && p.y > b.min.y - r && p.y < b.max.y + r && p.z > b.min.z - r && p.z < b.max.z + r) {
+        const c = [[p.x - (b.min.x - r), -1, 0, 0], [(b.max.x + r) - p.x, 1, 0, 0], [p.y - (b.min.y - r), 0, -1, 0], [(b.max.y + r) - p.y, 0, 1, 0], [p.z - (b.min.z - r), 0, 0, -1], [(b.max.z + r) - p.z, 0, 0, 1]];
+        c.sort((a, b2) => a[0] - b2[0]); const [d, nx, ny, nz] = c[0];
+        return { d, n: new THREE.Vector3(nx, ny, nz), type: 'object' };
+      }
+    }
+    _p.set(p.x - fanHazard.c.x, 0, p.z - fanHazard.c.z);
+    if (p.y > fanHazard.y0 && p.y < fanHazard.y1 && _p.length() < fanHazard.r) return { d: 0, n: new THREE.Vector3(0, -1, 0), type: 'fan' };
+    return null;
+  }
+
   function update(dt, t) { for (const f of animated) f(dt, t); }
 
-  return { group, colliders, collide, update, spawns, sun, sunDir, center: new THREE.Vector3(0, 1.6, 0), pendants };
+  return { group, colliders, collide, contact, update, spawns, sun, sunDir, center: new THREE.Vector3(0, 1.6, 0), pendants };
 }
