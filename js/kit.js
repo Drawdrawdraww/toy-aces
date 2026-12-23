@@ -17,7 +17,13 @@ export const HASH = 'float kh(vec3 p){ p = fract(p*vec3(.1031,.1030,.0973)); p +
 // painted like a scale model: worn bright along the edges, a little dust in the corners, fine scratches
 export const PAINT = {
   vPars: 'attribute float shut; attribute vec4 tint; varying float vShut; varying vec3 vRest; varying vec4 vT;', v: 'vShut = shut; vRest = position; vT = tint;', ao: '(.10 + .90*vShut)', rm: true,
-  fPars: 'varying float vShut; varying vec3 vRest; varying vec4 vT; ' + HASH,
-  fMap: `{ vec3 c = vT.rgb*vT.rgb*1.5 + .006; float n = kn(vRest*46.), n2 = kn(vRest*vec3(520., 520., 90.)), n3 = kn(vRest*900.); float wear = smoothstep(.62, .95, vT.a*(.45 + .75*n) + (n2 - .5)*.35*vT.a); float mt = vRM.y;
-    c *= (.90 + .14*n + .08*(n3 - .5)); c = mix(c, mix(c*1.9 + .035, vec3(.42,.43,.45), mt*.8), wear*(.45 + .4*mt)); float scr = smoothstep(.90, .99, n2)*(1. - vT.a); c += scr*.035; c = mix(c, vec3(.30,.27,.22), (1. - vShut)*.22*(.4 + n)); diffuseColor.rgb = c*mix(.55, 1., vShut); }`,
+  fPars: 'varying float vShut; varying vec3 vRest; varying vec4 vT; float gR, gWood; ' + HASH,
+  fMap: `{ vec3 c = vT.rgb*vT.rgb*1.5 + .006; float n = kn(vRest*46.), n2 = kn(vRest*vec3(520., 520., 90.)), n3 = kn(vRest*900.); float wear = smoothstep(.62, .95, vT.a*(.45 + .75*n) + (n2 - .5)*.35*vT.a); float mt = vRM.y, rgh = vRM.x; gWood = step(mt, .05)*step(.10, vT.r - vT.b)*step(vT.r - vT.g, .24)*step(.11, vT.r - vT.g + (vT.g - vT.b)*.5)*step(rgh, .50)*step(vT.g, .40);
+    float sm = kn(vRest*21. + 3.)*.6 + kn(vRest*63.)*.4; gR = (sm - .5)*.20 + (n3 - .5)*.10*(1. - mt); /* handling leaves its marks */
+    if (gWood > .5) { vec3 q = vRest*vec3(1., 1., .10); float rg = kn(q*34.)*2.6 + kn(q*90.)*.6, g = .5 + .5*sin((vRest.y*1.0 + vRest.x*.6)*190. + rg*7.), po = smoothstep(.74, .92, kn(vRest*vec3(620., 620., 26.))); c *= mix(.62, 1.30, g*.55 + kn(vRest*vec3(300., 300., 7.))*.45); c = mix(c, c*vec3(1.16, .92, .74), kn(q*17.)); c *= 1. - .45*po; gR += .16*po + (1. - g)*.08 - .04; }
+    else if (mt > .3) { float br = kn(vRest*vec3(1100., 1100., 16.)); c *= 1.55*(.90 + .20*br); gR += (br - .5)*.14 - .02; } else c *= 1.22;
+    c *= (.92 + .12*n + .07*(n3 - .5)); c = mix(c, mix(c*1.9 + .035, vec3(.42,.43,.45), mt*.8), wear*(.45 + .4*mt)); gR -= wear*(.10 + .14*mt); float scr = smoothstep(.90, .99, n2)*(1. - vT.a); c += scr*.035; c = mix(c, vec3(.30,.27,.22), (1. - vShut)*.22*(.4 + n)); diffuseColor.rgb = c*mix(.45, 1., vShut); }`,
+  f: 'roughnessFactor = clamp(roughnessFactor + gR, .09, 1.);',
+  // the grain you feel: pebbled polymer, open wood, tooling marks on steel. For guns held close
+  grain: `if (length(vViewPosition) < 9.) { float mt = vRM.y, h; if (gWood > .5) h = -.00008*smoothstep(.70, .95, kn(vRest*vec3(620., 620., 26.))); else if (mt > .3) h = .000020*kn(vRest*vec3(1100., 1100., 16.)); else h = .000055*kn(vRest*1500.) + .00003*kn(vRest*700.); h *= GS; vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1), fw = length(fwidth(vRest)); vec3 g = sign(det)*(dFdx(h)*r1 + dFdy(h)*r2)*smoothstep(.0011, .0004, fw); normal = normalize(abs(det)*normal - g); }`,
 };

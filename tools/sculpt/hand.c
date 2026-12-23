@@ -14,14 +14,14 @@ static void finger(S *s, v3 p, int i) {
   e = su(e, ell(V(t, u, w), V(a*.52f, -r*.34f, 0), V(a*.34f, r*.86f, r*.96f)), .004f); e = su(e, ell(V(t, u, w), V((a + b)*.5f, -r*.34f, 0), V(f[5]*.42f, r*.80f, r*.90f)), .003f); e = su(e, ell(V(t, u, w), V(b + f[6]*.44f, -r*.30f, 0), V(f[6]*.52f, r*.72f, r*.86f)), .003f); // flesh on the inside of each bone
   for (int k = 0; k < 2; k++) { float j = k ? b : a; e = su(e, ell(V(t, u, w), V(j, r*.30f, 0), V(r*.95f, r*.84f, r*1.03f)), .004f); e = ss(e, cone(V(t, u, w), V(j - .0005f, -r*1.16f, -r), V(j - .0005f, -r*1.16f, r), .0013f, .0013f), .0030f); for (int c = -1; c < 2; c++) e = ss(e, cone(V(t, u, w), V(j + c*.0030f, r*1.20f, -r*.62f), V(j + c*.0030f, r*1.20f, r*.62f), .00055f, .00055f), .0014f); }
   int leather = u < -r*.28f + .0010f*sinf(t*160); put(s, e, .0055f, leather ? LEATHER : MESH);
-  s->d = ss(s->d, hypotf(fabsf(w) - r*.95f, u + r*.28f) - .0006f, .0009f); // side seam
-  { float c = t - b - f[6]*.34f; s->d = ss(s->d, mx(fabsf(c) - .0005f, -(hypotf(u, w) - r*.78f)), .0009f); } // fingertip seam
+  s->d = ss(s->d, mx(hypotf(fabsf(w) - r*.95f, u + r*.28f) - .0006f, mx(t - T, -.002f - t)), .0009f); // side seam
+  { float c = t - b - f[6]*.34f; s->d = ss(s->d, mx(fabsf(c) - .0005f, fabsf(hypotf(u, w) - r*1.05f) - r*.28f), .0009f); } // fingertip seam
   // moulded guards, in two steps on the first bone and one on the second
   if (i < 4) { on(s, lens4((t - a*.38f)/(a*.17f), (u - r*.98f)/.0030f, w/(r*.66f), .0030f), RUBBER); on(s, lens4((t - a*.70f)/(a*.12f), (u - r*.95f)/.0028f, w/(r*.62f), .0028f), RUBBER); on(s, lens4((t - (a + b)*.5f)/(f[5]*.22f), (u - r*.90f)/.0024f, w/(r*.56f), .0024f), RUBBER); }
 }
 static void thumb(S *s, v3 p) {
   float J1 = .040f, J2 = .073f, T = .099f; fr3 q = frame(p, TP, TD); float t = q.t, u = q.u, w = q.w; float e = tip(t, u, w, -.006f, J1, .0172f, .0132f); e = su(e, tip(t, u, w, J1, J2, .0132f, .0118f), .004f); e = su(e, tip(t, u, w, J2, T - .009f, .0118f, .0098f), .003f); e = su(e, ell(V(t, u, w), V(J1, .0030f, 0), V(.0125f, .0118f, .0136f)), .004f); e = su(e, ell(V(t, u, w), V(J2 + .012f, -.0030f, 0), V(.0130f, .0092f, .0112f)), .003f); for (int c = -1; c < 2; c++) e = ss(e, cone(V(t, u, w), V(J2 + c*.0030f, .0142f, -.007f), V(J2 + c*.0030f, .0142f, .007f), .00055f, .00055f), .0014f);
-  put(s, e, .0100f, u < -.0030f ? LEATHER : MESH); on(s, lens4((t - (J1 + J2)*.5f)/.0100f, (u - .0118f)/.0026f, w/.0082f, .0026f), RUBBER); s->d = ss(s->d, mx(fabsf(t - J2 - .0095f) - .0005f, -(hypotf(u, w) - .0092f)), .0009f); s->d = ss(s->d, hypotf(fabsf(w) - .0112f, u + .0030f) - .0006f, .0009f);
+  put(s, e, .0100f, u < -.0030f ? LEATHER : MESH); on(s, lens4((t - (J1 + J2)*.5f)/.0100f, (u - .0118f)/.0026f, w/.0082f, .0026f), RUBBER); s->d = ss(s->d, mx(fabsf(t - J2 - .0095f) - .0005f, fabsf(hypotf(u, w) - .0118f) - .0034f), .0009f); s->d = ss(s->d, mx(hypotf(fabsf(w) - .0112f, u + .0030f) - .0006f, mx(t - T, .010f - t)), .0009f);
 }
 static S glove(v3 p) {
   S s = s0(); float t = cl(-p.z/.09f, 0, 1), hw = .0302f + .0112f*t; v3 q = V(fabsf(p.x - .0005f) - hw + .0135f, fabsf(p.y + .001f) - .0152f + .0135f + .0010f*t, fabsf(p.z + .042f) - .0500f + .0135f); float e = len(V(mx(q.x, 0), mx(q.y, 0), mx(q.z, 0))) + mn(mx(q.x, mx(q.y, q.z)), 0) - .0135f;
@@ -30,11 +30,11 @@ static S glove(v3 p) {
   e = ss(e, cone(p, V(-.030f, -.0245f, -.066f), V(.030f, -.0235f, -.080f), .0011f, .0011f), .003f); e = ss(e, cone(p, V(-.008f, -.0262f, -.020f), V(-.012f, -.0240f, -.070f), .0010f, .0010f), .003f); // creases of the palm
   put(&s, e, 0, p.y < -.0045f + .0015f*sinf(p.z*90) ? LEATHER : MESH); for (int i = 0; i < 4; i++) finger(&s, p, i); thumb(&s, p);
   // knuckle guard: four pods on one saddle
-  { float y = p.y - .0180f + p.x*p.x*3.0f, z = p.z + .0835f - p.x*p.x*3.2f; float g = lens4(p.x/.0400f, y/.0034f, z/.0150f, .0034f); put(&s, g, .0015f, RUBBER); for (int i = 0; i < 4; i++) { v3 c = V(p.x - F[i][0]*.98f, y - .0030f, z + .0005f); float k = lens4(c.x/.0088f, c.y/.0046f, c.z/.0125f, .0046f); k = ss(k, fabsf(c.z + .0030f) - .0006f + 9*(c.y < 0), .0012f); on(&s, k, RUBBER); } }
+  { float y = p.y - .0180f + p.x*p.x*3.0f, z = p.z + .0835f - p.x*p.x*3.2f; float g = lens4(p.x/.0400f, y/.0034f, z/.0150f, .0034f); put(&s, g, .0015f, RUBBER); for (int i = 0; i < 4; i++) { v3 c = V(p.x - F[i][0]*.98f, y - .0030f, z + .0005f); float k = lens4(c.x/.0088f, c.y/.0046f, c.z/.0125f, .0046f); k = ss(k, mx(fabsf(c.z + .0030f) - .0005f, .0022f - c.y), .0010f); on(&s, k, RUBBER); } }
   // back of the hand: a padded panel with ribs, and piping round it
-  { float y = p.y - .0156f + p.x*p.x*2.2f; for (int i = 0; i < 4; i++) { float z = p.z + .0260f + i*.0098f, w = .0190f + i*.0018f; on(&s, lens4((p.x - .001f)/w, y/.0024f, z/.0036f, .0024f), RUBBER); } }
+  { float y = p.y - .0156f + p.x*p.x*2.2f; for (int i = 0; i < 4; i++) { float z = p.z + .0260f + i*.0098f, w = .0190f + i*.0018f; on(&s, lens4((p.x - .001f)/w, y/.0020f, z/.0032f, .0020f), RUBBER); } }
   // wrist: elastic band, strap with a pull tab
-  { float rr = hypotf(p.x, (p.y + .001f)*1.36f), b = band(rr - .0290f, p.z - .004f, .0240f, .0030f, .0012f); b -= .0006f*sinf(p.z*1250)*(p.y < .006f); put(&s, b, .0050f, STRAP); put(&s, rr - .0296f + 9*(fabsf(p.z - .006f) > .021f), 0, STRAP); float st_ = band(rr - .0318f, p.z - .0050f, .0112f, .0026f, .0009f); on(&s, st_, STRAP); v3 c = V(p.x - .0040f, p.y - .0236f + p.x*p.x*9, p.z - .0050f); on(&s, bx(c, V(.0170f, .0014f, .0096f), .0010f), RUBBER); on(&s, bx(V(c.x - .0190f, c.y, c.z), V(.0070f, .0010f, .0070f), .0008f), STRAP); }
+  { float rr = hypotf(p.x, (p.y + .001f)*1.36f), b = band(rr - .0290f, p.z - .004f, .0240f, .0030f, .0012f);  put(&s, b, .0050f, STRAP); put(&s, rr - .0296f + 9*(fabsf(p.z - .006f) > .021f), 0, STRAP); float st_ = band(rr - .0318f, p.z - .0050f, .0112f, .0026f, .0009f); on(&s, st_, STRAP); v3 c = V(p.x - .0040f, p.y - .0236f + p.x*p.x*9, p.z - .0050f); on(&s, bx(c, V(.0170f, .0014f, .0096f), .0010f), RUBBER); on(&s, bx(V(c.x - .0190f, c.y, c.z), V(.0070f, .0010f, .0070f), .0008f), STRAP); }
   return s;
 }
 // the sleeve hangs on the forearm: long twisting folds, bunched up behind the cuff

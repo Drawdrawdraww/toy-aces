@@ -32,12 +32,12 @@ def raster(uv,t,res): # which triangle covers each texel, and where in it
         if abs(d)<1e-9: continue
         v=((X-a[0])*(c[1]-a[1])-(c[0]-a[0])*(Y-a[1]))/d; w=((b[0]-a[0])*(Y-a[1])-(X-a[0])*(b[1]-a[1]))/d; u=1-v-w; m=np.minimum(np.minimum(u,v),w); s=own[y0:y1+1,x0:x1+1]; bb=B[y0:y1+1,x0:x1+1]; e=-.02; ok=(m>=e)&((s<0)|(m>bb.min(-1))); s[ok]=k; bb[ok]=np.stack([u,v,w],-1)[ok]
     return own,B
-def bake(jobs,res,tone,rough,name,extra=None):
+def bake(jobs,res,tone,rough,name,extra=None,eps=.0009):
     """jobs: (lib, which, uv, tris, p, n). Writes <name>_n.webp (normals) and <name>_d.webp (openness, roughness, tone)"""
     from PIL import Image; import cv2
     NM=np.zeros((res,res,3),np.float32); NM[...,2]=1; DM=np.zeros((res,res,3),np.float32); DM[:]=(1,.45,1); done=np.zeros((res,res),bool)
     for lib,w,uv,t,p,n in jobs:
-        own,B=raster(uv,t,res); y,x=np.nonzero(own>=0); k=own[y,x]; b=B[y,x].astype(np.float64); tt=t[k]; P=(p[tt]*b[...,None]).sum(1); N=(n[tt]*b[...,None]).sum(1); N/=np.linalg.norm(N,axis=1,keepdims=True); q,H,A,M=lib.surface(P,w,.0009 if w!=9 else .0003,1,4)
+        own,B=raster(uv,t,res); y,x=np.nonzero(own>=0); k=own[y,x]; b=B[y,x].astype(np.float64); tt=t[k]; P=(p[tt]*b[...,None]).sum(1); N=(n[tt]*b[...,None]).sum(1); N/=np.linalg.norm(N,axis=1,keepdims=True); q,H,A,M=lib.surface(P,w,eps,1,4)
         e1,e2=p[tt[:,1]]-p[tt[:,0]],p[tt[:,2]]-p[tt[:,0]]; d1,d2=uv[tt[:,1]]-uv[tt[:,0]],uv[tt[:,2]]-uv[tt[:,0]]; sg=np.sign((np.cross(e1,e2)*N).sum(1))[:,None]; q1=np.cross(e2,N)*sg; q0=np.cross(N,e1)*sg; T=q1*d1[:,:1]+q0*d2[:,:1]; Bt=q1*d1[:,1:]+q0*d2[:,1:]; sc=1/np.sqrt(np.maximum(np.maximum((T*T).sum(1),(Bt*Bt).sum(1)),1e-30))[:,None]; T*=sc; Bt*=sc # the same frame three.js works out on screen
         a,b_,c=(T*T).sum(1),(T*Bt).sum(1),(Bt*Bt).sum(1); hn=np.maximum((H*N).sum(1),.12); h1,h2=(H*T).sum(1)/hn,(H*Bt).sum(1)/hn; det=np.maximum(a*c-b_*b_,1e-6); mxy=np.stack([(h1*c-h2*b_)/det,(h2*a-h1*b_)/det],1); l=np.linalg.norm(mxy,axis=1,keepdims=True); mxy*=np.minimum(1,3.2/np.maximum(l,1e-9)); m=np.c_[mxy,np.ones(len(mxy))]; m/=np.linalg.norm(m,axis=1,keepdims=True); NM[y,x]=m; to,ro=tone[M],rough[M]
         if extra: to,ro=extra(q,M,to,ro,A)

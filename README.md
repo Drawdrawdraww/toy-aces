@@ -41,7 +41,7 @@ A match on foot, for you against seven bots. You are a plastic soldier 6 cm tall
 - The match ends when three soldiers have earned their wings. Planes don't fight each other, but soldiers can shoot them down, and it counts as a kill.
 - When a plane is up, a sign at the top says whether you are well hidden, in the open or seen. Get under a book, a bridge or the furniture.
 - The toy train doesn't stop, and Marmalade goes for soldiers who move.
-- **Keyboard and mouse:** W A S D move, Shift runs, Space jumps, C crouches (while running: slides), left click fires, right click aims, R reloads, V hits, F looks at your gun. Hold Shift to steady the sniper's scope.
+- **Keyboard and mouse:** W A S D move, Shift runs, Space jumps, C crouches (while running: slides), Q and E lean, left click fires, right click aims, R reloads, V hits, F looks at your gun. Hold Shift to steady the sniper's scope.
 - **Phone:** left thumb moves (push right up to run), right thumb looks. Fire, Jump, Aim, Reload and Hit are round buttons.
 
 ## Planes

@@ -16,6 +16,9 @@ for s,x in(('L',-1),('R',1)):
 BN=['pelvis','spine','chest','head','thL','shL','ftL','uaL','faL','haL','thR','shR','ftR','uaR','faR','haR']
 TONE=np.array([1.,.58,.70,1.04,.36,.05,.27,.78]); ROUGH=np.array([.62,.55,.34,.46,.52,.07,.33,.72]) # cloth, webbing, hard shell, skin, rubber, lens, metal, knit
 f=LIB.field(0); ff=LIB.field(1); hf=LIB.field(2)
+def camo(q,M,to,ro,A): # three shades of his own plastic on cloth and helmet
+    from scipy.ndimage import map_coordinates
+    G=np.random.RandomState(11).rand(24,24,24); n=lambda f,o: map_coordinates(G,(np.c_[q[:,0],q[:,1]*.72,q[:,2]].T*f+o)%23,order=1); a=n(15,3)*.62+n(38,9)*.38; b=n(14,14)*.62+n(40,1)*.38; k=np.where(a>.575,.70,np.where(b>.59,.86,1.)); c=(M==0)|(M==2); to=np.where(c,to*(k if True else 1)*(.94+.12*n(130,2)),to*(.92+.16*n(90,5))); A[M==5]=np.maximum(A[M==5],.9); return to,ro
 # ---------- where he breaks: name, point, direction of the part that comes off, the bone that goes with it, and the bones beyond ----------
 leg=lambda s:['th'+s,'sh'+s,'ft'+s]
 CUT=[('head',V(0,1.539,0),V(0,1,0),'head',['head']),('waist',V(0,1.078,0),V(0,-1,0),'pelvis',['pelvis']+leg('L')+leg('R'))]
@@ -101,7 +104,7 @@ if __name__=='__main__':
     Ph,Th=polygonise(hf,(-.19,1.60,-.27),(.19,1.95,.23),.0030); hp,ht=decimate(Ph,Th,5200); hp,hg,ht=settle(2,hp,ht); print('helmet',len(ht),flush=True)
     VP,VN,VC,VW,IX=map(np.concatenate,(VP,VN,VC,VW,[x for x in IX])); IX=IX.reshape(-1,3); skin_n=sum(groups[n][1] for n in names)//3; body_=IX[:skin_n]; nv=body_.max()+1; assert all(groups[n][0]//3<skin_n for n in names)
     P2=np.r_[VP[:nv],hp]; N2=np.r_[VN[:nv],hg]; T2=np.r_[body_,ht+nv]; uv,tx,vm=unwrap(P2,T2,N2,RES); hb=tx[skin_n:]; bb=tx[:skin_n]
-    bake([(LIB,0,uv,bb,P2[vm],N2[vm]),(LIB,2,uv,hb,P2[vm],N2[vm])],RES,TONE,ROUGH,os.environ.get('OUT','../toy-aces/assets/army')+'/man'); PLAIN=np.array([.5,.9945])
+    bake([(LIB,0,uv,bb,P2[vm],N2[vm]),(LIB,2,uv,hb,P2[vm],N2[vm])],RES,TONE,ROUGH,os.environ.get('OUT','../toy-aces/assets/army')+'/man',camo); PLAIN=np.array([.5,.9945])
     def take(F): # the vertices some triangles use, and those triangles renumbered
         u,i=np.unique(F,return_inverse=True); return u,i.reshape(-1,3)
     ub,ib=take(bb); src=vm[ub]; rest=np.arange(nv,len(VP)); k0=len(ub); P=np.r_[VP[src],VP[rest]]; N=np.r_[VN[src],VN[rest]]; C=np.r_[VC[src],VC[rest]]; C[:k0,3]=1; Wt=np.r_[VW[src],VW[rest]]; UVs=np.r_[uv[ub],np.tile(PLAIN,(len(rest),1))]; I=np.r_[ib,IX[skin_n:]-nv+k0]

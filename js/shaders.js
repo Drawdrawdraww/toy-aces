@@ -62,7 +62,8 @@ C.lights_fragment_maps = /* glsl */`
     if (shadeOn > 0. && vWP.y < .06) { vec2 q = vWP.xz * shadeM.xy + shadeM.zw; if (all(greaterThan(q, vec2(0.))) && all(lessThan(q, vec2(1.)))) taE *= texture2D(tShade, q).r; }
   #else
     #ifdef TA_SOFT
-      taE = taProbe(vWP + taN * .06, taN * 1.45); // small figures: let the light have a side
+      { vec3 u_ = (vWP + taN * .06) * pA + pB, a_ = texture(tP0, u_).rgb, k_ = vec3(taLum(texture(tP1, u_).rgb), taLum(texture(tP2, u_).rgb) + .02 * taLum(a_), taLum(texture(tP3, u_).rgb)); // small figures: find where most of the light comes from, and let it shape them
+        float w_ = dot(taN, normalize(k_ + 1e-5)) * .5 + .5; taE = mix(taProbe(vWP + taN * .06, taN), a_ * (.30 + 1.62 * w_ * w_), .78); }
     #else
       taE = taProbe(vWP + taN * .06, taN);
     #endif

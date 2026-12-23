@@ -499,7 +499,7 @@ function step(dt, draw) {
   }
   if (cat) { if (!paused) { if (mode === 'client') cat.follow(dt); else cat.think(dt); } cat.draw(dt); cat.detail(camera.position); }
   props.update(dt); fx.update(dt, camera, onBullet); if (inGame) replay.update(dt); updateCamera(dt);
-  if (army.on) army.draw(dt); const room = world.roomAt(camera.position); expo += ((army.foot && room.name === 'play' ? 2.75 : EXPO[room.name] || 1.5) - expo) * (1 - Math.exp(-dt * 1.8)); R.exposure = expo; if (room.name !== sound.roomName) sound.setRoom(room.name);
+  if (army.on) army.draw(dt); const room = world.roomAt(camera.position); expo += ((army.foot && room.name === 'play' ? 3.05 : EXPO[room.name] || 1.5) - expo) * (1 - Math.exp(-dt * 1.8)); R.exposure = expo; if (room.name !== sound.roomName) sound.setRoom(room.name);
   sound.update(dt, camera, { me: inGame && !paused ? me : null, planes: inGame && !paused ? [...planes.values()] : [], vel: me ? me.vel : _zero, cockpit: camMode === 1, menu: !inGame });
   if (draw) render(dt);
 }

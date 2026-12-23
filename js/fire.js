@@ -46,7 +46,7 @@ export class Fire {
     if (m.burn > 0.1 && (m.fl = (m.fl || 0) - dt) < 0) { m.fl = rnd(0.05, 0.1); fx.light(_a.copy(m.pos), '#ff8a34', 0.045 + 0.05 * m.burn, 14, 0.9); } if (this.G.sound.every('sizz' + m.id, 0.5)) this.G.sound.play('sizzle', { ...(me ? {} : { pos: m.pos, ref: 0.4 }), vol: 0.4 + 0.3 * m.burn, rate: rnd(0.9, 1.1) });
   }
   // a drop of hot plastic falls off an arm
-  drip(t, color) { const n = t.B[['haL', 'haR', 'faL', 'faR', 'chest'][Math.floor(Math.random() * 5)]]; _a.copy(n.position).multiplyScalar(K).applyQuaternion(t.root.quaternion).add(t.root.position); this.A.debris.chips(_a, DOWN, color, 1, 0.8); }
+  drip(t, color) { const n = t.B[['haL', 'haR', 'faL', 'faR', 'chest'][Math.floor(Math.random() * 5)]]; _a.copy(n.position).multiplyScalar(K).applyQuaternion(t.root.quaternion).add(t.root.position); this.A.goo.drop(_a, _b.set(rnd(-0.03, 0.03), -0.03, rnd(-0.03, 0.03)), rnd(0.0010, 0.0019), color, 1); }
   // a fallen soldier who is on fire sinks into a puddle of himself
   melting(b, dt) {
     if (!b.fire && !(b.melt > 0)) return; const fx = this.G.fx, t = b.troop, c = b.rag.by.chest.p; b.fire = Math.max(0, (b.fire || 0) - dt * 0.24); if (b.melt === undefined) b.melt = b.m.heat ? Math.min(0.3, b.m.heat * 0.6) : 0; if (b.t > 0.45) b.melt = Math.min(1, b.melt + dt * (b.fire > 0.02 ? 0.50 : b.melt > 0.35 ? 0.34 : 0));
