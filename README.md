@@ -13,7 +13,7 @@ Open the link above, then:
 - **Fly against bots** starts at once, with no one else needed.
 - **Host a match for friends** opens a room with a 5-letter code. Tap **Share link** (or Copy) and send it, or just tell them the code. Keep your tab open, because the match runs from your device.
 - Friends who open the link go straight into the match (first-timers tap Join once). Online matches have no bots.
-- **Phones:** the game goes full screen and asks you to turn the phone sideways. On iPhone, Safari can't go full screen, so tap Share, then Add to Home Screen, and open Toy Aces from your home screen.
+- **Phones and tablets:** the game goes full screen and sideways from your first tap (you can switch that off in Settings). iPhones only allow it from the home screen: tap Share, then Add to Home Screen, and open Toy Aces from there.
 - The host can add or remove bots in practice from the Scores panel.
 
 ## The house
@@ -25,7 +25,7 @@ About 200 things break: vases, plates, bottles, glasses, books, clocks, radios (
 ## Controls
 
 - **Keyboard and mouse:** click the game to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. The mouse wheel sets the throttle, or use R and F. Left click or Space fires the guns, **right click or X boosts**, Shift fires a rocket. C or the View button switches to the cockpit, Tab shows scores.
-- **Phone:** left stick steers, slide the throttle, hold Fire, tap Boost and Rocket.
+- **Phone:** drag anywhere on the left to steer, and slide the bar on the left edge for speed. Hold Fire or Boost, or slide your thumb from one onto the other to do both. Rocket lights up when you have one. Practice pauses while the menu is open.
 - **Boost:** about two seconds of extra speed. It refills by itself, or grab a blue canister.
 - **Pickups:** the red-cross box repairs half your hull, the blue canister fills boost, the rocket crate gives one rocket. They come back after 20 seconds.
 - **Rockets:** 3 kills in a row earn 2, then 1 more for each extra kill in the streak (up to 3). You lose them when you go down. Lock on first and the rocket chases; without a lock it flies straight. A chasing rocket is faster than you, even with boost, and follows early turns, so wait until it's close, then boost and turn hard. You can also duck behind furniture and let it crash. Rockets clear whole shelves.
@@ -62,6 +62,7 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 - `js/fx.js`: smoke, fire, sparks, tracers and bullet marks
 - `js/sound.js`, `js/soundbank.js`: 3D audio mixer, and every sound, synthesized
 - `js/nav.js`: how bots find their way round the house
+- `js/touch.js`: phone controls and full screen
 - `js/hud.js`, `js/cockpit.js`, `js/net.js`: HUD, cockpit view, PeerJS rooms
 - `assets/`: the house, textures, baked light, planes and props
 - `tools/`: scripts that build everything in `assets/` (see `tools/README.md`)

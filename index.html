@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=22">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/jsm/" } }
 </script>
@@ -25,11 +25,10 @@
 <div id="hud" class="hidden">
   <div id="topleft"><div id="room-tag"></div><div id="feed"></div></div>
   <div id="topright">
-    <button id="btn-fs" class="chip hidden">Full screen</button>
-    <button id="btn-view" class="chip">View</button>
+    <button id="btn-view" class="chip" aria-label="Switch view"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3v10H4z"/><circle cx="12" cy="13" r="3.2"/></svg><span>View</span></button>
     <button id="btn-board" class="chip">Scores</button>
     <button id="btn-invite" class="chip">Invite</button>
-    <button id="btn-menu" class="chip">Menu</button>
+    <button id="btn-menu" class="chip" aria-label="Menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="2.6"/></svg><span>Menu</span></button>
     <div id="score-mini"></div>
   </div>
   <svg id="lockring" viewBox="-100 -100 200 200"><g><path d="M-92-28A96 96 0 0 1-28-92M28-92A96 96 0 0 1 92-28M92 28A96 96 0 0 1 28 92M-28 92A96 96 0 0 1-92 28"/></g></svg>
@@ -45,18 +44,18 @@
     <div class="gauge"><em>Boost</em><div class="bar boost"><i id="bst"></i></div></div>
     <div class="alt"><em>Height</em><b id="alt">0</b><span>m</span></div>
   </div>
-  <div id="health"><div id="rockets"></div><div class="hull"><i id="hp"></i></div></div>
+  <div id="health"><div id="rockets"></div><em class="touch-only">Hull</em><div class="hull"><i id="hp"></i></div></div>
   <canvas id="map" width="330" height="260"></canvas>
   <div id="warn" class="hidden"></div>
   <div id="rocket-arrow" class="hidden"></div>
   <div id="medal"></div>
   <div id="center-msg"></div>
   <div id="touch" class="hidden">
-    <div id="stick"><div id="knob"></div></div>
-    <div id="throttle-zone"><div id="throttle-knob"></div><span>Throttle</span></div>
-    <div id="fire">Fire</div>
-    <div id="boost-btn">Boost</div>
-    <div id="rocket-btn" class="hidden">Rocket</div>
+    <div id="steer"><div id="stick" data-tip="Drag anywhere here to steer"><div id="knob"></div></div></div>
+    <div id="throttle-zone" role="slider" aria-label="Speed"><i id="throttle-fill"></i><div id="throttle-knob"><b id="thr-spd">0</b></div><span>Speed</span></div>
+    <div id="boost-btn" class="pad" role="button" aria-label="Boost"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l6-6 6 6M6 18.5l6-6 6 6"/></svg><span>Boost</span></div>
+    <div id="rocket-btn" class="pad" role="button" aria-label="Rocket"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8c3 2.4 4.2 5.6 4.2 9v3.4H7.8v-3.4c0-3.4 1.2-6.6 4.2-9zM7.8 12.5L4.8 16v3l3-1.6M16.2 12.5l3 3.5v3l-3-1.6M12 18v3"/></svg><span>Rocket</span><b id="rocket-n"></b></div>
+    <div id="fire" class="pad" role="button" aria-label="Fire" data-tip="Hold to fire"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg><span>Fire</span></div>
   </div>
 </div>
 
@@ -94,7 +93,10 @@
       </form>
     </div>
     <div id="resume-box" class="hidden">
+      <p id="pause-line" class="touch-only"></p>
       <button id="btn-resume" class="btn primary big">Back to the match</button>
+      <button id="btn-board2" class="btn big touch-only">Scores</button>
+      <button id="btn-invite2" class="btn big touch-only">Invite friends</button>
       <button id="btn-leave" class="btn big">Leave match</button>
     </div>
     <div class="pilot">
@@ -102,8 +104,11 @@
       <div class="label">Paint</div><div id="colors"></div>
     </div>
     <p id="status" class="small"></p>
+    <div class="extras">
+    <button id="btn-fs" class="btn touch-only hidden">Full screen</button>
     <details>
       <summary>Settings</summary>
+      <div class="opts">
       <label>Graphics
         <select id="quality"><option value="high">High: reflections, light shafts, soft shadows</option><option value="medium">Medium: for laptops and good phones</option><option value="low">Low: for older devices</option></select>
       </label>
@@ -112,29 +117,36 @@
       <label class="check"><input type="checkbox" id="invert"> Invert pitch (push up to climb)</label>
       <label class="check"><input type="checkbox" id="sound" checked> Sound</label>
       <label class="check"><input type="checkbox" id="music" checked> Music and radios</label>
+      <label class="check touch-only" id="fullscreen-row"><input type="checkbox" id="fullscreen" checked> Full screen</label>
+      </div>
     </details>
     <details>
       <summary>How to play</summary>
       <div class="controls">
-        <p><b>Keyboard and mouse.</b> Click the game to steer with the mouse, or use W/S and A/D, with Q/E for rudder. The wheel (or R and F) sets the throttle. Left click or Space fires. Right click or X boosts. Shift fires a rocket. C switches to the cockpit. Tab shows scores.</p>
-        <p><b>Phone.</b> Left stick steers, slide the throttle, hold Fire, tap Boost and Rocket.</p>
+        <p class="desk-only"><b>Keyboard and mouse.</b> Click the game to steer with the mouse, or use W/S and A/D, with Q/E for rudder. The wheel (or R and F) sets the throttle. Left click or Space fires. Right click or X boosts. Shift fires a rocket. C switches to the cockpit. Tab shows scores.</p>
+        <p class="desk-only"><b>Phone.</b> Drag on the left to steer, slide the bar on the left edge for speed, hold Fire, and use Boost and Rocket next to it.</p>
+        <p class="touch-only"><b>Steer.</b> Put your left thumb anywhere on the left side and drag. Down climbs, up dives. Let go to level out.</p>
+        <p class="touch-only"><b>Speed.</b> Slide the bar on the left edge. About halfway gives the tightest turns.</p>
+        <p class="touch-only"><b>Fire and Boost.</b> Hold either one, or slide your thumb from one onto the other to do both. The blue ring is the boost you have left.</p>
+        <p class="touch-only"><b>Rocket.</b> Lights up when you have one. Lock on first, then tap.</p>
         <p><b>Lock on.</b> Keep a plane inside the big circle for a moment and your guns track it.</p>
         <p><b>Pickups.</b> The red cross repairs, the canister refills boost, the rocket crate gives one rocket. Three kills in a row also earns rockets.</p>
         <p><b>Break things.</b> Vases, bottles, books, balloons, lamps: if it looks breakable, it is. Rockets clear whole shelves.</p>
       </div>
     </details>
-    <p id="ios-hint" class="small hidden">On iPhone, tap Share, then Add to Home Screen, and open Toy Aces from there to play full screen.</p>
+    </div>
   </div>
 </div>
 
 <div id="ios-tip" class="panel hidden">
   <h2>Full screen on iPhone</h2>
-  <p>Safari on iPhone can't hide its bars for games. Tap Share, then Add to Home Screen, and open Toy Aces from your home screen: it opens full screen.</p>
+  <p>iPhones only hide the browser bars for apps on the home screen:</p>
+  <ol><li>Tap <b>Share</b> in your browser.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Toy Aces</b> from your home screen.</li></ol>
   <button class="btn close">OK</button>
 </div>
-<div id="rotate" class="screen hidden"><div><h2>Turn your phone sideways</h2><p>Toy Aces plays in landscape.</p></div></div>
+<div id="rotate" class="screen hidden"><div><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="26" y="12" width="28" height="56" rx="5"/><path d="M36 61h8"/></svg><h2>Turn your phone sideways</h2><p>If nothing happens, switch off rotation lock.</p></div></div>
 <div id="loading" class="screen"><div class="load"><h1><span>Toy</span> <span>Aces</span></h1><div class="loadbar"><i id="load-bar"></i></div><p id="load-msg">Opening the curtains</p></div></div>
 
-<script type="module" src="js/main.js?v=21"></script>
+<script type="module" src="js/main.js?v=22"></script>
 </body>
 </html>

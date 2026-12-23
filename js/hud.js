@@ -15,7 +15,7 @@ export class HUD {
   update(dt, g) {
     const { me, planes, camera, cockpit, lock, bulletSpeed } = g, W = innerWidth, H = innerHeight;
     setText($('spd'), me.speed.toFixed(1)); setText($('alt'), me.pos.y.toFixed(1)); setStyle($('thr'), 'width', (me.throttle * 100).toFixed(0) + '%'); setStyle($('bst'), 'width', (me.boost * 100).toFixed(0) + '%'); $('bst').parentElement.classList.toggle('go', me.boosting); $('flight').classList.toggle('flash', g.throttleFlash > 0);
-    setText($('rockets'), g.rockets > 0 ? `${g.rockets} rocket${g.rockets > 1 ? 's' : ''}${g.touch ? '' : ' (Shift)'}` : g.streak > 0 ? `${g.streak} of 3 kills for rockets` : ''); $('rockets').classList.toggle('ready', g.rockets > 0); $('rocket-btn').classList.toggle('hidden', !(g.touch && g.rockets > 0));
+    setText($('rockets'), g.rockets > 0 ? `${g.rockets} rocket${g.rockets > 1 ? 's' : ''}${g.touch ? '' : ' (Shift)'}` : g.streak > 0 ? `${g.streak} of 3 kills for rockets` : ''); $('rockets').classList.toggle('ready', g.rockets > 0); if (g.touch) this.pads(me, g);
     setStyle($('hp'), 'width', Math.max(0, Math.round(me.hp)) + '%'); $('hp').parentElement.classList.toggle('low', me.hp < 30 && me.alive);
     if (this.hitT > 0 && (this.hitT -= dt) <= 0) $('hitmark').classList.remove('on'); if (this.centerT > 0 && (this.centerT -= dt) <= 0) setText($('center-msg'), '');
     if (this.medalT > 0) this.medalT -= dt; else if (this.medals.length) { const m = $('medal'); m.textContent = this.medals.shift(); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); this.medalT = this.medals.length ? 0.9 : 1.7; }
@@ -37,6 +37,12 @@ export class HUD {
     const lk = lock.id && planes.get(lock.id); setText($('lock-label'), lk ? 'Locked on ' + lk.name : '');
     const hd = $('hurtdir'); this.hurts = this.hurts.filter(h => (h.t -= dt) > 0); let s = ''; for (const h of this.hurts) { _a.copy(h.dir).applyQuaternion(_q.copy(camera.quaternion).invert()); const a = Math.atan2(_a.x, -_a.z), q = 0.3; s += `<path opacity="${Math.min(1, h.t).toFixed(2)}" d="M${(Math.sin(a - q) * 92).toFixed(1)} ${(-Math.cos(a - q) * 92).toFixed(1)}A92 92 0 0 1 ${(Math.sin(a + q) * 92).toFixed(1)} ${(-Math.cos(a + q) * 92).toFixed(1)}"/>`; } if (hd._s0 !== s) { hd._s0 = s; hd.innerHTML = s; }
     if ((this.mapT -= dt) <= 0) { this.mapT = 0.066; this.map(g); }
+  }
+  // the phone's buttons show what they have left
+  pads(me, g) {
+    const b = $('boost-btn'), r = $('rocket-btn'), ring = (e, v) => { v = v.toFixed(2); if (e._p !== v) { e._p = v; e.style.setProperty('--p', v); } };
+    setText($('thr-spd'), me.speed.toFixed(1)); ring(b, me.boost); b.classList.toggle('empty', !me.boosting && me.boost < 0.15);
+    ring(r, g.rockets > 0 ? 1 : Math.min(g.streak, 3) / 3); r.classList.toggle('empty', g.rockets < 1); setText($('rocket-n'), g.rockets > 0 ? String(g.rockets) : '');
   }
   // floor plan with everyone on it
   map(g) {
