@@ -21,22 +21,24 @@ Open the link above, then:
 - **Free-for-all:** first to 15 kills wins. Whoever leads wears a gold crown that everyone can see, and every change of leader makes the front page of The Daily Propeller.
 - **Teams:** red against blue, first side to 25 kills. Bots fill the empty seats, at least three a side.
 - **Survival:** waves of raiders that keep growing, with a boss plane every fifth wave. You share 3 spare planes, plus one for each extra friend. Every third wave and every boss gives one back. Your best run is kept on your device.
-- **Army men (first try, against bots):** see below.
+- **Army men (against bots):** see below.
 - **Bots:** Easy, Normal or Ace. Aces lead their shots, dodge rockets and use power-ups well.
 - **Results:** kills, deaths, best run and things smashed, plus a few awards. Online, the next match starts by itself after 25 seconds.
 
 ## Army men
 
-A first try at a new kind of match, for you against seven bots. You are a plastic soldier 6 cm tall on the playroom floor, and the toy town on the rug is the battlefield.
+A match on foot, for you against seven bots. You are a plastic soldier 6 cm tall on the playroom floor, and the toy town on the rug is the battlefield.
 
-- You start with a pistol, and every kill gives you the next gun: SMG, shotgun, assault rifle, sniper rifle, machine gun, grenade launcher, bazooka.
+- You start with a pistol, and every kill gives you the next gun: revolver, SMG, shotgun, assault rifle, sniper rifle, machine gun, grenade launcher, bazooka.
 - Each gun kicks in its own way. Pull against it, fire in short bursts, and aim down the sights at anything further than a few steps away. Headshots count for more.
+- The gun you kill with stays up for a moment, then the next one arrives. Kill again quickly and it counts as a double, a triple, and so on. Your health starts coming back as soon as you get someone.
+- Soldiers go down according to where they were hit: a leg gives way, a shot in the arm turns them round, a headshot switches them off.
 - Bullets that pass close shake your aim. Get behind something.
 - Finish the bazooka and you earn your wings: you take off in your plane and hunt the soldiers still on the ground.
 - The match ends when three soldiers have earned their wings. Planes don't fight each other, but soldiers can shoot them down, and it counts as a kill.
 - When a plane is up, a sign at the top says whether you are well hidden, in the open or seen. Get under a book, a bridge or the furniture.
 - The toy train doesn't stop, and Marmalade goes for soldiers who move.
-- **Keyboard and mouse:** W A S D move, Shift runs, Space jumps, C crouches (while running: slides), left click fires, right click aims, R reloads. Hold Shift to steady the sniper's scope.
+- **Keyboard and mouse:** W A S D move, Shift runs, Space jumps, C crouches (while running: slides), left click fires, right click aims, R reloads, F looks at your gun. Hold Shift to steady the sniper's scope.
 - **Phone:** left thumb moves (push right up to run), right thumb looks. Fire, Jump, Aim and Reload are round buttons.
 
 ## Planes
@@ -117,10 +119,10 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 - `js/powers.js`: flares, mines, shield and shrink ray
 - `js/cat.js`: Marmalade: her body, poses, fur, and how she finds her way
 - `js/army.js`: army men: moving, shooting, damage, bots, the climb to a plane
-- `js/guns.js`: the eight guns: damage, recoil, how they are held and reloaded
+- `js/guns.js`: the nine guns: damage, recoil, how they are held, drawn and reloaded
 - `js/viewmodel.js`, `js/hands.js`: the gun and hands you see in first person
 - `js/troops.js`: the plastic soldiers: how they move, get hit and break apart
-- `js/ragdoll.js`: falling bodies
+- `js/ragdoll.js`: falling bodies: joints, muscles that hold and let go, landing
 - `js/debris.js`: chips, spent cases, dropped things, muzzle flashes and red dot sights
 - `js/kit.js`: loads the models for all of these
 - `js/field.js`: the toy battlefield: shapes, cover, rug pile and the bots' paths

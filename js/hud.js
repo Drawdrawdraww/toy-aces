@@ -4,9 +4,15 @@ export const $ = id => document.getElementById(id);
 const _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), clamp = THREE.MathUtils.clamp;
 const setText = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } }, setStyle = (e, k, v) => { const c = e._s ||= {}; if (c[k] !== v) { c[k] = v; e.style[k] = v; } };
 
+const _w = new THREE.Color('#ffffff'), tint = c => new THREE.Color(c).lerp(_w, 0.34).getStyle(); // light enough to read on the picture
 export class HUD {
   constructor() { this.markers = new Map(); this.feedEls = []; this.hitT = 0; this.centerT = 0; this.hurts = []; this.mapT = 0; this.medals = []; this.medalT = 0; this.papers = []; this.paperT = 0; }
   feed(text, color) { const d = document.createElement('div'); d.textContent = text; if (color) d.style.setProperty('--c', color); $('feed').appendChild(d); this.feedEls.push(d); if (this.feedEls.length > 5) this.feedEls.shift().remove(); setTimeout(() => d.remove(), 6200); }
+  // who got whom, with what: the gun's outline between two names
+  kill({ by, c, icon, head, what, who, wc, self, me }) {
+    const d = document.createElement('div'), t = (s, k) => { const e = document.createElement('b'); e.textContent = s; e.style.color = tint(k); d.append(e); }; d.className = 'killline' + (me ? ' mine' : ''); d.style.setProperty('--c', c); t(by, c); if (icon) { const i = document.createElement('i'); const w = Math.min(50, 19 * icon.ar); i.style.cssText = `--g:url(${icon.url});width:${w.toFixed(1)}px;height:${(w / icon.ar).toFixed(1)}px`; i.setAttribute('role', 'img'); i.setAttribute('aria-label', what); d.append(i); if (head) { const h = document.createElement('i'); h.className = 'head'; d.append(h); } } else d.append(' ' + what + ' '); if (!self) t(who, wc);
+    $('feed').appendChild(d); this.feedEls.push(d); if (this.feedEls.length > 5) this.feedEls.shift().remove(); setTimeout(() => d.remove(), 6200);
+  }
   hitMark(kill, how = '') { const h = $('hitmark'); h.classList.toggle('kill', !!kill); h.classList.toggle('head', how === 'head'); h.classList.toggle('block', how === 'block'); h.classList.remove('on', 'bang'); void h.offsetWidth; h.classList.add('on', 'bang'); this.hitT = kill ? 0.38 : 0.12; }
   center(t, dur = 3) { setText($('center-msg'), t); this.centerT = dur; }
   medal(t) { this.medals.push(t); }
