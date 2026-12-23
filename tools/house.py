@@ -28,7 +28,7 @@ MATS={
  'cloth_blue':dict(c='weave_c',tint='#3d607c',n='weave_n',ns=.6,r=1,tile=(.35,.35),surf='cloth'),'cloth_mustard':dict(c='weave_c',tint='#c4923c',n='weave_n',ns=.6,r=1,tile=(.35,.35),surf='cloth'),
  'curtain':dict(c='weave_c',tint='#e9dfcb',n='weave_n',ns=.4,r=1,tile=(.35,.35),surf='cloth',ghost=1),'shade':dict(c='weave_c',tint='#f0e2c4',r=1,tile=(.35,.35),emi=.9,emc='#ffc27a',surf='cloth'),
  'rug':dict(c='rug_c',n='pile_n',ns=.9,r=1,tile=(1,1),surf='cloth'),'rug2':dict(c='rug2_c',n='pile_n',ns=.9,r=1,tile=(1,1),surf='cloth'),'runner':dict(c='runner_c',n='pile_n',ns=.9,r=1,tile=(1,1),surf='cloth'),'rugkids':dict(c='rugkids_c',n='pile_n',ns=.9,r=1,tile=(1,1),surf='cloth'),
- 'books':dict(c='books_c',r=.62,surf='paper'),'pages':dict(tint='#e6dcc6',r=.95,surf='paper'),'art':dict(c='art_c',r=.55,surf='paper'),
+ 'books':dict(c='books_c',r=.62,surf='paper'),'pages':dict(tint='#e6dcc6',r=.95,surf='paper'),'art':dict(c='art_c',r=.55,surf='paper'),'portrait':dict(c='portrait_c',full=1,r=.7,env=.35,surf='paper'),'gilt':dict(tint='#ffd98a',m=1,rt='smudge_r',rk=.8,tile=(.6,.6),env=1.5,surf='wood'),
  'terracotta':dict(tint='#b5663f',n='plaster_n',ns=.8,r=.82,tile=(.5,.5),surf='stone'),'soil':dict(tint='#2e2118',r=1,surf='cloth'),'ceramic':dict(tint='#eee8dc',r=.14,surf='stone'),
  'leaf':dict(c='leaf_c',r=.42,tile=(1,1),surf='leaf',double=1,ghost=1),'bark':dict(tint='#6b5138',n='plaster_n',ns=1.4,r=.95,tile=(.3,.3)),
  'red':dict(tint='#c8392c',r=.35),'blue':dict(tint='#2d6fb0',r=.35),'yellow':dict(tint='#e8b22e',r=.35),'green':dict(tint='#3d9158',r=.35),'cream':dict(tint='#efe6d2',r=.4),'card':dict(tint='#b98f5f',n='weave_n',ns=.15,r=.95,tile=(1.2,1.2),surf='paper'),
@@ -181,6 +181,25 @@ def frame(cell,x,y,z,ry,w,h,mat='iron',mt=.05,fw=.025):
     k.at(x,0,z,ry); u0=(cell%4)/4; v0=1-(cell//4+1)*.5; k.solid=False
     for (a,b,c,d) in [(-w/2,w/2,-h/2,-h/2+fw),(-w/2,w/2,h/2-fw,h/2),(-w/2,-w/2+fw,-h/2+fw,h/2-fw),(w/2-fw,w/2,-h/2+fw,h/2-fw)]: k.box(mat,a,b,y+c,y+d,0,.03,b=.005,skip='-z',lit='v')
     k.panel('cream',(-w/2+fw,y-h/2+fw,.012),(1,0,0),(0,1,0),w-2*fw,h-2*fw,lit='v'); k.panel('art',(-w/2+fw+mt,y-h/2+fw+mt,.0135),(1,0,0),(0,1,0),w-2*(fw+mt),h-2*(fw+mt),lit='v',uvs=(u0+.002,u0+.248,v0+.003,v0+.497)); k.solid=True; k.off()
+def portrait(x,y,z,ry,w,h):
+    # the big painting: canvas, carved gilt frame with a beaded inner edge, and a brass picture light
+    k.at(x,0,z,ry); k.solid=False; a,b=w/2,h/2; k.panel('portrait',(-a-.004,y-b-.004,.040),(1,0,0),(0,1,0),w+.008,h+.008,lit='v',uvs=(0,1,0,1),step=.22)
+    prof=[(-.002,.041),(.006,.058),(.014,.060),(.022,.058),(.030,.050),(.040,.056),(.062,.090),(.084,.104),(.100,.106),(.112,.098),(.118,.082),(.128,.078),(.134,.060),(.134,.0)]
+    for p0,p1,d in (((-a,-b),(a,-b),(0,-1)),((a,-b),(a,b),(1,0)),((a,b),(-a,b),(0,1)),((-a,b),(-a,-b),(-1,0))):
+        p0,p1,d=np.array(p0),np.array(p1),np.array(d); L=np.linalg.norm(p1-p0); t=(p1-p0)/L
+        for rows,st in((range(0,6),.0085),(range(5,14),.03)): # fine steps only where the beads are
+            n=int(round(L/st)); G=[]
+            for r_ in rows:
+                o,dz=prof[r_]; u=np.linspace(-o,L+o,n+1); q=p0+u[:,None]*t+d*o; bead=.0045*np.cos(2*pi*u/.034) if r_ in(1,2,3) else 0*u
+                G.append(np.stack([q[:,0],y+q[:,1],np.full(n+1,dz)+bead],1))
+            k.grid('gilt',np.array(G),flip=True)
+    P=k.X(np.array([[-a-.13,y-b-.13,.06],[a+.13,y-b-.13,.06],[a+.13,y+b+.13,.06],[-a-.13,y+b+.13,.06]]),np.zeros((4,3)))[0]; k.col.append((np.array([[P[0],P[1],P[2]],[P[0],P[2],P[3]]]),'paper'))
+    ty=y+b+.20; r=.045 # half-round shade, open at the bottom
+    for sx in(-.34,.34): k.tube('iron',[(sx,ty-.03,.0),(sx,ty+.03,.07),(sx,ty+.055,.20),(sx,ty+.043,.285)],.008,8); k.cyl('brass',sx,ty-.03,.0,.012,.022,seg=16,axis='z')
+    q=np.linspace(-.1*pi,1.1*pi,15)
+    for rr,fl in((r,False),(r-.003,not False)): k.grid('iron' if rr==r else 'brass',np.array([[(sx,ty+rr*math.sin(e),.30+rr*math.cos(e)) for sx in np.linspace(-.55,.55,9)] for e in q]),flip=fl)
+    k.cyl('bulb',ty+.004,.30,-.53,.53,.011,seg=10,axis='x'); k.solid=True; k.off()
+    for sx in(-.35,0,.35): lamp(x+sx*math.cos(ry)+.30*math.sin(ry),ty-.004,z-sx*math.sin(ry)+.30*math.cos(ry),1.6,(1,.74,.46),.012)
 def table(x,z,ry,w,d,h,top='walnut',leg='walnut',th=.035,lg=.05,inset=.06,taper=True,apron=True):
     k.at(x,0,z,ry); k.box(top,-w/2,w/2,h-th,h,-d/2,d/2,b=.008)
     if apron:
@@ -361,7 +380,7 @@ k.box('walnut',-3.5,-1.4,.16,.78,5.04,5.49,skip='+z');
 for i in range(4): k.solid=False; k.box('walnut',-3.48+i*.52,-3.48+i*.52+.5,.18,.76,5.025,5.04,b=.004,skip='+z'); k.solid=True; k.tube('brass',[(-3.48+i*.52+(.44 if i%2==0 else .06),.40,5.025),(-3.48+i*.52+(.44 if i%2==0 else .06),.41,5.005),(-3.48+i*.52+(.44 if i%2==0 else .06),.53,5.005),(-3.48+i*.52+(.44 if i%2==0 else .06),.54,5.025)],.005,6)
 for sx in(-3.4,-1.5):
     for sz in(5.1,5.42): k.cyl('walnut',sx,sz,0,.16,.014,.022,10)
-frame(1,-3.05,1.75,5.5,pi,.62,.78); frame(2,-2.4,1.82,5.5,pi,.52,.66,'walnut'); frame(3,-1.8,1.72,5.5,pi,.56,.7,'brass')
+portrait(-2.45,2.62,5.5,pi,1.96,1.96*1124/944)
 prop('vase_tall',-3.2,.78,5.25); prop('radio',-2.4,.78,5.26,pi); prop('vase_white',-1.75,.78,5.27); prop('book',-2.0,.78,5.24,pi)
 palm(-7.25,4.75,2.1,3); ficus(7.35,-1.9,1.9,5); ficus(2.0,-4.95,1.55,8,mat='terracotta'); palm(-2.35,-4.95,1.7,9,mat='ceramic')
 for q,(a,b) in enumerate(((-6.2,-3.4),(-1.4,1.4),(3.4,6.2))): fern((a+b)/2+(-.8 if q%2 else .8),.8,-5.42,.62,q); prop('flowerpot',(a+b)/2+(.5 if q%2 else -.5),.8,-5.4); prop('vase_blue' if q==1 else 'jar',(a+b)/2+(.95 if q%2 else -1.0),.8,-5.4)

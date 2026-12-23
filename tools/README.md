@@ -27,3 +27,5 @@ Run the scripts from the working folder:
 
 - Moving only props, pickups, spawns or waypoints: run step 7.
 - Moving walls, furniture or lamps: delete `baked/`, then run steps 3 and 7.
+- One small change to a room, such as a picture: `python3 tools/rebake.py 128 great " -4.35,-0.45,0.8,4.3,5.45,5.55" -` re-lights only that part (minutes, not an hour), then run step 7. The numbers are the box, in metres, around the wall to re-light.
+- The big portrait in the great room is `tex/portrait_c.webp`, hung by `portrait(...)` in `house.py`. To hang another picture, replace that file; if its shape is different, change the width and height in that line too.
