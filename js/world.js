@@ -14,7 +14,7 @@ const texCache = new Map(); let maxAniso = 4, texScale = 1;
 export function loadTex(name, { srgb = true, flip = true, repeat = true, full = false } = {}) {
   const key = name + srgb + flip; if (texCache.has(key)) return texCache.get(key);
   const p = new Promise((res, rej) => {
-    const im = new Image(); im.decoding = 'async';
+    const im = new Image(); im.decoding = 'async'; im.crossOrigin = 'anonymous'; // some hosts serve images from another address
     im.onload = () => {
       let src = im; const big = full ? 1 : texScale;
       if (big < 1 && Math.max(im.width, im.height) > 512) { const c = document.createElement('canvas'); c.width = im.width * big; c.height = im.height * big; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); src = c; }
