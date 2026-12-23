@@ -29,7 +29,7 @@ Open the link above, then:
 
 A match on foot, for you against seven bots. You are a plastic soldier 6 cm tall on the playroom floor, and the toy town on the rug is the battlefield.
 
-- You start with a pistol, and every kill gives you the next gun: revolver, SMG, double barrel, shotgun, assault rifle, Mosin, sniper rifle, machine gun, grenade launcher, bazooka.
+- You start with a pistol, and every kill gives you the next gun: revolver, SMG, Tommy gun, double barrel, shotgun, lever-action, Garand, assault rifle, Mosin, sniper rifle, machine gun, minigun, grenade launcher, bazooka.
 - Each gun kicks in its own way. Pull against it, fire in short bursts, and aim down the sights at anything further than a few steps away. Headshots count for more.
 - The gun you kill with stays up for a moment, then the next one arrives. Kill again quickly and it counts as a double, a triple, and so on. Your health starts coming back as soon as you get someone.
 - Soldiers go down according to where they were hit: a leg gives way, a shot in the arm turns them round, a headshot switches them off.
@@ -119,7 +119,7 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 - `js/powers.js`: flares, mines, shield and shrink ray
 - `js/cat.js`: Marmalade: her body, poses, fur, and how she finds her way
 - `js/army.js`: army men: moving, shooting, damage, bots, the climb to a plane
-- `js/guns.js`: the eleven guns: damage, recoil, how they are held, drawn and reloaded
+- `js/guns.js`: the fifteen guns: damage, recoil, how they are held, drawn and reloaded
 - `js/viewmodel.js`, `js/hands.js`: the gun and hands you see in first person
 - `js/troops.js`: the plastic soldiers: how they move, get hit and break apart
 - `js/ragdoll.js`: falling bodies: joints, muscles that hold and let go, landing

@@ -354,9 +354,9 @@ body.on-foot :is(#flight,#health,#map,#lockring,#reticle,#pipper,#lock-label,#st
 #kitbox .gunline{display:grid;grid-template-columns:1fr auto auto;gap:7px;align-items:baseline;font-weight:600;font-size:19px;margin-bottom:7px}
 #gun-ammo{font-size:44px;line-height:.9;font-weight:700}#gun-ammo.low{color:#ff8a66}#gun-mag{font-style:normal;opacity:.75}
 #kitbox .hull{position:static;width:100%;transform:none}
-#ladder{position:absolute;left:50%;bottom:calc(16px + var(--sb,0px));transform:translateX(-50%);display:flex!important;gap:5px;align-items:end}
+#ladder{position:absolute;left:50%;bottom:calc(16px + var(--sb,0px));transform:translateX(-50%);display:flex!important;gap:4px;align-items:end}
 body:not(.on-foot) #ladder{display:none!important}
-#ladder i{width:46px;height:18px;background:#fbf5ea;opacity:.34;-webkit-mask:var(--g) center/contain no-repeat;mask:var(--g) center/contain no-repeat}
+#ladder i{width:40px;height:16px;background:#fbf5ea;opacity:.34;-webkit-mask:var(--g) center/contain no-repeat;mask:var(--g) center/contain no-repeat}
 #ladder i.done{background:var(--amber);opacity:.75}#ladder i.now{opacity:1;width:92px;height:33px;background:#fff}
 #ladder i.wing{-webkit-mask:none;mask:none;background:none}#ladder i.wing svg{width:100%;height:100%;fill:#fbf5ea}#ladder i.wing.now svg{fill:var(--amber)}
 #sky{position:absolute;left:50%;top:calc(16px + var(--st));transform:translateX(-50%);padding:5px 14px 6px;border-radius:5px;background:var(--glass);font-size:18px;white-space:nowrap}
@@ -365,7 +365,7 @@ body:not(.on-foot) #ladder{display:none!important}
 body.touch.on-foot #look{display:block;position:absolute;left:42%;right:0;top:0;bottom:0;touch-action:none;pointer-events:auto}
 body.touch.on-foot #kitbox{right:auto;left:calc(var(--sl) + 16px);bottom:auto;top:calc(var(--st) + 14px);text-align:left;width:190px}
 body.touch.on-foot #kitbox .gunline{grid-template-columns:auto auto 1fr;font-size:16px}body.touch.on-foot #gun-name{grid-column:1/-1;order:-1}body.touch.on-foot #gun-ammo{font-size:32px}
-body.touch.on-foot #ladder{bottom:calc(8px + var(--sb,0px))}body.touch #ladder{gap:3px}body.touch #ladder i{width:26px;height:11px}body.touch #ladder i.now{width:54px;height:21px}@media (max-width:1180px){body:not(.touch) #ladder{gap:3px}body:not(.touch) #ladder i{width:32px;height:13px}body:not(.touch) #ladder i.now{width:70px;height:26px}}
+body.touch.on-foot #ladder{bottom:calc(8px + var(--sb,0px))}body.touch #ladder{gap:2px}body.touch #ladder i{width:20px;height:9px}body.touch #ladder i.now{width:50px;height:20px}@media (max-width:1180px){body:not(.touch) #ladder{gap:3px}body:not(.touch) #ladder i{width:27px;height:12px}body:not(.touch) #ladder i.now{width:70px;height:26px}}
 body.touch.on-foot #score-mini{display:none}body.touch.on-foot #topleft{top:calc(var(--st) + 92px)}
 body.touch.on-foot #paper{left:calc(var(--sl) + 124px);top:calc(var(--st) + 92px)}
 #keys{display:none}body.on-foot #keys:not(.hidden){display:flex;position:absolute;left:50%;bottom:calc(66px + var(--sb,0px));transform:translateX(-50%);gap:6px 16px;flex-wrap:wrap;justify-content:center;width:min(820px,92vw);font-size:17px}
