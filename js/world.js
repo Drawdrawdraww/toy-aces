@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
 import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=20';
+import { lodReady, lighter } from './lod.js?v=20';
 
 const A = 'assets/', VER = '?v=20', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const loadGLB = url => gltf.loadAsync(A + url + VER);
@@ -69,7 +70,7 @@ export async function buildWorld(scene, renderer, Q, progress) {
   }
 
   // ---------- geometry ----------
-  const floors = [], cast = {}, P = [], Sf = []; const surfs = ['wood', 'plaster', 'stone', 'metal', 'glass', 'cloth', 'paper', 'leaf'];
+  await lodReady; const floors = [], cast = {}, P = [], Sf = []; const surfs = ['wood', 'plaster', 'stone', 'metal', 'glass', 'cloth', 'paper', 'leaf'];
   for (const o of nodes) {
     const [room, kind, ...rest] = (o.userData.name || o.parent.userData.name || o.name).split('|'), name = rest.join('|'), m = matInfo[name], g = o.geometry; if (!m) continue;
     const uvt = J.uvt[`${room}|${kind}|${name}`], u = g.attributes.uv, f = new Float32Array(u.count * 2); for (let i = 0; i < u.count; i++) { f[i * 2] = u.getX(i) * uvt[0] + uvt[2]; f[i * 2 + 1] = u.getY(i) * uvt[1] + uvt[3]; } g.setAttribute('uv', new THREE.BufferAttribute(f, 2));
@@ -78,7 +79,9 @@ export async function buildWorld(scene, renderer, Q, progress) {
     if (m.glass) mesh.renderOrder = 5; else if (rooms[room]) (rooms[room].solid ||= []).push([mesh, kind === 'lm' ? 1 : 0]); else mesh.renderOrder = 28; (rooms[room]?.group || outG).add(mesh); if (m.floor) floors.push(mesh);
     // positions for collisions and for the sun's shadow maps
     const pa = g.attributes.position, ix = g.index, n = ix.count, w = new Float32Array(n * 3); for (let i = 0; i < n; i++) { _v.fromBufferAttribute(pa, ix.getX(i)).applyMatrix4(mesh.matrixWorld); _v.toArray(w, i * 3); }
-    if (!m.glass && name !== 'bulb') (cast[room] ||= []).push(w);
+    // a lighter version for its shadow, and for when it is seen from another room
+    let far = null; if (kind === 'vl' && !m.glass) { const vp = new Float32Array(pa.count * 3); for (let i = 0; i < pa.count; i++) _v.fromBufferAttribute(pa, i).applyMatrix4(mesh.matrixWorld).toArray(vp, i * 3); const L = lighter(ix.array, vp, 0.24, 0.014); if (L) { mesh.userData.lod = [ix, new THREE.BufferAttribute(L, 1)]; far = new Float32Array(L.length * 3); for (let i = 0; i < L.length; i++) { const j = L[i] * 3; far[i * 3] = vp[j]; far[i * 3 + 1] = vp[j + 1]; far[i * 3 + 2] = vp[j + 2]; } } }
+    if (!m.glass && name !== 'bulb') (cast[room] ||= []).push(far || w);
     if (!m.ghost && room !== 'out') { P.push(w); Sf.push([n, Math.max(0, surfs.indexOf(m.surf || 'wood'))]); }
   }
   // the drawn walls are paper thin, so shadows also get a proper roof and outer walls
@@ -92,7 +95,7 @@ export async function buildWorld(scene, renderer, Q, progress) {
   const join = L => { let n = 0; for (const a of L) n += a.length; const r = new Float32Array(n); n = 0; for (const a of L) { r.set(a, n); n += a.length; } return r; };
   const casterMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), shellMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), casters = [];
   // cut the shadow casters into tiles, so the sharp shadow map only redraws what is near you
-  const tiles = (r, a) => { if (r === 'shell') return [a]; const M = new Map(); for (let i = 0; i < a.length; i += 9) { const k = Math.floor((a[i] + a[i + 3] + a[i + 6]) / 9) * 1000 + Math.floor((a[i + 2] + a[i + 5] + a[i + 8]) / 9); let q = M.get(k); if (!q) M.set(k, q = []); q.push(i); } return [...M.values()].map(I => { const o = new Float32Array(I.length * 9); I.forEach((i, j) => o.set(a.subarray(i, i + 9), j * 9)); return o; }); };
+  const tiles = (r, a) => { if (r === 'shell') return [a]; const M = new Map(); for (let i = 0; i < a.length; i += 9) { const k = Math.floor((a[i] + a[i + 3] + a[i + 6]) / 15) * 1000 + Math.floor((a[i + 2] + a[i + 5] + a[i + 8]) / 15); let q = M.get(k); if (!q) M.set(k, q = []); q.push(i); } return [...M.values()].map(I => { const o = new Float32Array(I.length * 9); I.forEach((i, j) => o.set(a.subarray(i, i + 9), j * 9)); return o; }); };
   for (const [r, L] of Object.entries(cast)) for (const part of tiles(r, join(L))) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(part, 3)); const c = new THREE.Mesh(g, r === 'shell' ? shellMat : casterMat); c.castShadow = true; c.visible = false; c.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); scene.add(c); casters.push(c); }
   progress(0.93); await new Promise(r => setTimeout(r));
 
@@ -178,7 +181,7 @@ export async function buildWorld(scene, renderer, Q, progress) {
   function see(cam) {
     camRoom = inside(cam.position) || camRoom; pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const seen = new Map([[camRoom, 0]]), low = U.reflOn.value > 0;
     const go = (r, R, dep, from) => { if (dep > 4) return; for (const d of r.doors) { if (d === from) continue; const o = rooms[d.a === r.name ? d.b : d.a]; if (o === camRoom) continue; let q = R; if (d.box.distanceToPoint(cam.position) >= 0.3) { q = through(d, R, low); if (!q) continue; } if (!(seen.get(o) <= dep)) seen.set(o, dep); go(o, q, dep + 1, d); } }; go(camRoom, [-1, 1, -1, 1], 1, null);
-    for (const r of roomList) { r.visible = seen.has(r); r.group.visible = r.visible; const k = seen.get(r) ?? 6; if (k !== r.depth) { r.depth = k; for (const [m, late] of r.solid || []) m.renderOrder = 1 + k * 2 + late; } } return camRoom;
+    for (const r of roomList) { r.visible = seen.has(r); r.group.visible = r.visible; const k = seen.get(r) ?? 6; if (k !== r.depth) { r.depth = k; for (const [m, late] of r.solid || []) { m.renderOrder = 1 + k * 2 + late; if (m.userData.lod) m.geometry.index = m.userData.lod[k > 0 || Q === 'low' ? 1 : 0]; } } } return camRoom;
   }
   function setDynRoom(r) { dynRoom.rMin.value.copy(r.rMin.value); dynRoom.rMax.value.copy(r.rMax.value); dynRoom.rC.value.copy(r.rC.value); dynRoom.avg.value = r.avg.value; }
 

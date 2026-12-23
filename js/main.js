@@ -37,7 +37,7 @@ const sound = new Sound(); sound.enabled = settings.sound; sound.music = setting
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null;
 try {
   const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit()]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
-  fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => props.cull(); bar(0.82); msg('Letting the sun in'); await breathe();
+  fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
 } catch (e) { console.error(e); msg('The game could not load. Check your connection and refresh the page.'); throw e; }

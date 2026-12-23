@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lit } from './shaders.js?v=20';
 import { loadGLB, loadTex } from './world.js?v=20';
+import { lodReady, lightGeometry } from './lod.js?v=20';
 
 export const COLORS = ['#e2412f', '#2f7fd6', '#f2b22a', '#3fa55a', '#8e4fd1', '#f06aa1', '#1fb5b0', '#f4efe6'];
 // K sets the plane's size and speed relative to the house: smaller, slower planes make the house feel bigger.
@@ -24,6 +25,7 @@ export async function loadPlaneKit(Q) {
     const key = part + (mat === 'paint' ? ':paint' : mat === 'glass' ? ':glass' : ':det'); (parts[key] ||= []).push(g);
   });
   kit = { Q, c, mrt, n, geo: Object.fromEntries(Object.entries(parts).map(([k, L]) => [k, L.length > 1 ? mergeGeometries(L) : L[0]])) };
+  await lodReady; kit.far = Object.fromEntries(Object.entries(kit.geo).filter(([k]) => !k.endsWith(':glass')).map(([k, g]) => [k, g.index && lightGeometry(g, 0.22, 0.02, 200)]));
   kit.disc = discTexture(); return kit;
 }
 function discTexture() { // spinning propeller: blurred blades with bright tips
@@ -42,12 +44,12 @@ export function makePlaneMesh(color, addDyn) {
   const det = lit(new THREE.MeshStandardMaterial({ vertexColors: true }), { quality: Q, rm: true });
   const glass = lit(new THREE.MeshStandardMaterial({ color: '#a8c4cc', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }), { quality: Q });
   for (const m of [paint, det, glass]) addDyn(m);
-  const root = new THREE.Group(), body = new THREE.Group(); body.scale.setScalar(SCALE); root.add(body); const parts = {};
-  for (const n of ['body', 'wingL', 'wingR', 'tail', 'prop', 'key']) { const g = new THREE.Group(); body.add(g); parts[n] = g; for (const [s, m] of [['paint', paint], ['det', det]]) if (geo[n + ':' + s]) { const q = new THREE.Mesh(geo[n + ':' + s], m); q.castShadow = q.receiveShadow = true; g.add(q); } }
+  const lod = [], root = new THREE.Group(), body = new THREE.Group(); body.scale.setScalar(SCALE); root.add(body); const parts = {};
+  for (const n of ['body', 'wingL', 'wingR', 'tail', 'prop', 'key']) { const g = new THREE.Group(); body.add(g); parts[n] = g; for (const [s, m] of [['paint', paint], ['det', det]]) if (geo[n + ':' + s]) { const q = new THREE.Mesh(geo[n + ':' + s], m); q.castShadow = q.receiveShadow = true; g.add(q); if (kit.far[n + ':' + s]) lod.push([q, q.geometry, kit.far[n + ':' + s]]); } }
   { const q = new THREE.Mesh(geo['canopy:glass'], glass); q.renderOrder = 4; parts.body.add(q); }
   parts.prop.position.z = PROP_Z; parts.key.position.set(...KEY_AT);
   const disc = new THREE.Mesh(new THREE.CircleGeometry(0.86, 40), new THREE.MeshBasicMaterial({ map: kit.disc, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.8 })); disc.position.set(0, 0, PROP_Z - 0.07); disc.renderOrder = 6; body.add(disc);
-  root.userData = { parts, prop: parts.prop, key: parts.key, disc, body, U, mats: [paint, det, glass] };
+  root.userData = { lod, parts, prop: parts.prop, key: parts.key, disc, body, U, mats: [paint, det, glass] };
   return root;
 }
 
@@ -67,6 +69,8 @@ export class Plane {
     this.buf = []; // remote interpolation buffer
     this.smokeT = 0; this.gunSide = 0; this.fireCd = 0; this.remoteFireCd = 0; this.burnFx = 0;
   }
+  // far planes use a lighter shape
+  detail(eye) { const far = this.pos.distanceTo(eye) > (this.far ? 1.7 : 1.9); if (far !== this.far) { this.far = far; for (const [m, a, b] of this.mesh.userData.lod) m.geometry = far ? b : a; } }
   forward(out = _f) { return out.set(0, 0, -1).applyQuaternion(this.quat); }
   spawn(p, lookAt) {
     this.pos.copy(p);

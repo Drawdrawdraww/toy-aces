@@ -37,8 +37,8 @@ def smooth(P,N,C): # average with nearby points that face the same way and are a
         l=np.log(C.mean(1)+2e-3); w=np.exp(-(np.where(ok,D,9)/.11)**2)*np.clip((np.einsum('ijk,ik->ij',N[I],N)-.75)*4,0,1)*np.exp(-((l[I]-l[:,None])/.7)**2)*ok; w[:,0]=np.maximum(w[:,0],.02); C=(C[I]*w[...,None]).sum(1)/w.sum(1)[:,None]
     return C
 def heal(P,N,C): # mouldings that run into a pier or cupboard bake black at the buried end: borrow light from further along
-    T=cKDTree(P); D,I=T.query(P,k=min(700,len(P)),distance_upper_bound=1.5,workers=-1); ok=I<len(P); I=np.where(ok,I,0); ok&=np.einsum('ijk,ik->ij',N[I],N)>.94; L=C.mean(1); nl=np.where(ok,L[I],np.nan); med=np.nanpercentile(nl,65,axis=1); bad=L<.42*med
-    w=ok&~bad[I]; w=w*np.exp(-np.where(ok,D,9)/.4); t=w.sum(1); fix=bad&(t>0); C=C.copy(); C[fix]=((C[I]*w[...,None]).sum(1)/np.maximum(t,1e-9)[:,None])[fix]; return C
+    T=cKDTree(P); D,I=T.query(P,k=min(700,len(P)),distance_upper_bound=1.5,workers=-1); ok=I<len(P); I=np.where(ok,I,0); ok&=(np.einsum('ijk,ik->ij',N[I],N)>.94)&(np.abs(P[I][...,1]-P[:,None,1])<.12); L=C.mean(1); nl=np.where(ok,L[I],np.nan); med=np.nanpercentile(nl,65,axis=1); bad=L<.42*med
+    w=ok&~bad[I]; w=w*np.exp(-np.where(ok,D,9)/.4); t=w.sum(1); fix=bad&(t>0); C=C.copy(); F=(C[I]*w[...,None]).sum(1)/np.maximum(t,1e-9)[:,None]; F*=np.minimum(1,med/np.maximum(F.mean(1),1e-9))[:,None]; C[fix]=F[fix]; return C
 light={}
 for room in scene.LM:
     keys=[q for q in G['vl'] if q[0]==room]; arr=[]

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { lit } from './shaders.js?v=20';
 import { loadGLB, loadJSON, loadTex } from './world.js?v=20';
+import { lightGeometry } from './lod.js?v=20';
 
 const V3 = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a), _a = new V3(), _b = new V3(), _c = new V3(), _n = new V3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new V3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), UP = new V3(0, 1, 0);
 const BACK = 80; // seconds until a broken prop is put back
@@ -20,9 +21,9 @@ export class Props {
     for (const [n, o] of Object.entries(src)) if (!n.includes('@')) bins[J.info[n.split('~')[0]].glass ? 'glass' : 'body'].push([n, conv(o)]);
     const opts = { quality: this.Q, rm: true }, mats = { body: lit(new THREE.MeshStandardMaterial({ vertexColors: true }), opts), glass: lit(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide }), { ...opts, fMap: 'diffuseColor.a = mix(1., .30, vRM.w);' }) };
     this.batch = {}; this.geo = {};
-    for (const k of ['body', 'glass']) { let v = 0, i = 0; for (const [, g] of bins[k]) { v += g.attributes.position.count; i += g.index.count; } const b = this.batch[k] = new THREE.BatchedMesh(k === 'body' ? list.length + this.max + 120 : 260, v, i, this.addDyn(mats[k])); b.castShadow = true; b.receiveShadow = true; b.sortObjects = k === 'glass'; b.frustumCulled = false; if (k === 'glass') b.renderOrder = 3; this.world.scene.add(b); for (const [n, g] of bins[k]) { this.geo[n] = { b, id: b.addGeometry(g), ...shape(g) }; } }
+    for (const k of ['body', 'glass']) { let v = 0, i = 0; for (const e of bins[k]) { const g = e[1], f = e[0].includes('~') ? null : lightGeometry(g, 0.25, 0.006, 300); e[2] = f; for (const x of [g, f]) if (x) { v += x.attributes.position.count; i += x.index.count; } } const b = this.batch[k] = new THREE.BatchedMesh(k === 'body' ? list.length + this.max + 120 : 260, v, i, this.addDyn(mats[k])); b.castShadow = true; b.receiveShadow = true; b.sortObjects = k === 'glass'; b.frustumCulled = false; if (k === 'glass') b.renderOrder = 3; this.world.scene.add(b); for (const [n, g, f] of bins[k]) { this.geo[n] = { b, id: b.addGeometry(g), far: f ? b.addGeometry(f) : -1, ...shape(g) }; } }
     // textured props are instanced
-    this.inst = {}; for (const n of ['teacup', 'radio', 'car']) { const cnt = list.filter(p => p.k === n).length, parts = []; for (const m of J.info[n].tex) { const t = J.tex[`${n}@${m}`], g = conv(src[`${n}@${m}`]), [c, mr, nn] = await Promise.all([t.c && loadTex('tex/' + t.c, { flip: false }), t.mr && loadTex('tex/' + t.mr, { flip: false, srgb: false }), t.n && this.Q !== 'low' && loadTex('tex/' + t.n, { flip: false, srgb: false })]); const mat = lit(new THREE.MeshStandardMaterial({ map: c || null, roughnessMap: mr || null, metalnessMap: mr || null, normalMap: nn || null, color: new THREE.Color().setRGB(...t.f), roughness: t.r, metalness: t.m }), { quality: this.Q }); this.addDyn(mat); const im = new THREE.InstancedMesh(g, mat, cnt + 1); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.world.scene.add(im); parts.push(im); if (parts.length === 1) this.geo[n] = { ...shape(g) }; } this.inst[n] = { parts, i: 0 }; }
+    this.inst = {}; for (const n of ['teacup', 'radio', 'car']) { const cnt = list.filter(p => p.k === n).length, parts = []; for (const m of J.info[n].tex) { const t = J.tex[`${n}@${m}`], g = conv(src[`${n}@${m}`]), [c, mr, nn] = await Promise.all([t.c && loadTex('tex/' + t.c, { flip: false }), t.mr && loadTex('tex/' + t.mr, { flip: false, srgb: false }), t.n && this.Q !== 'low' && loadTex('tex/' + t.n, { flip: false, srgb: false })]); const mat = lit(new THREE.MeshStandardMaterial({ map: c || null, roughnessMap: mr || null, metalnessMap: mr || null, normalMap: nn || null, color: new THREE.Color().setRGB(...t.f), roughness: t.r, metalness: t.m }), { quality: this.Q }); this.addDyn(mat); const im = new THREE.InstancedMesh(lightGeometry(g, 0.45, 0.0025) || g, mat, cnt + 1); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.world.scene.add(im); parts.push(im); if (parts.length === 1) this.geo[n] = { ...shape(g) }; } this.inst[n] = { parts, i: 0 }; }
     this.items = list.map((p, i) => {
       const I = J.info[p.k], s = p.s, pos = this.world.V(p.p), q = new THREE.Quaternion().setFromAxisAngle(UP, p.r), it = { i, k: p.k, I, s, pos, q, hp: I.hp, dead: 0, r: I.r * s * S, y0: pos.y + I.y0 * s * S, y1: pos.y + I.y1 * s * S, m: new THREE.Matrix4().compose(pos, q, _s.setScalar(s)) };
       if (this.inst[p.k]) it.ii = this.inst[p.k].i++; else { const g = this.geo[p.k]; it.g = g; it.id = g.b.addInstance(g.id); if (p.k === 'poolball') { it.col = new THREE.Color().setRGB(...(J.ball[Math.round(p.r)] || [1, 1, 1])).multiplyScalar(1.15); if (i === list.findLastIndex(q2 => q2.k === 'poolball')) it.col.set('#ffffff'); g.b.setColorAt(it.id, it.col); } }
@@ -30,8 +31,12 @@ export class Props {
     });
     this.radios = this.items.filter(i => i.k === 'radio');
   }
-  // skip things standing in rooms you can't see into
-  cull() { for (const r of this.world.roomList) if (r.visible !== r.propsOn) { r.propsOn = r.visible; for (const it of this.items) if (it.room === r && it.g && it.on) it.g.b.setVisibleAt(it.id, r.visible); } }
+  // skip things in rooms you can't see into, and use the lighter shapes for things far away
+  cull(eye) {
+    for (const r of this.world.roomList) if (r.visible !== r.propsOn) { r.propsOn = r.visible; for (const it of this.items) if (it.room === r && it.g && it.on) it.g.b.setVisibleAt(it.id, r.visible); }
+    for (const it of this.items) if (it.g && it.g.far >= 0 && it.room.visible) { const d = it.c.distanceTo(eye) / (it.r + 0.05), far = d > (it.lo ? 9 : 10.5); if (far !== it.lo) { it.lo = far; it.g.b.setGeometryIdAt(it.id, far ? it.g.far : it.g.id); } }
+    for (const n in this.inst) { const v = this.items.some(i => i.k === n && i.room.visible) || this.bodies.some(b => b.inst === this.inst[n]); for (const p of this.inst[n].parts) p.visible = v; }
+  }
   place(it, m) { if (it.ii !== undefined) for (const p of this.inst[it.k].parts) { p.setMatrixAt(it.ii, m); p.instanceMatrix.needsUpdate = true; } else it.g.b.setMatrixAt(it.id, m); }
   show(it, on) {
     it.on = on; this.place(it, on ? it.m : ZERO); if (it.g) it.g.b.setVisibleAt(it.id, on && it.room?.visible !== false);

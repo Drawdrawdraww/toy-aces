@@ -54,6 +54,7 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 - `index.html`, `style.css`: page, menus and HUD layout
 - `js/main.js`: game loop, controls, camera, combat, bots, pickups and multiplayer
 - `js/world.js`: loads the house, collisions, rooms and what's visible
+- `js/lod.js`: lighter shapes for things far away
 - `js/shaders.js`: the lighting model (baked light, light probes, reflections, sun shadows)
 - `js/render.js`: the frame pipeline (floor mirror, light shafts, bloom, film look)
 - `js/plane.js`: plane model, paint damage and flight model
@@ -64,6 +65,6 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 - `js/hud.js`, `js/cockpit.js`, `js/net.js`: HUD, cockpit view, PeerJS rooms
 - `assets/`: the house, textures, baked light, planes and props
 - `tools/`: scripts that build everything in `assets/` (see `tools/README.md`)
-- `lib/`: Three.js r170, PeerJS 1.5.4, three-mesh-bvh 0.8.3 and the meshoptimizer decoder (MIT licences included)
+- `lib/`: Three.js r170, PeerJS 1.5.4, three-mesh-bvh 0.8.3 and the meshoptimizer decoder and simplifier (MIT licences included)
 
 Models and textures made by others are listed in [CREDITS.md](CREDITS.md).
