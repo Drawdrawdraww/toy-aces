@@ -1,8 +1,8 @@
 // What a plastic soldier bleeds: his own plastic, molten. Drops fly, stretch and fall; where they land they splash, run down walls and pool on the floor, glossy and still warm.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=29';
-import { K } from './troops.js?v=29';
-import { HASH } from './kit.js?v=29';
+import { lit } from './shaders.js?v=30';
+import { K } from './troops.js?v=30';
+import { HASH } from './kit.js?v=30';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp, UP = new V3(0, 1, 0), DN = new V3(0, -1, 0);
 const _a = new V3(), _b = new V3(), _c = new V3(), _x = new V3(), _y = new V3(), _s = new V3(), _q = new Q4(), _m = new THREE.Matrix4(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), GRAV = 2.3;
 // a splash: a dome with an uneven edge. Its lower fingers run down as far as `run` says
@@ -19,7 +19,7 @@ export class Goo {
     this.ND = Math.round(240 * q) + 20; this.NS = Math.round(300 * q) + 40; this.md = mk(new THREE.IcosahedronGeometry(1, 2), mat(''), this.ND); this.ms = mk(dome(), mat(SHAPE), this.NS); this.D = Array.from({ length: this.ND }, () => ({ on: 0, p: new V3(), v: new V3(), c: new THREE.Color() })); this.S = Array.from({ length: this.NS }, () => ({ on: 0, p: new V3(), n: new V3(), q: new Q4(), c: new THREE.Color() })); this.di = this.si = 0; this.col = new THREE.Color(); this.tick = 0;
   }
   // molten plastic is a shade richer than the soldier it came from
-  tint(c) { this.col.set(c); const o = this.col, l = o.r * 0.3 + o.g * 0.59 + o.b * 0.11; o.r = l + (o.r - l) * 1.06; o.g = l + (o.g - l) * 1.06; o.b = l + (o.b - l) * 1.06; return o.multiplyScalar(0.72); }
+  tint(c) { this.col.set(c); const o = this.col, l = o.r * 0.3 + o.g * 0.59 + o.b * 0.11; o.r = l + (o.r - l) * 0.84; o.g = l + (o.g - l) * 0.84; o.b = l + (o.b - l) * 0.84; return o.multiplyScalar(0.70); }
   drop(p, v, r, color, heat = 1) { const i = this.di, d = this.D[i]; this.di = (i + 1) % this.ND; d.on = 1; d.p.copy(p); d.v.copy(v); d.r = r; d.t = 0; d.h = heat; d.w = rnd(0, 6.28); d.src = color; d.c.copy(this.tint(color)); this.md.setColorAt(i, d.c); this.md.instanceColor.needsUpdate = true; return d; }
   // a burst from a wound: most of it the way the bullet went, some of it back
   spray(at, dir, color, n, o = {}) { const sp = o.speed ?? 0.42, wide = o.wide ?? 0.45, sz = o.size ?? 1; n = Math.max(1, Math.round(n * 1.35 * (0.45 + 0.55 * this.q))); for (let i = 0; i < n; i++) { const back = Math.random() < (o.back ?? 0.22) ? -0.45 : 1, k = Math.pow(Math.random(), 1.6), v = _a.copy(dir).multiplyScalar(sp * back * rnd(0.35, 1.25)).add(_b.set(rnd(-1, 1), rnd(-0.55, 1.15), rnd(-1, 1)).multiplyScalar(sp * wide * rnd(0.4, 1.2))); if (o.vel) v.addScaledVector(o.vel, 0.6); this.drop(_c.copy(at).addScaledVector(v, 0.006), v, (0.00050 + 0.0017 * k * k) * sz, color, rnd(0.65, 1)); } }

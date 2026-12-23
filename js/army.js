@@ -2,17 +2,17 @@
 // come back as a plane that hunts the rest. The match ends when a third soldier earns his wings.
 // For now this is one player against bots.
 import * as THREE from 'three';
-import { Field } from './field.js?v=29';
-import { Barracks, TALL, K } from './troops.js?v=29';
-import { segSeg } from './ragdoll.js?v=29';
-import { Hands } from './viewmodel.js?v=29';
-import { GUNS, RL, GLOW, RAD as DEG } from './guns.js?v=29';
-import { Debris, Flash, glass } from './debris.js?v=29';
-import { Fire } from './fire.js?v=29';
-import { Goo } from './goo.js?v=29';
-import { $ } from './hud.js?v=29';
-import { LEVELS } from './match.js?v=29';
-import { U } from './shaders.js?v=29';
+import { Field } from './field.js?v=30';
+import { Barracks, TALL, K } from './troops.js?v=30';
+import { segSeg } from './ragdoll.js?v=30';
+import { Hands } from './viewmodel.js?v=30';
+import { GUNS, RL, GLOW, RAD as DEG } from './guns.js?v=30';
+import { Debris, Flash, glass } from './debris.js?v=30';
+import { Fire } from './fire.js?v=30';
+import { Goo } from './goo.js?v=30';
+import { $ } from './hud.js?v=30';
+import { LEVELS } from './match.js?v=30';
+import { U } from './shaders.js?v=30';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0);
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _g = new V3(), _dir = new V3(), _p0 = new V3();
@@ -60,7 +60,7 @@ export class Army {
   // names the keys as they are printed on this keyboard (Z Q S D on a French one)
   async keysHint() { let m = null; try { m = await navigator.keyboard?.getLayoutMap?.(); } catch (e) { /* the usual letters will do */ } const k = c => (m?.get('Key' + c) || c).toUpperCase(), e = $('keys'); e.textContent = ''; for (const [a, b] of [[`${k('W')} ${k('A')} ${k('S')} ${k('D')}`, 'move'], ['Shift', 'run'], ['Space', 'jump'], [k('C'), 'crouch'], ['Left click', 'fire'], ['Right click', 'aim'], [k('R'), 'reload'], [`${k('Q')} ${k('E')}`, 'lean'], [k('V'), 'hit'], [k('F'), 'look at your gun']]) { const d = document.createElement('span'), q = document.createElement('b'); q.textContent = a; d.append(q, ' ' + b); e.append(d); } e.classList.remove('hidden'); clearTimeout(this.kh); this.kh = setTimeout(() => e.classList.add('hidden'), 16000); }
   footing(on) { // switch the screen between boots and wings
-    const G = this.G; document.body.classList.toggle('on-foot', on); G.camera.near = on ? 0.004 : 0.02; G.camera.updateProjectionMatrix(); G.R.closeUp(on); G.fx.nearK = on ? 0.02 : 1; if (G.fx.motes) G.fx.motes.visible = on; U.macro.value = on ? 1 : 0; for (const p of this.field.pile) p.visible = true; if (G.isTouch) for (const [id, t] of [['boost-btn', on ? 'Jump' : 'Boost'], ['rocket-btn', on ? 'Aim' : 'Rocket']]) $(id).querySelector('span').textContent = t; $('stick').dataset.tip = on ? 'Drag here to move' : 'Drag anywhere here to steer'; for (const [id, d] of [['rocket-btn', 'M12 4v5M12 15v5M4 12h5M15 12h5M12 12h.01'], ['power-btn', 'M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.8 3.8v4.4h-4.4']]) { const q = $(id).querySelector('.ic path'); q._d ||= q.getAttribute('d'); q.setAttribute('d', on ? d : q._d); } if (!on) { this.hands.root.visible = false; $('keys').classList.add('hidden'); }
+    const G = this.G; document.body.classList.toggle('on-foot', on); G.camera.near = on ? 0.004 : 0.02; G.camera.updateProjectionMatrix(); G.R.closeUp(on); G.fx.nearK = on ? 0.02 : 1; G.fx.mat.uniforms.pull.value = on ? 1 : 0; if (G.fx.motes) G.fx.motes.visible = on; U.macro.value = on ? 1 : 0; for (const p of this.field.pile) p.visible = true; if (G.isTouch) for (const [id, t] of [['boost-btn', on ? 'Jump' : 'Boost'], ['rocket-btn', on ? 'Aim' : 'Rocket']]) $(id).querySelector('span').textContent = t; $('stick').dataset.tip = on ? 'Drag here to move' : 'Drag anywhere here to steer'; for (const [id, d] of [['rocket-btn', 'M12 4v5M12 15v5M4 12h5M15 12h5M12 12h.01'], ['power-btn', 'M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.8 3.8v4.4h-4.4']]) { const q = $(id).querySelector('.ic path'); q._d ||= q.getAttribute('d'); q.setAttribute('d', on ? d : q._d); } if (!on) { this.hands.root.visible = false; $('keys').classList.add('hidden'); }
   }
   spawn(m, first = false) {
     const F = this.field; let best = -1, bs = -1e9; for (let i = 0; i < 26; i++) { const k = F.random(), p = F.pos(k, _a); if (p.y > 0.16 || this.onRails(p)) continue; let d = 2.5; for (const o of this.men) if (o !== m && o.alive) { const q = o.pos.distanceTo(p); d = Math.min(d, q + (q < 3 && !F.clear(_b.copy(p).setY(p.y + 0.07), o.look(_c)) ? 1.2 : 0)); } const inTown = Math.hypot(p.x + 6.7, p.z - 17.9), s = d - Math.max(0, inTown - 3.4) * 0.8 + Math.random() * 0.6 - (this.places.length ? F.sky(k) * 1.2 : 0); if (s > bs) { bs = s; best = k; } }
@@ -195,7 +195,7 @@ export class Army {
   maul(b, at, bone, dir, g) { b.rag.hit(at, dir, 0.10 + g.rec.shake * 0.35); this.debris.chips(at, dir, b.color, g.n ? 1 : 2); this.goo.spray(at, dir, b.color, g.n ? 2 : 5, { speed: 0.30, size: 0.85, back: 0.4 }); b.troop.bite(at, bone, rnd(0.030, 0.044)); b.tough = (b.tough || 0) + g.dmg; if (b.tough > 90) { b.tough = 0; const c = CUTS[bone]; if (c) this.sever(b, c[Math.floor(Math.random() * c.length)], dir); } if (this.G.sound.every('maul', 0.05)) this.G.sound.play('hit_plastic', { pos: at, vol: 0.6, ref: 0.4 }); }
   sever(b, name, dir) { if (!b.troop.snap(name)) return false; b.troop.stumps(); const at = b.troop.B[{ head: 'head', waist: 'pelvis', armL: 'uaL', armR: 'uaR', foreL: 'faL', foreR: 'faR', legL: 'thL', legR: 'thR', footL: 'shL', footR: 'shR' }[name]].position.clone().multiplyScalar(K).applyQuaternion(b.troop.root.quaternion).add(b.troop.root.position); this.debris.chips(at, dir, b.color, 6, 1.2); this.goo.spray(at, _d.copy(dir).setY(dir.y + 0.5).normalize(), b.color, 9, { speed: 0.40, size: 1.15, wide: 0.6 }); (b.spurt ||= []).push({ s: b.troop.S[name], t: 0 }); if (this.G.sound.every('snap', 0.05)) this.G.sound.play('snap', { pos: at, vol: 0.95, ref: 0.6, rate: rnd(0.85, 1.15) }); return true; }
   blast(at, g, by, scale = 1) {
-    const G = this.G, R = g.boom; G.fx.explode(at, { s: 0.26 * scale + R * 0.35 }); G.sound.boom(at, 0.62); G.fx.decal(8 + Math.floor(Math.random() * 2), at, UP, R * 0.5); if (at.y < 0.05 && this.tread) { this.tread.press(at, R * 0.42, 0.9); this.tread.burn(at, R * 0.24); for (let i = 0; i < 6; i++) this.tread.burn(_a.copy(at).add(_b.set(rnd(-1, 1), 0, rnd(-1, 1)).multiplyScalar(R * 0.20)), R * rnd(0.04, 0.10)); } const d0 = at.distanceTo(G.camera.position), n = clamp(1.15 - d0 / 1.2, 0, 1); this.shake = Math.min(1.5, this.shake + n * 1.3); if (n > 0.45 && this.foot && this.me.alive) { G.sound.deafen(n); G.sound.play('ring', { vol: 0.30 * n, wet: 0 }); this.press(n); } G.shatterAround(at, R * 0.8, 0.8, true, by);
+    const G = this.G, R = g.boom; G.fx.explode(at, { s: 0.26 * scale + R * 0.35, glow: 0.13 }); G.sound.boom(at, 0.62); G.fx.decal(8 + Math.floor(Math.random() * 2), at, UP, R * 0.5); if (at.y < 0.05 && this.tread) { this.tread.press(at, R * 0.42, 0.9); this.tread.burn(at, R * 0.24); for (let i = 0; i < 6; i++) this.tread.burn(_a.copy(at).add(_b.set(rnd(-1, 1), 0, rnd(-1, 1)).multiplyScalar(R * 0.20)), R * rnd(0.04, 0.10)); } const d0 = at.distanceTo(G.camera.position), n = clamp(1.15 - d0 / 1.2, 0, 1); this.shake = Math.min(1.5, this.shake + n * 1.3); if (n > 0.45 && this.foot && this.me.alive) { G.sound.deafen(n); G.sound.play('ring', { vol: 0.30 * n, wet: 0 }); this.press(n); } G.shatterAround(at, R * 0.8, 0.8, true, by);
     if (this.debris) { this.debris.shove(at, 0.6, R * 1.3); for (let i = 0; i < 3; i++) this.debris.chips(at, UP, ['#c9a878', '#8c90a6', '#a98558'][i], 7, 1.3); } for (let i = 0; i < 16; i++) G.fx.part(3, at, _b.set(rnd(-1, 1), rnd(0.3, 1.6), rnd(-1, 1)).multiplyScalar(rnd(0.4, 1.1)), rnd(0.0008, 0.0018), rnd(0.3, 0.9), { col: '#5d5648', k: 0.8, g: 3, drag: 0.5 });
     for (const m of this.men) { if (!m.alive) continue; const d = m.pos.distanceTo(at); if (d > R) continue; if (d > R * 0.35 && !this.field.clear(at, m.look(_a)) && !this.field.clear(at, m.pos)) continue; const k = 1 - d / R, v = _d.subVectors(m.pos, at).normalize().clone(); v.y += 0.7; this.hurt(m, g.dmg * (0.30 + 0.9 * k) * (m.id === by ? 0.45 : 1), by, { dir: v.normalize(), at: m.pos.clone(), from: at, bone: 'chest', zone: 1, n: 1, g, push: 0.9 * k + 0.3, boom: R }); }
     for (const b of this.bodies) if (b.rag.by.chest.p.distanceTo(at) < R * 1.1) { b.rag.push(at, 0.30, R); if (Math.random() < 0.6) this.sever(b, pick(ALL), UP); }

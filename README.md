@@ -33,6 +33,8 @@ A match on foot, for you against seven bots. You are a plastic soldier 6 cm tall
 - Each gun kicks in its own way. Pull against it, fire in short bursts, and aim down the sights at anything further than a few steps away. Headshots count for more.
 - The gun you kill with stays up for a moment, then the next one arrives. Kill again quickly and it counts as a double, a triple, and so on. Your health starts coming back as soon as you get someone.
 - Soldiers go down according to where they were hit: a leg gives way, a shot in the arm turns them round, a headshot switches them off.
+- Soldiers bleed their own plastic, molten: it sprays, runs down walls and pools under whoever falls. Close up, some lands on your goggles.
+- Aim with your gun resting on a ledge or against a corner and it is braced: steadier, with about half the kick.
 - The flamethrower sets soldiers alight. They panic, sag and melt into a puddle of their own plastic, and the rug stays scorched. If you catch fire, slide to put it out.
 - Hit somebody with the gun itself (V) and he drops back one gun. From behind, one blow is enough.
 - Jump at an edge that is just too high and you pull yourself up.
@@ -124,6 +126,7 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 - `js/army.js`: army men: moving, shooting, damage, bots, the climb to a plane
 - `js/guns.js`: the sixteen guns: damage, recoil, how they are held, drawn and reloaded
 - `js/fire.js`: the flamethrower's stream, fires on the floor, burning and melting
+- `js/goo.js`: molten plastic: spray, splashes, runs and pools
 - `js/tread.js`: the rug's pile lying down under boots, bodies and fires
 - `js/viewmodel.js`, `js/hands.js`: the gun and hands you see in first person
 - `js/troops.js`: the plastic soldiers: how they move, get hit and break apart

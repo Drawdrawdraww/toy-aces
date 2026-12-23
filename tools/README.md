@@ -36,3 +36,7 @@ Run the scripts from the working folder:
 - Moving walls, furniture or lamps: delete `baked/`, then run steps 3 and 7. Then run `node tools/floor.mjs <game folder>`, which works out again where the cat can walk and sit.
 - One small change to a room, such as a picture: `python3 tools/rebake.py 128 great " -4.35,-0.45,0.8,4.3,5.45,5.55" -` re-lights only that part (minutes, not an hour), then run step 7. The numbers are the box, in metres, around the wall to re-light.
 - The big portrait in the great room is `tex/portrait_c.webp`, hung by `portrait(...)` in `house.py`. To hang another picture, replace that file; if its shape is different, change the width and height in that line too.
+
+## Soldiers and hands
+
+The soldier and the gloved hands are sculpted as signed distances in `sculpt/soldier.c` and `sculpt/hand.c` (shapes in `sculpt/sdf.h`). `army.py` and `hands.py` compile them with gcc, turn them into light meshes, unwrap them (`pip install xatlas`) and bake weave, stitches, folds and shading into `assets/army/man_*.webp` and `hand_*.webp` with `bakemap.py`. Then `army_pack.py` packs everything into `assets/army/kit.bin`.

@@ -1,7 +1,7 @@
 // Effects: smoke, fire, sparks and dust as one batch of billboards, plus tracers, trails, scorch marks and flashes.
 import * as THREE from 'three';
-import { U } from './shaders.js?v=29';
-import { loadTex } from './world.js?v=29';
+import { U } from './shaders.js?v=30';
+import { loadTex } from './world.js?v=30';
 
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new THREE.Color(), rnd = (a, b) => a + Math.random() * (b - a), zero = new V3();
 // particle kinds: 0 smoke, 1 explosion film strip, 2 glow, 3 spark streak, 4 ring, 5 tongue of flame
@@ -13,13 +13,13 @@ export class FX {
     this.aP = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.aC = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.aX = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.aV = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); for (const [n, a] of [['iP', this.aP], ['iC', this.aC], ['iX', this.aX], ['iV', this.aV]]) { a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); }
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { tS: { value: null }, tB: { value: null }, tP0: U.tP0, tP1: U.tP1, tP2: U.tP2, tP3: U.tP3, pA: U.pA, pB: U.pB, tFar: U.tFar, farM: U.farM, sunC: { value: new V3(4, 3.3, 2.5) }, flP: { value: new THREE.Vector4() }, flC: { value: new V3() } },
-      vertexShader: `precision highp sampler3D; attribute vec4 iP, iC, iX; attribute vec3 iV; varying vec2 vUv; varying vec4 vC; varying vec4 vX; varying vec3 vL, vT, vR; uniform sampler3D tP0, tP2; uniform vec3 pA, pB, sunC, flC; uniform vec4 flP; uniform sampler2D tFar; uniform mat4 farM;
+      uniforms: { tS: { value: null }, tB: { value: null }, tP0: U.tP0, tP1: U.tP1, tP2: U.tP2, tP3: U.tP3, pA: U.pA, pB: U.pB, tFar: U.tFar, farM: U.farM, sunC: { value: new V3(4, 3.3, 2.5) }, flP: { value: new THREE.Vector4() }, flC: { value: new V3() }, pull: { value: 0 } },
+      vertexShader: `precision highp sampler3D; attribute vec4 iP, iC, iX; attribute vec3 iV; varying vec2 vUv; varying vec4 vC; varying vec4 vX; varying vec3 vL, vT, vR; uniform sampler3D tP0, tP2; uniform vec3 pA, pB, sunC, flC; uniform float pull; uniform vec4 flP; uniform sampler2D tFar; uniform mat4 farM;
         #include <packing>
         void main(){ vUv = position.xy*.5 + .5; vC = iC; vX = iX; vec4 mv = viewMatrix*vec4(iP.xyz, 1.); vec2 q = position.xy*iP.w; float c = cos(iX.y), s = sin(iX.y);
           if (iX.x > 2.5 && iX.x < 3.5) { vec3 v = (viewMatrix*vec4(iV, 0.)).xyz; vec2 d = length(v.xy) > 1e-4 ? normalize(v.xy) : vec2(1., 0.); float L = iP.w + length(v)*.022; mv.xyz += vec3(d*position.x*L + vec2(-d.y, d.x)*position.y*iP.w, 0.); }
           else if (iX.x > 4.5) { vec2 v = (viewMatrix*vec4(iV, 0.)).xy; float l = length(v); vec2 d = normalize(v + vec2(sin(iX.z*40.)*.02, .02)); d = normalize(d + vec2(-d.y, d.x)*sin(iX.z*71.)*.35); float L = iP.w*(1.15 + min(l*1.1, 1.5)); mv.xyz += vec3(d*position.x*L + vec2(-d.y, d.x)*position.y*iP.w, 0.); mv.xyz *= 1. - min(.35, iP.w*1.1/max(length(mv.xyz), .001)); }
-          else mv.xy += vec2(q.x*c - q.y*s, q.x*s + q.y*c);
+          else { mv.xy += vec2(q.x*c - q.y*s, q.x*s + q.y*c); if (pull > 0. && iX.x < 1.5) mv.xyz *= 1. - min(.30, iP.w*.8/max(length(mv.xyz), .001)); }
           vL = vec3(1.); if (iX.x < 1.5) { vec3 u = iP.xyz*pA + pB; vec3 m = texture(tP0, u).rgb, y = texture(tP2, u).rgb; vL = max(m + y*.6, 0.)*3.14159; vec4 f = farM*vec4(iP.xyz, 1.); vL += sunC*step(f.z - .002, unpackRGBAToDepth(textureLod(tFar, f.xy, 0.))); vec3 dl = flP.xyz - iP.xyz; vL += flC*flP.w/(1. + dot(dl, dl)*9.); }
           gl_Position = projectionMatrix*mv; }`,
       fragmentShader: `varying vec2 vUv; varying vec4 vC, vX; varying vec3 vL; uniform sampler2D tS, tB;
@@ -76,12 +76,12 @@ export class FX {
   flame(pos, vel, s = 1) { this.part(1, pos, _a.copy(vel || zero).multiplyScalar(0.25).add(_b.set(rnd(-0.06, 0.06), rnd(0.05, 0.2), rnd(-0.06, 0.06))), rnd(0.035, 0.06) * s, rnd(0.3, 0.55), { grow: 0.8, frame: rnd(9, 15), heat: 1.25, a: 0.9, drag: 1.5 }); }
   streak(pos, vel) { this.part(0, pos, zero, 0.006, 0.7, { grow: 1.4, col: '#ffffff', a: 0.10, drag: 0 }); }
   explode(pos, o = {}) {
-    const s = o.s ?? 1, k = this.k;
-    this.part(2, pos, null, 0.75 * s, 0.10, { col: '#ffd9a0', k: 16 }); this.part(2, pos, null, 1.5 * s, 0.28, { col: '#ff8a3a', k: 1.6 }); this.part(4, pos, null, 0.12 * s, 0.32, { col: '#ffe2bd', k: 0.7, grow: 8, rot: 0, spin: 0 });
-    this.part(1, pos, _a.set(0, 0.10, 0), 0.40 * s, 1.35, { frame: -1, grow: 0.5, rot: rnd(-0.5, 0.5), heat: 1.5, a: 1, drag: 2 }); for (let i = 0; i < 3 * k; i++) this.part(1, _b.set(rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1)).multiplyScalar(0.13 * s).add(pos).clone(), _a.set(rnd(-0.5, 0.5), rnd(0, 0.5), rnd(-0.5, 0.5)), rnd(0.15, 0.26) * s, rnd(0.8, 1.2), { frame: -1, grow: 0.5, rot: Math.random() * 6.28, heat: 1.2, delay: rnd(0, 0.12), drag: 2.5 });
+    const s = o.s ?? 1, k = this.k, L = o.glow ?? 1;
+    this.part(2, pos, null, 0.75 * s, 0.10, { col: '#ffd9a0', k: 16 * L }); this.part(2, pos, null, 1.5 * s, 0.28, { col: '#ff8a3a', k: 1.6 * L }); this.part(4, pos, null, 0.12 * s, 0.32, { col: '#ffe2bd', k: 0.7 * L, grow: 8, rot: 0, spin: 0 });
+    this.part(1, pos, _a.set(0, 0.10, 0), 0.40 * s, 1.35, { frame: -1, grow: 0.5, rot: rnd(-0.5, 0.5), heat: 1.5 * (0.35 + 0.65 * L), a: 1, drag: 2 }); for (let i = 0; i < 3 * k; i++) this.part(1, _b.set(rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1)).multiplyScalar(0.13 * s).add(pos).clone(), _a.set(rnd(-0.5, 0.5), rnd(0, 0.5), rnd(-0.5, 0.5)), rnd(0.15, 0.26) * s, rnd(0.8, 1.2), { frame: -1, grow: 0.5, rot: Math.random() * 6.28, heat: 1.2 * (0.35 + 0.65 * L), delay: rnd(0, 0.12), drag: 2.5 });
     for (let i = 0; i < 12 * k; i++) this.part(0, pos, _a.set(rnd(-1, 1), rnd(-0.3, 1), rnd(-1, 1)).multiplyScalar(rnd(0.3, 0.9) * s), rnd(0.07, 0.12) * s, rnd(1.6, 3.4), { grow: 3.2, col: i % 3 ? '#3a342f' : '#6b625a', a: 0.6, drag: 2.6, delay: rnd(0.02, 0.2) });
     this.sparks(pos, 46 * s, null, 1.7); // embers that arc and leave smoke
-    this.light(pos, '#ff9a48', 15 * s, 4.2, 11); this.flash = Math.max(this.flash || 0, 0);
+    this.light(pos, '#ff9a48', 15 * s * L, 4.2, 11); this.flash = Math.max(this.flash || 0, 0);
   }
   decal(kind, pos, nrm, size, rot = Math.random() * 6.28) {
     const i = this.free.length ? this.free.pop() : this.dCount < this.DN ? this.dCount++ : this.nextDecal(); this.setDecal(i, kind, pos, nrm, size, rot); return i;
