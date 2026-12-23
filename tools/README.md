@@ -1,0 +1,29 @@
+# Building the assets
+
+Everything in `assets/` comes from these scripts. You only need them to change the house, the planes or the props. The game itself has no build step.
+
+## Setup
+
+- Python 3.13 with `bpy` (Blender as a module), `numpy`, `scipy`, `scikit-image`, `opencv-python`, `pillow` and `cairocffi`
+- Node with `three@0.170.0`, `meshoptimizer` and `@gltf-transform/core`, `functions` and `extensions` (v4), installed in a folder called `npm`
+- A working folder holding `tools/` (this folder), `raw/models/*.glb`, `raw/tex/*` and `raw/hdr/noon_grass_2k.hdr`, downloaded from the places in `CREDITS.md`
+
+Run the scripts from the working folder:
+
+| Step | Command | Makes |
+| --- | --- | --- |
+| 1 | `python3 tools/make_textures.py` | surface textures, rugs, book spines, wallpaper, pictures |
+| 2 | `python3 tools/preview.py all 24` | quick path-traced views of each room in `prev/` |
+| 3 | `python3 tools/bake.py 48` | the baked light. About an hour on two cores; finished parts are kept, so it can resume |
+| 4 | `python3 tools/plane.py` | the plane and its paint |
+| 4b | `python3 tools/cockpit.py` | the cockpit's leather glove, dashboard paint and leather |
+| 5 | `python3 tools/props.py` | breakable props and their fracture pieces |
+| 6 | `gcc -O3 -march=native -ffast-math -fopenmp tools/fire.c -o fire -lm && ./fire 3 64 fire3.bin 256` then `python3 tools/fxtex.py` | explosion film strip, smoke, bullet marks |
+| 7 | `python3 tools/assemble.py && node tools/pack.mjs` | compressed files in `out/assets/`, ready to copy here |
+
+## Changing the house
+
+`house.py` is the whole level in real metres: rooms, doors, windows, furniture, lamps, props, spawn points, bot waypoints and pickups.
+
+- Moving only props, pickups, spawns or waypoints: run step 7.
+- Moving walls, furniture or lamps: delete `baked/`, then run steps 3 and 7.
