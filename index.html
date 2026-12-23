@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Toy Aces</title>
-<meta name="claude:search" content="Toy Aces is a 3D browser dogfight game where small painted toy planes chase and shoot each other around a sunlit living room and kitchen. Players fly with keyboard, mouse or touch controls, and friends join the same match from a shared link. It looks like a realistic home interior with sunbeams, dust and soft shadows, similar to arcade flight combat games.">
-<meta name="theme-color" content="#1b1510">
+<meta name="claude:search" content="Toy Aces is a 3D browser dogfight game where small die-cast toy planes chase and shoot each other through a realistic sunlit house with a great room, corridors, library, playroom and conservatory. Vases, glasses, books and lamps shatter when hit. Players fly with keyboard, mouse or touch controls, against bots or with friends who join from a shared link. Similar to arcade flight combat games.">
+<meta name="description" content="Tiny die-cast warbirds dogfight through a sunlit house. Play with friends from a link, no install.">
+<meta name="theme-color" content="#14100c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=20">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/jsm/" } }
 </script>
@@ -22,37 +23,39 @@
 <canvas id="c"></canvas>
 
 <div id="hud" class="hidden">
-  <div id="topleft">
-    <div id="room-tag"></div>
-    <div id="feed"></div>
-  </div>
+  <div id="topleft"><div id="room-tag"></div><div id="feed"></div></div>
   <div id="topright">
     <button id="btn-fs" class="chip hidden">Full screen</button>
     <button id="btn-view" class="chip">View</button>
     <button id="btn-board" class="chip">Scores</button>
     <button id="btn-invite" class="chip">Invite</button>
     <button id="btn-menu" class="chip">Menu</button>
+    <div id="score-mini"></div>
   </div>
-  <div id="lockring"></div>
-  <div id="reticle"></div>
+  <svg id="lockring" viewBox="-100 -100 200 200"><g><path d="M-92-28A96 96 0 0 1-28-92M28-92A96 96 0 0 1 92-28M92 28A96 96 0 0 1 28 92M-28 92A96 96 0 0 1-92 28"/></g></svg>
+  <div id="reticle"><i></i></div>
   <div id="lock-label"></div>
   <div id="pipper"></div>
   <div id="markers"></div>
-  <div id="hitmark"></div>
+  <div id="hitmark"><i></i></div>
+  <svg id="hurtdir" viewBox="-100 -100 200 200"></svg>
   <div id="flight">
-    <div class="row"><span class="lbl">Speed</span><b id="spd">0</b><span class="u">m/s</span></div>
-    <div class="row"><span class="lbl">Height</span><b id="alt">0</b><span class="u">m</span></div>
-    <div class="bar"><i id="thr"></i></div><div class="lbl small">Throttle</div>
+    <div class="big"><b id="spd">0</b><span>m/s</span></div>
+    <div class="gauge"><em>Throttle</em><div class="bar"><i id="thr"></i></div></div>
+    <div class="gauge"><em>Boost</em><div class="bar boost"><i id="bst"></i></div></div>
+    <div class="alt"><em>Height</em><b id="alt">0</b><span>m</span></div>
   </div>
-  <div id="health"><div id="rockets"></div><div class="bar hp"><i id="hp"></i></div><div class="lbl small">Hull</div></div>
+  <div id="health"><div id="rockets"></div><div class="hull"><i id="hp"></i></div></div>
+  <canvas id="map" width="330" height="260"></canvas>
   <div id="warn" class="hidden"></div>
   <div id="rocket-arrow" class="hidden"></div>
-  <div id="score-mini"></div>
+  <div id="medal"></div>
   <div id="center-msg"></div>
   <div id="touch" class="hidden">
     <div id="stick"><div id="knob"></div></div>
     <div id="throttle-zone"><div id="throttle-knob"></div><span>Throttle</span></div>
     <div id="fire">Fire</div>
+    <div id="boost-btn">Boost</div>
     <div id="rocket-btn" class="hidden">Rocket</div>
   </div>
 </div>
@@ -74,47 +77,53 @@
   <button class="btn close">Start flying</button>
 </div>
 
-<div id="menu" class="screen hidden">
+<div id="menu" class="hidden">
   <div class="menu-card">
-    <h1>Toy Aces</h1>
-    <p class="tag">Dogfight with your friends around the house.</p>
-    <label>Pilot name<input id="name" maxlength="14" autocomplete="off"></label>
-    <div class="label">Plane colour</div>
-    <div id="colors"></div>
+    <h1><span>Toy</span> <span>Aces</span></h1>
+    <p class="tag">Tiny warbirds. One very breakable house.</p>
     <div id="join-box" class="hidden">
       <p class="invite-line">You're invited to room <b id="join-code"></b></p>
       <button id="btn-join" class="btn primary big">Join the match</button>
     </div>
     <div id="main-buttons">
-      <div class="label">Play with friends</div>
-      <button id="btn-host" class="btn primary big">Host a match</button>
+      <button id="btn-solo" class="btn primary big">Fly against bots</button>
+      <button id="btn-host" class="btn big">Host a match for friends</button>
       <form id="code-form" class="coderow" autocomplete="off">
         <input id="code-input" maxlength="5" placeholder="Room code" aria-label="Room code" autocapitalize="characters" spellcheck="false">
         <button id="btn-join-code" class="btn" type="submit">Join</button>
       </form>
-      <div class="label">On your own</div>
-      <button id="btn-solo" class="btn big">Practice against bots</button>
     </div>
     <div id="resume-box" class="hidden">
       <button id="btn-resume" class="btn primary big">Back to the match</button>
       <button id="btn-leave" class="btn big">Leave match</button>
     </div>
+    <div class="pilot">
+      <label>Pilot name<input id="name" maxlength="14" autocomplete="off"></label>
+      <div class="label">Paint</div><div id="colors"></div>
+    </div>
+    <p id="status" class="small"></p>
     <details>
-      <summary>Settings and controls</summary>
+      <summary>Settings</summary>
       <label>Graphics
-        <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+        <select id="quality"><option value="high">High: reflections, light shafts, soft shadows</option><option value="medium">Medium: for laptops and good phones</option><option value="low">Low: for older devices</option></select>
       </label>
       <label class="check"><input type="checkbox" id="assist" checked> Flight assist (levels the plane, steers clear of walls, bumps instead of crashing)</label>
       <label class="check"><input type="checkbox" id="autolock" checked> Auto lock-on (guns aim at a plane inside the big circle)</label>
       <label class="check"><input type="checkbox" id="invert"> Invert pitch (push up to climb)</label>
       <label class="check"><input type="checkbox" id="sound" checked> Sound</label>
+      <label class="check"><input type="checkbox" id="music" checked> Music and radios</label>
+    </details>
+    <details>
+      <summary>How to play</summary>
       <div class="controls">
-        <p><b>Keyboard and mouse:</b> click to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. Mouse wheel (or R and F) sets the throttle. Space or left click fires guns, Shift fires a rocket once you've earned them. Keep a plane inside the big circle to lock on, then fire. C or the View button switches to the cockpit, Tab shows scores.</p>
-        <p><b>Phone:</b> left stick steers, slide the throttle, hold Fire. Keep a plane inside the big circle to lock on. Get 3 kills in a row to earn rockets.</p>
+        <p><b>Keyboard and mouse.</b> Click the game to steer with the mouse, or use W/S and A/D, with Q/E for rudder. The wheel (or R and F) sets the throttle. Left click or Space fires. Right click or X boosts. Shift fires a rocket. C switches to the cockpit. Tab shows scores.</p>
+        <p><b>Phone.</b> Left stick steers, slide the throttle, hold Fire, tap Boost and Rocket.</p>
+        <p><b>Lock on.</b> Keep a plane inside the big circle for a moment and your guns track it.</p>
+        <p><b>Pickups.</b> The red cross repairs, the canister refills boost, the rocket crate gives one rocket. Three kills in a row also earns rockets.</p>
+        <p><b>Break things.</b> Vases, bottles, books, balloons, lamps: if it looks breakable, it is. Rockets clear whole shelves.</p>
       </div>
     </details>
     <p id="ios-hint" class="small hidden">On iPhone, tap Share, then Add to Home Screen, and open Toy Aces from there to play full screen.</p>
-    <p id="status" class="small"></p>
   </div>
 </div>
 
@@ -123,9 +132,9 @@
   <p>Safari on iPhone can't hide its bars for games. Tap Share, then Add to Home Screen, and open Toy Aces from your home screen: it opens full screen.</p>
   <button class="btn close">OK</button>
 </div>
-<div id="rotate" class="screen hidden"><div class="menu-card"><h2>Turn your phone sideways</h2><p>Toy Aces plays in landscape.</p></div></div>
-<div id="loading" class="screen"><div class="menu-card"><h1>Toy Aces</h1><p id="load-msg">Building the house…</p></div></div>
+<div id="rotate" class="screen hidden"><div><h2>Turn your phone sideways</h2><p>Toy Aces plays in landscape.</p></div></div>
+<div id="loading" class="screen"><div class="load"><h1><span>Toy</span> <span>Aces</span></h1><div class="loadbar"><i id="load-bar"></i></div><p id="load-msg">Opening the curtains</p></div></div>
 
-<script type="module" src="js/main.js?v=9"></script>
+<script type="module" src="js/main.js?v=20"></script>
 </body>
 </html>

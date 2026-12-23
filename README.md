@@ -4,28 +4,42 @@
 
 https://drawdrawdraww.github.io/toy-aces/
 
-A 3D browser dogfight: small toy planes chase each other around a sunlit living room and kitchen. Host a match, send the link to your friends, and they join from their browser on a phone or a computer. No install, no account.
+Tiny die-cast warbirds dogfight through a sunlit house, smashing the good china on the way. Host a match, send the link to your friends, and they join from their browser on a phone or a computer. No install, no account.
 
 ## Play
 
-Open the GitHub Pages link of this repo, then:
+Open the link above, then:
 
-- **Host a match** opens a room with a 5-letter code. Tap **Share link** (or Copy) and send it to your friends, or just tell them the code: they type it on the start screen under Play with friends. Keep your tab open, because the match runs from your device.
+- **Fly against bots** starts at once, with no one else needed.
+- **Host a match for friends** opens a room with a 5-letter code. Tap **Share link** (or Copy) and send it, or just tell them the code. Keep your tab open, because the match runs from your device.
 - Friends who open the link go straight into the match (first-timers tap Join once). Online matches have no bots.
 - **Phones:** the game goes full screen and asks you to turn the phone sideways. On iPhone, Safari can't go full screen, so tap Share, then Add to Home Screen, and open Toy Aces from your home screen.
-- **Practice against bots** works offline, with three bots.
-- The host can add or remove bots from the Scores panel.
+- The host can add or remove bots in practice from the Scores panel.
+
+## The house
+
+Six connected spaces, with more than one way into each: the great room (kitchen, dining, pool table, fireplace), an L-shaped corridor with arches and a ceramics gallery, the library, the playroom and the conservatory. You can fly under the tables, through the teepee, the castle gate and the cardboard tunnel. A floor plan in the corner shows everyone.
+
+About 200 things break: vases, plates, bottles, glasses, books, clocks, radios (which play until you shoot them), robots, balloons, block towers, pool balls, lamps. Breakage is the same for everyone in the match, and things are put back after 80 seconds.
 
 ## Controls
 
-- **Keyboard and mouse:** click the game to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. The mouse wheel sets the throttle (scroll up for faster, down for slower), or use R and F. Space or left click fires the guns, Shift fires a rocket. C or the View button switches to the cockpit view, Tab shows scores.
-- **Phone:** left stick steers, slide the throttle, hold Fire, tap Rocket when you have rockets. View switches to the cockpit.
-- **Rockets:** get 3 kills in a row to earn 2 rockets, then 1 more for each extra kill in the streak (up to 3). You lose them when you go down. Lock on, then fire: after a short moment the rocket chases its target. It turns slower than a plane, so a hard turn (roll and pull at the same time) across its path shakes it off, and so does putting furniture between you. A red arrow shows where an incoming rocket is. Bots in practice fire rockets too, every so often.
-- **Cockpit view:** a toy dashboard with throttle, speed and hull gauges, a rocket slot panel with a lock lamp, the pink nose and propeller, and your hand on the stick.
-- You can fly under the dining table and the coffee table.
-- **Auto lock-on** (on by default): keep a plane inside the big circle for a moment and it locks on (the circle turns red and you hear a beep). While locked, your guns swivel up to about 25 degrees to hit where that plane is going, within 6 metres. Turn it off in Settings.
-- **Flight assist** (on by default): the wings and nose level out when you let go, the plane steers clear of walls you're about to hit, and touching furniture bumps you off with a little damage instead of a crash. Turn it off in Settings for full control and real crashes.
-- **Settings:** graphics (High, Medium, Low), flight assist, invert pitch, sound.
+- **Keyboard and mouse:** click the game to steer with the mouse, or W/S pitch, A/D roll, Q/E rudder. The mouse wheel sets the throttle, or use R and F. Left click or Space fires the guns, **right click or X boosts**, Shift fires a rocket. C or the View button switches to the cockpit, Tab shows scores.
+- **Phone:** left stick steers, slide the throttle, hold Fire, tap Boost and Rocket.
+- **Boost:** about two seconds of extra speed. It refills by itself, or grab a blue canister.
+- **Pickups:** the red-cross box repairs half your hull, the blue canister fills boost, the rocket crate gives one rocket. They come back after 20 seconds.
+- **Rockets:** 3 kills in a row earn 2, then 1 more for each extra kill in the streak (up to 3). You lose them when you go down. Lock on first and the rocket chases; without a lock it flies straight. It turns slower than a plane, so a hard turn across its path shakes it off, and so does putting furniture between you. Rockets clear whole shelves.
+- **Auto lock-on** (on by default): keep a plane inside the big circle for a moment and it locks on. While locked, your guns swivel up to about 25 degrees to hit where that plane is going, within 6 metres.
+- **Flight assist** (on by default): the wings and nose level out when you let go, the plane steers clear of walls you're about to hit, and touching furniture bumps you off with a little damage instead of a crash.
+- **Settings:** graphics (High, Medium, Low), flight assist, auto lock-on, invert pitch, sound, music.
+
+## Graphics settings
+
+- **High:** mirror reflections on the floors, light shafts, soft sun shadows, motion blur. For computers with a graphics card.
+- **Medium:** no floor mirror, lighter shadows and effects. The default on phones.
+- **Low:** no light shafts or moving shadows. For older devices.
+
+If the frame rate drops, the game lowers its resolution first, then turns off the costliest effects.
 
 ## How online play works
 
@@ -37,10 +51,19 @@ Open the GitHub Pages link of this repo, then:
 
 ## Files
 
-- `index.html`, `style.css`: page and menus
-- `js/world.js`: the house, lighting, sunbeams and dust
-- `js/plane.js`: plane model and flight model
-- `js/main.js`: game loop, controls, camera, HUD, bots and multiplayer
-- `js/net.js`: PeerJS rooms
-- `js/fx.js`, `js/sound.js`, `js/textures.js`: effects, synthesized sound, generated textures
-- `lib/`: Three.js r170 and PeerJS 1.5.4 (MIT licences included)
+- `index.html`, `style.css`: page, menus and HUD layout
+- `js/main.js`: game loop, controls, camera, combat, bots, pickups and multiplayer
+- `js/world.js`: loads the house, collisions, rooms and what's visible
+- `js/shaders.js`: the lighting model (baked light, light probes, reflections, sun shadows)
+- `js/render.js`: the frame pipeline (floor mirror, light shafts, bloom, film look)
+- `js/plane.js`: plane model, paint damage and flight model
+- `js/props.js`: breakable things and physics
+- `js/fx.js`: smoke, fire, sparks, tracers and bullet marks
+- `js/sound.js`, `js/soundbank.js`: 3D audio mixer, and every sound, synthesized
+- `js/nav.js`: how bots find their way round the house
+- `js/hud.js`, `js/cockpit.js`, `js/net.js`: HUD, cockpit view, PeerJS rooms
+- `assets/`: the house, textures, baked light, planes and props
+- `tools/`: scripts that build everything in `assets/` (see `tools/README.md`)
+- `lib/`: Three.js r170, PeerJS 1.5.4, three-mesh-bvh 0.8.3 and the meshoptimizer decoder (MIT licences included)
+
+Models and textures made by others are listed in [CREDITS.md](CREDITS.md).
