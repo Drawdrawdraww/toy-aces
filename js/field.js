@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit, U } from './shaders.js?v=25';
-import { loadTex } from './world.js?v=25';
-import { lodReady, lighter } from './lod.js?v=25';
+import { lit, U } from './shaders.js?v=26';
+import { loadTex } from './world.js?v=26';
+import { lodReady, lighter } from './lod.js?v=26';
 
-const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, VER = '?v=25', _a = new V3(), _b = new V3(), _tp = new V3(), _cp = new V3(), _d = new V3(), _box = new THREE.Box3(), _seg = new THREE.Line3(), _ray = new THREE.Ray();
+const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, VER = '?v=26', _a = new V3(), _b = new V3(), _tp = new V3(), _cp = new V3(), _d = new V3(), _box = new THREE.Box3(), _seg = new THREE.Line3(), _ray = new THREE.Ray();
 export async function unpack(url) { const buf = await (await fetch(url + VER)).arrayBuffer(), n = new DataView(buf).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); return { J, part: (k, T) => { const [, at, len] = J.parts.find(p => p[0] === k); return T ? new T(buf.slice(4 + n + at, 4 + n + at + len)) : new Uint8Array(buf, 4 + n + at, len); }, buf, at: 4 + n }; }
 
 export class Field {
@@ -42,6 +42,10 @@ export class Field {
   // ---------- touching ----------
   hit(a, b) { _d.subVectors(b, a); const L = _d.length(); if (L < 1e-7) return null; _ray.origin.copy(a); _ray.direction.copy(_d).divideScalar(L); const h = this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, L); if (!h) return null; const n = h.face.normal.clone(); if (n.dot(_ray.direction) > 0) n.negate(); return { point: h.point.clone(), normal: n, distance: h.distance, surf: 'wood' }; }
   clear(a, b) { _d.subVectors(b, a); const L = _d.length(); if (L < 1e-7) return true; _ray.origin.copy(a); _ray.direction.copy(_d).divideScalar(L); return !this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, L); }
+  // the surfaces within r of a point: up to three, each as a plane (n, d) at the nearest place
+  closest(p, r) {
+    const L = []; _box.min.copy(p).subScalar(r); _box.max.copy(p).addScalar(r); this.bvh.shapecast({ intersectsBounds: b => b.intersectsBox(_box), intersectsTriangle: t => { t.closestPointToPoint(p, _tp); const d = _tp.distanceTo(p); if (d > r) return; const n = new V3(); if (d > 1e-6) n.subVectors(p, _tp).divideScalar(d); else t.getNormal(n); for (const c of L) if (c.n.dot(n) > 0.92) { if (d < c.g) { c.g = d; c.n = n; c.d = n.dot(_tp); } return; } if (L.length < 3) L.push({ n, d: n.dot(_tp), g: d }); } }); return L;
+  }
   // push a standing capsule (feet at p) out of whatever it is in. Returns how much it was lifted by ground under it.
   capsule(p, r, h, out) {
     _seg.start.set(p.x, p.y + r, p.z); _seg.end.set(p.x, p.y + h - r, p.z); _box.makeEmpty(); _box.expandByPoint(_seg.start); _box.expandByPoint(_seg.end); _box.min.subScalar(r); _box.max.addScalar(r); let up = 0; out.set(0, 0, 0); const x0 = _seg.start.x, y0 = _seg.start.y, z0 = _seg.start.z;
@@ -52,6 +56,8 @@ export class Field {
   pos(i, out) { const N = this.N, c = N.cell_[i]; return out.set((N.x + (c % N.nx + 0.5) * N.cell) * this.S, N.Y[i] / 20000 * this.S, (N.z + (Math.floor(c / N.nx) + 0.5) * N.cell) * this.S); }
   // places that cost more to cross (the railway)
   avoid(f) { const N = this.N; N.dear = new Uint8Array(N.n); for (let k = 0; k < N.n; k++) { const c = N.cell_[k]; if (N.Y[k] < 2000 && f(N.x + (c % N.nx + 0.5) * N.cell, N.z + (Math.floor(c / N.nx) + 0.5) * N.cell)) N.dear[k] = 1; } }
+  // somebody keeps failing here: everyone finds it less inviting
+  sour(k) { const N = this.N; if (N.dear && k >= 0) { N.dear[k] = Math.min(60, N.dear[k] + 12); for (let d = 0; d < 8; d++) { const m = this.step_(k, d); if (m >= 0) N.dear[m] = Math.min(60, N.dear[m] + 8); } } }
   sky(i) { return this.N.cv[i] / 255; }
   node(p, R = 5) { const N = this.N, S = this.S, ci = Math.floor((p.x / S - N.x) / N.cell), cj = Math.floor((p.z / S - N.z) / N.cell), y = p.y / S * 20000; let b = -1, bd = 1e9; for (let r = 0; r <= R; r++) { for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || i < 0 || j < 0 || i >= N.nx || j >= N.nz) continue; const c = j * N.nx + i; for (let k = N.start[c]; k < N.start[c + 1]; k++) { const d = Math.abs(N.Y[k] - y) + r * 260 + (N.Y[k] > y + 900 ? 4000 : 0); if (d < bd) { bd = d; b = k; } } } if (b >= 0 && bd < 700 + r * 260) break; } return b; }
   step_(k, d) { const N = this.N; if (!(N.m[k] >> d & 1)) return -1; const c = N.cell_[k] + N.off[d], y = N.Y[k] + N.upq; let b = -1; for (let m = N.start[c]; m < N.start[c + 1]; m++) if (N.Y[m] <= y && (b < 0 || N.Y[m] > N.Y[b])) b = m; return b; }
@@ -60,7 +66,7 @@ export class Field {
   path(a, b, shy = 0, max = 26000) {
     const N = this.N; if (a < 0 || b < 0) return null; const tag = ++N.tag, H = this.heap; H.length = 0; const nx = N.nx, bc = N.cell_[b], bx = bc % nx, bz = Math.floor(bc / nx), by = N.Y[b], h = k => { const c = N.cell_[k], dx = Math.abs(c % nx - bx), dz = Math.abs(Math.floor(c / nx) - bz); return (Math.max(dx, dz) + 0.414 * Math.min(dx, dz) + Math.abs(N.Y[k] - by) / 900) * 1.15; };
     const push = (f, k) => { let i = H.length; H.push([f, k]); while (i) { const p = (i - 1) >> 1; if (H[p][0] <= f) break; H[i] = H[p]; i = p; } H[i] = [f, k]; }, pop = () => { const t = H[0], l = H.pop(); if (H.length) { let i = 0; const n = H.length; for (;;) { let c = i * 2 + 1; if (c >= n) break; if (c + 1 < n && H[c + 1][0] < H[c][0]) c++; if (H[c][0] >= l[0]) break; H[i] = H[c]; i = c; } H[i] = l; } return t; };
-    N.g[a] = 0; N.from[a] = -1; N.seen[a] = tag; push(h(a), a); let n = 0, best = a, bh = h(a); while (H.length && n++ < max) { const [, k] = pop(); if (N.shut[k] === tag) continue; N.shut[k] = tag; if (k === b) { best = b; break; } const hk = h(k); if (hk < bh) { bh = hk; best = k; } for (let d = 0; d < 8; d++) { const m = this.step_(k, d); if (m < 0 || N.shut[m] === tag) continue; const dy = N.Y[m] - N.Y[k], g = N.g[k] + (d & 1 ? 1.414 : 1) * (1 + shy * N.cv[m] / 255) + (dy > 320 ? 2.5 : dy < -2000 ? 1.5 : 0) + (N.m[m] !== 255 ? 0.45 : 0) + (N.dear?.[m] ? 1.6 : 0); if (N.seen[m] !== tag || g < N.g[m]) { N.seen[m] = tag; N.g[m] = g; N.from[m] = k; push(g + h(m), m); } } }
+    N.g[a] = 0; N.from[a] = -1; N.seen[a] = tag; push(h(a), a); let n = 0, best = a, bh = h(a); while (H.length && n++ < max) { const [, k] = pop(); if (N.shut[k] === tag) continue; N.shut[k] = tag; if (k === b) { best = b; break; } const hk = h(k); if (hk < bh) { bh = hk; best = k; } for (let d = 0; d < 8; d++) { const m = this.step_(k, d); if (m < 0 || N.shut[m] === tag) continue; const dy = N.Y[m] - N.Y[k], g = N.g[k] + (d & 1 ? 1.414 : 1) * (1 + shy * N.cv[m] / 255) + (dy > 320 ? 2.5 : dy < -2000 ? 1.5 : 0) + (N.m[m] !== 255 ? 0.45 : 0) + (N.dear ? N.dear[m] * 1.6 : 0); if (N.seen[m] !== tag || g < N.g[m]) { N.seen[m] = tag; N.g[m] = g; N.from[m] = k; push(g + h(m), m); } } }
     const P = []; for (let k = best; k >= 0; k = N.from[k]) P.push(k); P.reverse(); return P;
   }
   // can one walk straight from node a to node b?

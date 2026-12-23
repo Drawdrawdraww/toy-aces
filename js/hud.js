@@ -7,7 +7,7 @@ const setText = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } }, 
 export class HUD {
   constructor() { this.markers = new Map(); this.feedEls = []; this.hitT = 0; this.centerT = 0; this.hurts = []; this.mapT = 0; this.medals = []; this.medalT = 0; this.papers = []; this.paperT = 0; }
   feed(text, color) { const d = document.createElement('div'); d.textContent = text; if (color) d.style.setProperty('--c', color); $('feed').appendChild(d); this.feedEls.push(d); if (this.feedEls.length > 5) this.feedEls.shift().remove(); setTimeout(() => d.remove(), 6200); }
-  hitMark(kill) { const h = $('hitmark'); h.classList.toggle('kill', !!kill); h.classList.add('on'); this.hitT = kill ? 0.35 : 0.1; }
+  hitMark(kill, how = '') { const h = $('hitmark'); h.classList.toggle('kill', !!kill); h.classList.toggle('head', how === 'head'); h.classList.toggle('block', how === 'block'); h.classList.remove('on', 'bang'); void h.offsetWidth; h.classList.add('on', 'bang'); this.hitT = kill ? 0.38 : 0.12; }
   center(t, dur = 3) { setText($('center-msg'), t); this.centerT = dur; }
   medal(t) { this.medals.push(t); }
   // the front page spins in whenever the lead changes hands. If a newer edition is waiting, the old one is skipped.

@@ -1,21 +1,21 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=25';
-import { Renderer } from './render.js?v=25';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=25';
-import { FX } from './fx.js?v=25';
-import { Props } from './props.js?v=25';
-import { Nav } from './nav.js?v=25';
-import { HUD, $ } from './hud.js?v=25';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=25';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=25';
-import { Net, makeCode, cleanCode } from './net.js?v=25';
-import { Sound } from './sound.js?v=25';
-import { Match, MODES, LEVELS, levelAt } from './match.js?v=25'; import { Army } from './army.js?v=25';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=25';
-import { Replay } from './replay.js?v=25';
-import { Cat, loadCat } from './cat.js?v=25';
-import { lit } from './shaders.js?v=25';
+import { buildWorld } from './world.js?v=26';
+import { Renderer } from './render.js?v=26';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=26';
+import { FX } from './fx.js?v=26';
+import { Props } from './props.js?v=26';
+import { Nav } from './nav.js?v=26';
+import { HUD, $ } from './hud.js?v=26';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=26';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=26';
+import { Net, makeCode, cleanCode } from './net.js?v=26';
+import { Sound } from './sound.js?v=26';
+import { Match, MODES, LEVELS, levelAt } from './match.js?v=26'; import { Army } from './army.js?v=26';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=26';
+import { Replay } from './replay.js?v=26';
+import { Cat, loadCat } from './cat.js?v=26';
+import { lit } from './shaders.js?v=26';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -44,7 +44,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=25'), fetch('assets/house/floor.json?v=25').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=26'), fetch('assets/house/floor.json?v=26').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -509,7 +509,7 @@ function render(dt) {
   if (me) { $('flight').classList.toggle('hidden', !!inPit); $('health').classList.toggle('hidden', !!inPit); cockpit?.update(dt, { visible: inPit, throttle: me.throttle, speed: me.speed, maxSpeed: SPEED.max, hp: me.hp / me.hpMax * 100, pitch: input.pitch, roll: input.roll, firing: me.firing, rockets: myRockets, locked: !!lock.id, locking: !!lock.cand, warn: warned }, camera); }
   if (army.foot || army.over) army.hud(dt); else if (inGame && me) { hud.update(dt, { me, planes: army.on ? army.marks() : planes, camera, cockpit: inPit, lock, bulletSpeed: BULLET_SPEED, throttleFlash, rockets: myRockets, streak, touch: isTouch, autolock: settings.autolock, lockRadius, world, pickups, foe, powers: POWERS, strip: army.on ? army.strip() : match.strip(), leader: match.leader, boss: match.boss, mines: powers.mines, cat: cat && cat.root.position, visible: p => { if ((p.visT = (p.visT || 0) - dt) <= 0) { p.visT = 0.15; p.vis = lineClear(camera.position, p.pos); } return p.vis; } }); if (!me.alive && !match.over && !replay.on) { const k = me.lastHitBy && who(me.lastHitBy), out = match.out.has(me.id); hud.center((me.lastHitBy === 'cat' ? 'Swatted by Marmalade' : k && k !== me ? `Shot down by ${k.name}` : 'You crashed') + (out ? '\nNo planes left. You rejoin if the wave is cleared' : `\nBack in the air in ${Math.max(0, Math.ceil(me.respawnAt - now))}`), 0.2); } }
   if (fx.dust) fx.dust.material.uniforms.px.value = innerHeight * R.pr;
-  R.render(scene, camera, inPit || boots ? overlay : null, { lens: army.foot ? (army.scope ? 0 : 1) : 0, hands: boots, focus: army.foot ? camera.position : replay.on || match.over ? camera.position : inGame && me ? me.pos : null, hurt: inGame && !replay.on ? hurt * 0.8 + (me?.alive && me.hp < me.hpMax * 0.3 ? 0.22 + Math.sin(now * 6) * 0.1 : 0) : 0, low: army.on ? (army.foot && !army.me.alive ? 0.7 : 0) : inGame && me && !me.alive && !replay.on && !match.over ? 1 : 0, blur: inGame && me?.alive && !replay.on ? clamp(0.42 * (0.0167 / Math.max(dt, 0.005)), 0.1, 0.6) : 0, shock, flash, onMirror: on => { if (inPit) me.mesh.visible = on; if (army.on) army.field.detail(camera.position, on); } });
+  R.render(scene, camera, inPit || boots ? overlay : null, { lens: army.foot ? (army.scope ? 0 : 1) : 0, hands: boots, focus: army.foot ? camera.position : replay.on || match.over ? camera.position : inGame && me ? me.pos : null, hurt: inGame && !replay.on ? hurt * 0.8 + (me?.alive && me.hp < me.hpMax * 0.3 ? 0.22 + Math.sin(now * 6) * 0.1 : 0) : 0, low: army.on ? (army.foot ? (army.me.alive ? (army.sup || 0) * 0.35 : 0.7) : 0) : inGame && me && !me.alive && !replay.on && !match.over ? 1 : 0, blur: inGame && me?.alive && !replay.on ? clamp(0.42 * (0.0167 / Math.max(dt, 0.005)), 0.1, 0.6) : 0, shock, flash, onMirror: on => { if (inPit) me.mesh.visible = on; if (army.on) army.field.detail(camera.position, on); } });
   // keep it smooth: drop resolution first, then the costliest effects
   fpsN++; fpsT += dt; if (fpsT > 2.5) { const fps = fpsN / fpsT; fpsN = fpsT = 0; if (document.hidden || params.has('noadapt')) return; if (fps < 45) { if (army.foot && R.scale * R.pr <= 1.01 && army.field.thin()) { /* a thinner rug */ } else if (R.scale * R.pr > 1.01) { R.scale = Math.max(1 / R.pr, R.scale - 0.2); R.resize(); } else if (tier === 0) { tier = 1; R.fx.refl = false; } else if (R.scale > 0.72) { R.scale -= 0.14; R.resize(); } else if (tier === 1) { tier = 2; R.fx.vol = false; } else if (R.scale > 0.55) { R.scale -= 0.1; R.resize(); } } }
 }

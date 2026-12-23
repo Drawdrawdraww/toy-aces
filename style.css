@@ -372,3 +372,13 @@ body.touch.on-foot #paper{left:calc(var(--sl) + 124px);top:calc(var(--st) + 92px
 #keys b{background:var(--glass);border-radius:4px;padding:1px 7px 2px;margin-right:3px;font-weight:700}
 .btn.faint{opacity:.5}
 body.free-mouse.on-foot:not(.menu-open):not(.at-results) canvas{cursor:none}
+#hitmark.bang i{animation:hit .16s cubic-bezier(.2,1.6,.4,1)}@keyframes hit{0%{transform:scale(.62)}45%{transform:scale(1.42)}100%{transform:scale(1.1)}}
+#hitmark.bang.kill i{animation:hitk .30s cubic-bezier(.2,1.5,.4,1)}@keyframes hitk{0%{transform:scale(.8) rotate(0)}40%{transform:scale(2.2) rotate(6deg)}100%{transform:scale(1.7) rotate(0)}}
+#hitmark.head:not(.kill) i{filter:sepia(1) saturate(9) hue-rotate(-8deg)}#hitmark.block i{opacity:.35}
+#gotcha{position:absolute;left:50%;top:calc(50% + 74px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;opacity:0;white-space:nowrap;pointer-events:none}
+#gotcha b{font-size:25px;line-height:1.05;font-weight:700}#gotcha span{font-size:17px;opacity:.85}
+#gotcha.go{animation:gotcha 1.7s ease-out}@keyframes gotcha{0%{opacity:0;transform:translate(-50%,8px) scale(1.18)}9%{opacity:1;transform:translate(-50%,0) scale(1)}72%{opacity:1}100%{opacity:0}}
+body:not(.on-foot) #gotcha{display:none}
+@media (prefers-reduced-motion:reduce){#hitmark.bang i,#hitmark.bang.kill i,#gotcha.go{animation-duration:.01s}#gotcha.go{animation:gotcha 1.7s steps(1,end)}}
+body.on-foot #hitmark i{width:26px;height:26px;margin:-13px;-webkit-mask:radial-gradient(circle,transparent 5px,#000 6px);mask:radial-gradient(circle,transparent 5px,#000 6px)}body.on-foot #hitmark.kill i{transform:scale(1.35)}body.on-foot #hitmark.bang.kill i{animation-name:hitf}@keyframes hitf{0%{transform:scale(.7)}40%{transform:scale(1.8)}100%{transform:scale(1.35)}}
+#gun-name{white-space:nowrap}
