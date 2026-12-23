@@ -9,6 +9,7 @@ export const U = { // uniforms shared by all lit materials
   tFar: { value: null }, farM: { value: new THREE.Matrix4() }, farS: { value: 1 / 2048 }, nearOn: { value: 1 },
   tRefl: { value: null }, reflM: { value: new THREE.Matrix4() }, reflOn: { value: 0 },
   dead: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0)) }, time: { value: 0 },
+  tShade: { value: null }, shadeM: { value: new THREE.Vector4(1, 1, 0, 0) }, shadeOn: { value: 0 }, macro: { value: 0 }, // army men: soft shadows under the toys, and extra surface detail up close
 };
 // lighting for the room the camera is in, used by things that move
 export const dynRoom = { rMin: { value: new THREE.Vector3(-1, -1, -1) }, rMax: { value: new THREE.Vector3(1, 1, 1) }, rC: { value: new THREE.Vector3() }, avg: { value: 0.3 } };
@@ -23,6 +24,9 @@ C.envmap_physical_pars_fragment += /* glsl */`
   uniform sampler3D tP0, tP1, tP2, tP3; uniform vec3 pA, pB, rMin, rMax, rC; uniform float avg;
   uniform sampler2D tFar; uniform mat4 farM; uniform float farS; uniform float nearOn;
   centroid varying vec3 vWP;
+  #ifdef USE_LIGHTMAP
+    uniform sampler2D tShade; uniform vec4 shadeM; uniform float shadeOn;
+  #endif
   vec3 taProbe(vec3 p, vec3 n) { vec3 u = p * pA + pB; return max(texture(tP0, u).rgb + n.x * texture(tP1, u).rgb + n.y * texture(tP2, u).rgb + n.z * texture(tP3, u).rgb, vec3(0.)); }
   float taLum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
   #ifdef TA_VL
@@ -49,8 +53,12 @@ C.lights_fragment_maps = /* glsl */`
     { vec3 q = clamp(vIrr, 0., 1.); taE = q * q * vlR; }
   #elif defined(USE_LIGHTMAP)
     taE = texture2D(lightMap, vLightMapUv).rgb * lightMapIntensity;
+    if (shadeOn > 0. && vWP.y < .06) { vec2 q = vWP.xz * shadeM.xy + shadeM.zw; if (all(greaterThan(q, vec2(0.))) && all(lessThan(q, vec2(1.)))) taE *= texture2D(tShade, q).r; }
   #else
     taE = taProbe(vWP + taN * .06, taN);
+  #endif
+  #ifdef TA_AO
+    taE *= TA_AO;
   #endif
   #if defined(TA_HQ) && defined(USE_NORMALMAP) && (defined(TA_VL) || defined(USE_LIGHTMAP))
     { // let surface detail catch the baked light too
@@ -108,10 +116,10 @@ const HOOK_V = /* glsl */`
   vWP = (modelMatrix * w_).xyz; }`;
 
 // kind: 'lm' (lightmap) | 'vl' (light stored per vertex) | 'dyn' (light probes)
-export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor = false, lamp = false, rm = false, extraU = {}, v = '', f = '', fMap = '', vPars = '', fPars = '' } = {}) {
+export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor = false, lamp = false, rm = false, ao = '', extraU = {}, v = '', f = '', fMap = '', vPars = '', fPars = '' } = {}) {
   mat.defines = { ...mat.defines, TA_LIT: 1, TA_FAR: quality === 'high' ? 8 : 4 };
   if (kind === 'vl') mat.defines.TA_VL = 1; if (floor) mat.defines.TA_FLOOR = 1; if (quality === 'high') mat.defines.TA_HQ = 1;
-  if (lamp) mat.defines.TA_LAMP = 1; if (rm) mat.defines.TA_RM = 1;
+  if (lamp) mat.defines.TA_LAMP = 1; if (rm) mat.defines.TA_RM = 1; if (ao) mat.defines.TA_AO = ao;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { rMin: room.rMin, rMax: room.rMax, rC: room.rC, avg: room.avg, vlR: litR }, extraU);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -137,8 +145,14 @@ export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor
       #ifdef TA_LAMP
         uniform vec4 dead[8]; uniform float time;
       #endif
+      #if defined(USE_MAP) && !defined(TA_RM)
+        uniform float macro;
+      #endif
       ${fPars}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${fMap}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        #if defined(USE_MAP) && !defined(TA_RM)
+          if (macro > 0.) { float mk = macro * smoothstep(1.5, .15, distance(vWP, cameraPosition)); if (mk > 0.) { float a = dot(textureLod(map, vMapUv, 9.).rgb, vec3(.33)), d = dot(texture2D(map, vMapUv * 6.3 + .37).rgb, vec3(.33)), e = dot(texture2D(map, vMapUv * 23.7 + .11).rgb, vec3(.33)); diffuseColor.rgb *= mix(1., clamp(1. + ((d + e * .8) / max(a, .02) - 1.8) * .55, .62, 1.38), mk); } }
+        #endif\n${fMap}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         #ifdef TA_RM
           roughnessFactor = vRM.x;
@@ -156,7 +170,7 @@ export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor
         #endif
         ${f}`);
   };
-  const key = [kind, floor, lamp, rm, quality, v.length, f.length, fMap.length, fPars.length].join();
+  const key = [kind, floor, lamp, rm, ao, quality, v.length, f.length, fMap.length, fPars.length].join();
   mat.customProgramCacheKey = () => key;
   return mat;
 }

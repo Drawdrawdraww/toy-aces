@@ -7,7 +7,7 @@ const setText = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } }, 
 export class HUD {
   constructor() { this.markers = new Map(); this.feedEls = []; this.hitT = 0; this.centerT = 0; this.hurts = []; this.mapT = 0; this.medals = []; this.medalT = 0; this.papers = []; this.paperT = 0; }
   feed(text, color) { const d = document.createElement('div'); d.textContent = text; if (color) d.style.setProperty('--c', color); $('feed').appendChild(d); this.feedEls.push(d); if (this.feedEls.length > 5) this.feedEls.shift().remove(); setTimeout(() => d.remove(), 6200); }
-  hitMark(kill) { const h = $('hitmark'); h.classList.toggle('kill', !!kill); h.classList.add('on'); this.hitT = kill ? 0.35 : 0.1; }
+  hitMark(kill, how = '') { const h = $('hitmark'); h.classList.toggle('kill', !!kill); h.classList.toggle('head', how === 'head'); h.classList.toggle('block', how === 'block'); h.classList.remove('on', 'bang'); void h.offsetWidth; h.classList.add('on', 'bang'); this.hitT = kill ? 0.38 : 0.12; }
   center(t, dur = 3) { setText($('center-msg'), t); this.centerT = dur; }
   medal(t) { this.medals.push(t); }
   // the front page spins in whenever the lead changes hands. If a newer edition is waiting, the old one is skipped.
@@ -22,6 +22,12 @@ export class HUD {
     if (s.k === 't') { add('Red', s.me === 1 ? 'us' : '', '#ff7566'); add(s.r, 'n', '#ff7566'); add('to ' + s.g, 'dim'); add(s.b, 'n', '#74b4ff'); add('Blue', s.me === 2 ? 'us' : '', '#74b4ff'); }
     else if (s.k === 'w') { add(s.a, 'n'); if (s.b) add(s.b); add('♥'.repeat(Math.min(6, s.lives)) || 'Last plane', 'hearts'); }
     else { if (s.crown) add('♛', 'crown'); add(s.n, '', s.c); if (s.v !== '') add(s.v, 'n'); if (s.y !== null) add('You ' + s.y, 'dim'); if (s.crown) add('of ' + s.g, 'dim'); }
+  }
+  // on foot: the parts of the display that planes and army men share
+  basics(dt, camera, alive) {
+    if (this.paperT > 0) { if ((this.paperT -= dt) <= 0) document.body.classList.remove('papered'); } else if (this.papers.length) { this.showPaper(this.papers.shift()); document.body.classList.add('papered'); }
+    if (this.hitT > 0 && (this.hitT -= dt) <= 0) $('hitmark').classList.remove('on'); if (this.centerT > 0 && (this.centerT -= dt) <= 0) setText($('center-msg'), ''); if (this.medalT > 0) this.medalT -= dt; else if (this.medals.length) { const m = $('medal'); m.textContent = this.medals.shift(); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); this.medalT = this.medals.length ? 0.9 : 1.7; }
+    const h = $('hitmark'); h.style.left = '50%'; h.style.top = '50%'; setStyle(h, 'display', alive ? '' : 'none'); this.arcs(dt, camera); if (this.markers.size) { for (const m of this.markers.values()) { m._ar.remove(); m.remove(); } this.markers.clear(); }
   }
   // red arc pointing toward whoever hit you
   hurtFrom(dir) { this.hurts.push({ dir: dir.clone(), t: 1.1 }); if (this.hurts.length > 4) this.hurts.shift(); }
@@ -52,8 +58,11 @@ export class HUD {
     _p.copy(me.pos).addScaledVector(f, 4).project(camera); const rx = (_p.x * 0.5 + 0.5) * W + 'px', ry = (-_p.y * 0.5 + 0.5) * H + 'px', ring = $('lockring'), R = g.lockRadius(); for (const e of [$('reticle'), $('hitmark')]) { e.style.left = rx; e.style.top = ry; setStyle(e, 'display', me.alive ? '' : 'none'); }
     setStyle(ring, 'display', me.alive && g.autolock ? '' : 'none'); setStyle(ring, 'width', R * 2 + 'px'); setStyle(ring, 'height', R * 2 + 'px'); ring.style.left = rx; ring.style.top = ry; const cls = lock.id ? 'locked' : lock.cand ? 'locking' : ''; if (ring._c !== cls) { ring._c = cls; ring.setAttribute('class', cls); }
     const lk = lock.id && planes.get(lock.id); setText($('lock-label'), lk ? 'Locked on ' + lk.name : '');
-    const hd = $('hurtdir'); this.hurts = this.hurts.filter(h => (h.t -= dt) > 0); let s = ''; for (const h of this.hurts) { _a.copy(h.dir).applyQuaternion(_q.copy(camera.quaternion).invert()); const a = Math.atan2(_a.x, -_a.z), q = 0.3; s += `<path opacity="${Math.min(1, h.t).toFixed(2)}" d="M${(Math.sin(a - q) * 92).toFixed(1)} ${(-Math.cos(a - q) * 92).toFixed(1)}A92 92 0 0 1 ${(Math.sin(a + q) * 92).toFixed(1)} ${(-Math.cos(a + q) * 92).toFixed(1)}"/>`; } if (hd._s0 !== s) { hd._s0 = s; hd.innerHTML = s; }
+    this.arcs(dt, camera);
     if ((this.mapT -= dt) <= 0) { this.mapT = 0.066; this.map(g); }
+  }
+  arcs(dt, camera) {
+    const hd = $('hurtdir'); this.hurts = this.hurts.filter(h => (h.t -= dt) > 0); let s = ''; for (const h of this.hurts) { _a.copy(h.dir).applyQuaternion(_q.copy(camera.quaternion).invert()); const a = Math.atan2(_a.x, -_a.z), q = 0.3; s += `<path opacity="${Math.min(1, h.t).toFixed(2)}" d="M${(Math.sin(a - q) * 92).toFixed(1)} ${(-Math.cos(a - q) * 92).toFixed(1)}A92 92 0 0 1 ${(Math.sin(a + q) * 92).toFixed(1)} ${(-Math.cos(a + q) * 92).toFixed(1)}"/>`; } if (hd._s0 !== s) { hd._s0 = s; hd.innerHTML = s; }
   }
   // the phone's buttons show what they have left
   pads(me, g) {

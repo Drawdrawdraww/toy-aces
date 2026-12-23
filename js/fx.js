@@ -1,7 +1,7 @@
 // Effects: smoke, fire, sparks and dust as one batch of billboards, plus tracers, trails, scorch marks and flashes.
 import * as THREE from 'three';
-import { U } from './shaders.js?v=24';
-import { loadTex } from './world.js?v=24';
+import { U } from './shaders.js?v=26';
+import { loadTex } from './world.js?v=26';
 
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new THREE.Color(), rnd = (a, b) => a + Math.random() * (b - a), zero = new V3();
 // particle kinds: 0 smoke, 1 explosion film strip, 2 glow, 3 spark streak, 4 ring
@@ -95,15 +95,15 @@ export class FX {
     const fl = this.lights.reduce((a, b) => b.intensity > a.intensity ? b : a); this.mat.uniforms.flP.value.set(fl.position.x, fl.position.y, fl.position.z, fl.intensity); this.mat.uniforms.flC.value.set(fl.color.r, fl.color.g, fl.color.b);
     let n = 0; for (const t of this.tracers) { if (t.life <= 0) continue; t.life -= dt; t.prev.copy(t.pos); t.pos.addScaledVector(t.vel, dt); if (t.life <= 0 || onHit(t, t.prev, t.pos)) { t.life = 0; continue; } const L = Math.min(0.42, t.pos.distanceTo(t.start)); _a.copy(t.vel).normalize(); this.tA.setXYZ(n, t.pos.x - _a.x * L, t.pos.y - _a.y * L, t.pos.z - _a.z * L); this.tB.setXYZ(n, t.pos.x, t.pos.y, t.pos.z); n++; }
     this.tGeo.instanceCount = n; this.tMesh.visible = n > 0; this.tA.needsUpdate = this.tB.needsUpdate = true;
-    const L = this.live; L.length = 0;
+    const L = this.live, nk = this.nearK ?? 1; L.length = 0;
     for (const p of this.p) {
-      if (p.life <= 0) continue; if (p.delay > 0) { p.delay -= dt; continue; } p.life -= dt; if (p.life <= 0) continue; p.vel.y -= p.g * dt; p.vel.multiplyScalar(Math.max(0, 1 - p.drag * dt)); p.pos.addScaledVector(p.vel, dt); if (p.bounce && p.pos.y < 0.01 && p.vel.y < 0) { p.pos.y = 0.01; p.vel.y *= -p.bounce; p.vel.x *= 0.7; p.vel.z *= 0.7; } p.rot += p.spin * dt; p.d = p.pos.distanceToSquared(cam.position); if (p.d < 0.0025 && p.kind < 2) continue; L.push(p);
+      if (p.life <= 0) continue; if (p.delay > 0) { p.delay -= dt; continue; } p.life -= dt; if (p.life <= 0) continue; p.vel.y -= p.g * dt; p.vel.multiplyScalar(Math.max(0, 1 - p.drag * dt)); p.pos.addScaledVector(p.vel, dt); if (p.bounce && p.pos.y < 0.01 && p.vel.y < 0) { p.pos.y = 0.01; p.vel.y *= -p.bounce; p.vel.x *= 0.7; p.vel.z *= 0.7; } p.rot += p.spin * dt; p.d = p.pos.distanceToSquared(cam.position); if (p.d < 0.0025 * nk && p.kind < 2) continue; L.push(p);
     }
     if (this.Q !== 'low' || (this.sortT = !this.sortT)) L.sort((a, b) => b.d - a.d);
     for (let i = 0; i < L.length; i++) {
       const p = L[i], k = 1 - p.life / p.max, size = p.size * (1 + p.grow * (p.kind === 4 ? Math.pow(k, 0.5) : 1 - Math.pow(1 - k, 2.2))); let a = p.a, f = p.frame;
       if (p.kind === 0) a *= Math.min(1, k * 9) * Math.pow(1 - k, 1.25); else if (p.kind === 1) { f = p.frame < 0 ? k * 62 : Math.min(62, p.frame + k * 22); a *= Math.min(1, (1 - k) * 3); } else if (p.kind === 2 || p.kind === 4) a *= Math.pow(1 - k, 1.5); else a *= Math.min(1, (1 - k) * 2.5);
-      if (p.d < 0.05 && p.kind < 2) a *= Math.sqrt(p.d / 0.05); // don't fill the lens
+      if (p.d < 0.05 * nk && p.kind < 2) a *= Math.sqrt(p.d / 0.05 / nk); // don't fill the lens
       this.aP.setXYZW(i, p.pos.x, p.pos.y, p.pos.z, size); this.aC.setXYZW(i, p.col.r, p.col.g, p.col.b, a); this.aX.setXYZW(i, p.kind, p.rot, f, p.heat); this.aV.setXYZ(i, p.vel.x, p.vel.y, p.vel.z);
     }
     this.geo.instanceCount = L.length; for (const a of [this.aP, this.aC, this.aX, this.aV]) { a.clearUpdateRanges(); a.addUpdateRange(0, L.length * a.itemSize); a.needsUpdate = true; }

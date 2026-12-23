@@ -1,7 +1,7 @@
 // The mixer: positions every sound in 3D, muffles what is behind walls, echoes to suit the room,
 // and layers the engine, the wind and the house itself.
 import * as THREE from 'three';
-import { buildBank } from './soundbank.js?v=24';
+import { buildBank } from './soundbank.js?v=26';
 
 const MAT = { ceramic: 'ceramic', glass: 'glass', metal: 'metal', wood: 'wood', paper: 'paper', wax: 'wax', rubber: 'rubber', ball: 'ball', balloon: 'balloon', stone: 'ceramic' };
 const HIT = { plaster: 'plaster', wood: 'wood', stone: 'stone', metal: 'metal', cloth: 'cloth', leaf: 'cloth', paper: 'paper', glass: 'glass' };
@@ -14,7 +14,7 @@ export class Sound {
     if (this.ctx) { if (this.enabled) this.ctx.resume?.(); return; } if (!this.enabled) return;
     try { const C = window.AudioContext || window.webkitAudioContext; this.ctx = new C(); } catch (e) { return; }
     const c = this.ctx, g = (v, to) => { const n = c.createGain(); n.gain.value = v; if (to) n.connect(to); return n; };
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.16; this.master = g(0.85, comp); comp.connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.16; this.master = g(0.85, comp); const mu = this.mute = c.createBiquadFilter(); mu.type = 'lowpass'; mu.frequency.value = 20000; mu.Q.value = 0.4; comp.connect(mu); mu.connect(c.destination);
     this.duck = g(1, this.master); this.sfx = g(1, this.master); this.eng = g(1, this.duck); this.amb = g(1, this.duck); this.ui = g(0.7, this.master); this.mus = g(0, this.master); this.send = g(0.5); this.verbs = {};
     if (this.bank) this.wire();
   }
@@ -24,7 +24,7 @@ export class Sound {
     // room echoes have to match the sound card's own rate (44.1 or 48 kHz)
     const fit = a => { const k = this.sr / this.ctx.sampleRate; if (k === 1) return a; const o = new Float32Array(Math.floor(a.length / k)); for (let i = 0; i < o.length; i++) { const x = i * k, j = Math.floor(x), f = x - j; o[i] = a[j] * (1 - f) + (a[j + 1] || 0) * f; } return o; };
     const c = this.ctx, mk = a => { const b = c.createBuffer(1, a.length, this.sr); b.copyToChannel(a, 0); return b; }; this.buf = {};
-    for (const [n, L] of Object.entries(this.bank)) { if (n.startsWith('ir_')) { const l = fit(L[0]), r = fit(L[1]), b = c.createBuffer(2, l.length, c.sampleRate); b.copyToChannel(l, 0); b.copyToChannel(r, 1); const v = c.createConvolver(); v.buffer = b; const g = c.createGain(); g.gain.value = 0; this.send.connect(v); v.connect(g); g.connect(this.master); this.verbs[n.slice(3)] = g; } else this.buf[n] = L.map(mk); }
+    for (const [n, L] of Object.entries(this.bank)) { if (n.startsWith('ir_')) { const l = fit(L[0]), r = fit(L[1]), b = c.createBuffer(2, l.length, c.sampleRate); b.copyToChannel(l, 0); b.copyToChannel(r, 1); const v = c.createConvolver(); v.buffer = b; const g = c.createGain(); g.gain.value = 0; this.send.connect(v); v.connect(g); g.connect(this.master); this.verbs[n.slice(3)] = g; } else if (n === 'tail' || n === 'ring') { const b = c.createBuffer(2, L[0].length, this.sr); b.copyToChannel(L[0], 0); b.copyToChannel(L[1], 1); this.buf[n] = [b]; } else this.buf[n] = L.map(mk); }
     this.setRoom(this.roomName || 'great', true);
     const loop = (n, to) => { const s = c.createBufferSource(); s.buffer = this.buf[n][0]; s.loop = true; const g = c.createGain(); g.gain.value = 0; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 20000; s.connect(f); f.connect(g); g.connect(to); s.start(); return { s, g, f }; };
     this.L = { e: loop('engine', this.eng), p: loop('prop', this.eng), w: loop('wind', this.eng), b: loop('burn', this.eng), m: loop('swing', this.mus) }; this.L.m.g.gain.value = 1;
@@ -61,6 +61,8 @@ export class Sound {
   whiz(pos) { if (this.every('whiz', 0.05)) this.play('whiz', { pos, vol: 0.9, ref: 0.5 }); }
   flyby(pos) { if (this.every('fly', 0.8)) this.play('flyby', { pos, vol: 0.9, ref: 0.6 }); }
   rocket(pos) { this.play('rocket', { pos, vol: 1.2, ref: 1 }); } boostOn(pos) { this.play('boost', { pos, vol: 0.8 }); }
+  // a blast too close: the world goes dull, then comes back. k: 0 to 1
+  deafen(k) { if (!this.on) return; const f = this.mute.frequency, t = this.ctx.currentTime; f.cancelScheduledValues(t); f.setTargetAtTime(20000 * Math.pow(0.028, k), t, 0.015); f.setTargetAtTime(20000, t + 0.35 + k * 0.7, 0.35 + k * 0.5); }
   // turn the live match down while a replay is on screen
   dim(k) { if (this.on) this.duck.gain.setTargetAtTime(k, this.ctx.currentTime, 0.1); this.low = k; }
   ui1(n, vol = 0.6) { this.play(n, { vol, bus: this.ui, wet: 0 }); }

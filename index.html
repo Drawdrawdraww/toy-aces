@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Toy Aces</title>
-<meta name="claude:search" content="Toy Aces is a 3D browser dogfight game where small die-cast toy planes chase and shoot each other through a realistic sunlit house with a great room, corridors, library, playroom and conservatory. Vases, glasses, books and lamps shatter when hit. Players fly with keyboard, mouse or touch controls, against bots or with friends who join from a shared link. Similar to arcade flight combat games.">
+<meta name="claude:search" content="Toy Aces is a 3D browser dogfight game where small die-cast toy planes chase and shoot each other through a realistic sunlit house with a great room, corridors, library, playroom and conservatory. Vases, glasses, books and lamps shatter when hit. Players fly with keyboard, mouse or touch controls, against bots or with friends who join from a shared link. A first try of an army men mode puts the player on foot as a plastic toy soldier on the playroom rug, in a gun game whose winners take off in planes. Similar to arcade flight combat and toy soldier shooter games.">
 <meta name="description" content="Tiny die-cast warbirds dogfight through a sunlit house. Play with friends from a link, no install.">
 <meta name="theme-color" content="#14100c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=26">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/jsm/" } }
 </script>
@@ -39,6 +39,7 @@
   <div id="pipper"></div>
   <div id="markers"></div>
   <div id="hitmark"><i></i></div>
+  <div id="gotcha" aria-live="polite"></div>
   <svg id="hurtdir" viewBox="-100 -100 200 200"></svg>
   <div id="flight">
     <div class="big"><b id="spd">0</b><span>m/s</span></div>
@@ -54,7 +55,14 @@
   <div id="medal"></div>
   <div id="center-msg"></div>
   <div id="paper" class="news" aria-live="polite"><div class="mast"><span>Late edition</span><b>The Daily Propeller</b><span>2 crumbs</span></div><div class="body"><div><h3 id="paper-head"></h3><p id="paper-sub"></p></div><div id="paper-art"></div></div><i class="copy"></i></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="scope" class="hidden"></div>
+  <div id="sky" class="hidden"><i></i><b id="sky-text"></b></div>
+  <div id="kitbox"><div class="gunline"><span id="gun-name"></span><b id="gun-ammo"></b><em id="gun-mag"></em></div><div class="hull"><i id="man-hp"></i></div></div>
+  <div id="ladder" aria-hidden="true"></div>
+  <div id="keys" class="hidden"></div>
   <div id="touch" class="hidden">
+    <div id="look"></div>
     <div id="steer"><div id="stick" data-tip="Drag anywhere here to steer"><div id="knob"></div></div></div>
     <div id="throttle-zone" role="slider" aria-label="Speed"><i id="throttle-fill"></i><div id="throttle-knob"><b id="thr-spd">0</b></div><span>Speed</span></div>
     <div id="boost-btn" class="pad" role="button" aria-label="Boost"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l6-6 6 6M6 18.5l6-6 6 6"/></svg><span>Boost</span></div>
@@ -149,6 +157,7 @@
         <p class="touch-only"><b>Speed.</b> Slide the bar on the left edge. About halfway gives the tightest turns.</p>
         <p class="touch-only"><b>Fire and Boost.</b> Hold either one, or slide your thumb from one onto the other to do both. The blue ring is the boost you have left.</p>
         <p class="touch-only"><b>Rocket.</b> Lights up when you have one. Lock on first, then tap.</p>
+        <p><b>Army men (new, first try).</b> <span class="desk-only">Move with W A S D, Shift runs, Space jumps, C crouches, or slides if you are running. Left click fires, right click aims, R reloads.</span><span class="touch-only">Left thumb moves, right thumb looks. Push the stick all the way forward to run.</span> Each kill gives you the next of eight guns, and after the last one you fly. Three winners end the match. When planes are up, get under something.</p>
         <p><b>Lock on.</b> Keep a plane inside the big circle for a moment and your guns track it.</p>
         <p><b>Parcels.</b> The teal parcels hold a power-up: flares fool a rocket, mines wait behind you, a shield stops everything for 5 seconds, and the shrink ray makes you tiny.</p>
         <p><b>Other pickups.</b> The red cross repairs, the canister refills boost, the rocket crate gives one rocket. Three kills in a row also earns rockets.</p>
@@ -170,6 +179,6 @@
 <div id="rotate" class="screen hidden"><div><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="26" y="12" width="28" height="56" rx="5"/><path d="M36 61h8"/></svg><h2>Turn your phone sideways</h2><p>If nothing happens, switch off rotation lock.</p></div></div>
 <div id="loading" class="screen"><div class="load"><h1><span>Toy</span> <span>Aces</span></h1><div class="loadbar"><i id="load-bar"></i></div><p id="load-msg">Opening the curtains</p></div></div>
 
-<script type="module" src="js/main.js?v=24"></script>
+<script type="module" src="js/main.js?v=26"></script>
 </body>
 </html>

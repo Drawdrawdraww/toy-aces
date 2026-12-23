@@ -1,6 +1,6 @@
 // Frame pipeline: sun shadows → floor mirror → scene (HDR) → light shafts → bloom → lens and film look.
 import * as THREE from 'three';
-import { U, dynRoom } from './shaders.js?v=24';
+import { U, dynRoom } from './shaders.js?v=26';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quadGeo = new THREE.BufferGeometry(); quadGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3)); quadGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2));
@@ -18,7 +18,7 @@ export class Renderer {
     const HF = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q === 'high' ? 4 : Q === 'medium' ? 2 : 0 }); this.rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.rtRefl = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.rtVol = new THREE.WebGLRenderTarget(4, 4, HF); this.rtVol2 = new THREE.WebGLRenderTarget(4, 4, HF);
-    this.down = []; this.up = []; for (let i = 0; i < 5; i++) { this.down.push(new THREE.WebGLRenderTarget(4, 4, HF)); this.up.push(new THREE.WebGLRenderTarget(4, 4, HF)); }
+    this.rtLens = new THREE.WebGLRenderTarget(4, 4, HF); this.rtLens2 = new THREE.WebGLRenderTarget(4, 4, HF); this.down = []; this.up = []; for (let i = 0; i < 5; i++) { this.down.push(new THREE.WebGLRenderTarget(4, 4, HF)); this.up.push(new THREE.WebGLRenderTarget(4, 4, HF)); }
     // light shafts: march through the air, asking the sun's shadow maps whether each step is lit
     this.mVol = pass(`varying vec2 vUv; uniform sampler2D tD, tFar, tNear; uniform mat4 iVP, farM, nearM; uniform vec3 cam, sun, col, bMin, bMax; uniform float k, fr, hasNear;
       #include <packing>
@@ -34,7 +34,7 @@ export class Renderer {
     this.mDown = pass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float first; vec3 S(vec2 o){ vec3 c = texture2D(t, vUv + o*px).rgb; if (first > 0.) { c = min(c, vec3(24.)); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(first*.6, first*2.4, l); c /= 1. + l*.04; float bl = max(0., c.b - max(c.r, c.g*.9)); c = mix(c, vec3(dot(c, vec3(.3,.59,.11))), clamp(bl/max(l*.25, 1e-3), 0., 1.)*.8); } return c; }
       void main(){ vec3 c = S(vec2(0.))*.125 + (S(vec2(-1.,-1.)) + S(vec2(1.,-1.)) + S(vec2(-1.,1.)) + S(vec2(1.,1.)))*.125 + (S(vec2(-2.,0.)) + S(vec2(2.,0.)) + S(vec2(0.,2.)) + S(vec2(0.,-2.)))*.0625 + (S(vec2(-2.,-2.)) + S(vec2(2.,2.)) + S(vec2(-2.,2.)) + S(vec2(2.,-2.)))*.03125; gl_FragColor = vec4(c, 1.); }`, { t: u(null), px: u(new THREE.Vector2()), first: u(0) });
     this.mUp = pass(`varying vec2 vUv; uniform sampler2D t, b; uniform vec2 px; uniform float w; void main(){ vec3 c = texture2D(t, vUv).rgb*4.; for (int i = 0; i < 4; i++) { vec2 o = i == 0 ? vec2(1,0) : i == 1 ? vec2(-1,0) : i == 2 ? vec2(0,1) : vec2(0,-1); c += texture2D(t, vUv + o*px*1.3).rgb*2.; vec2 e = vec2(o.x - o.y, o.x + o.y); c += texture2D(t, vUv + e*px*1.3).rgb; } gl_FragColor = vec4(texture2D(b, vUv).rgb + c/16.*w, 1.); }`, { t: u(null), b: u(null), px: u(new THREE.Vector2()), w: u(1) });
-    this.mFinal = pass(`varying vec2 vUv; uniform sampler2D tS, tB, tV, tD; uniform float exposure, bloom, time, hurt, low, vig, ca, mb, flash, sat; uniform vec2 px; uniform mat4 iVP, pVP; uniform vec3 cam;
+    this.mFinal = pass(`varying vec2 vUv; uniform sampler2D tS, tB, tV, tD, tL; uniform float lens, exposure, bloom, time, hurt, low, vig, ca, mb, flash, sat; uniform vec2 px; uniform mat4 iVP, pVP; uniform vec3 cam;
       vec3 agx(vec3 v){ const mat3 M = mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
         v = M*v; v = clamp(log2(max(v, 1e-10)), -12.47393, 4.026069); v = (v + 12.47393)/16.5; vec3 x2 = v*v, x4 = x2*x2; return 15.5*x4*x2 - 40.14*x4*v + 31.96*x4 - 6.868*x2*v + .4298*x2 + .1191*v - .00232; }
       vec3 agxOut(vec3 v){ const mat3 M = mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116); return max(M*v, vec3(0.)); }
@@ -52,6 +52,7 @@ export class Renderer {
           c = smoothEdge(vUv);
         #endif
         if (ca > 0.) { vec2 o = d*r2*ca; c.r = mix(c.r, texture2D(tS, vUv + o).r, .9); c.b = mix(c.b, texture2D(tS, vUv - o).b, .9); }
+        if (lens > 0.) { float z = texture2D(tD, vUv).x; vec4 q = iVP*vec4(vUv*2.-1., z*2.-1., 1.); float D = z < .021 ? 0. : distance(q.xyz/q.w, cam); c = mix(c, texture2D(tL, vUv).rgb, lens*smoothstep(3.2, 11., D)*.72); } // seen from army man height, the far side of the room is out of focus
         c += texture2D(tV, vUv).rgb; c += texture2D(tB, vUv).rgb*bloom; c += vec3(1.,.82,.6)*flash;
         c *= exposure*mix(1., 1. - smoothstep(.1, .62, r2)*.62, vig)*vec3(.965, 1., 1.085);
         c = agx(c); // film response, then a warm, contrasty grade
@@ -59,8 +60,8 @@ export class Renderer {
         c = agxOut(c); { float k = smoothstep(0., .07, c.b - max(c.r, c.g))*(1. - smoothstep(.02, .22, (c.r - c.g)/max(c.b, 1e-3))); c.r = mix(c.r, min(c.r, c.g - (c.b - c.g)*.3), k*.9); } // keep skies blue, not lilac
         c = mix(c, vec3(.62,.03,.01)*(.35 + l), clamp(hurt*smoothstep(.05,.42,r2)*1.25, 0., .85)); if (low > 0.) { float g = dot(c, vec3(.3,.59,.11)); c = mix(c, vec3(g)*vec3(1.08,.95,.92), low*.55); }
         c += (h(vUv*vec2(913.,577.)) - .5)*.022; gl_FragColor = vec4(c, 1.); }`,
-      { tS: u(this.rt.texture), tB: u(this.up[0].texture), tV: u(null), tD: u(this.rt.depthTexture), exposure: u(1), bloom: u(0.09), time: u(0), hurt: u(0), low: u(0), vig: u(1), ca: u(0.012), mb: u(0), flash: u(0), sat: u(1), px: u(new THREE.Vector2()), iVP: u(new THREE.Matrix4()), pVP: u(new THREE.Matrix4()), cam: u(new THREE.Vector3()) }, Q === 'high' ? { MBLUR: 1 } : {});
-    this.black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true; this.mFinal.uniforms.tV.value = this.black;
+      { tS: u(this.rt.texture), tB: u(this.up[0].texture), tV: u(null), tD: u(this.rt.depthTexture), tL: u(null), lens: u(0), exposure: u(1), bloom: u(0.09), time: u(0), hurt: u(0), low: u(0), vig: u(1), ca: u(0.012), mb: u(0), flash: u(0), sat: u(1), px: u(new THREE.Vector2()), iVP: u(new THREE.Matrix4()), pVP: u(new THREE.Matrix4()), cam: u(new THREE.Vector3()) }, Q === 'high' ? { MBLUR: 1 } : {});
+    this.black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true; this.mFinal.uniforms.tV.value = this.mFinal.uniforms.tL.value = this.black;
     this.mirror = new THREE.PerspectiveCamera(); this.prevVP = new THREE.Matrix4(); this.resize();
   }
   // Room reflections: photograph each room from its middle, then blur for each roughness level.
@@ -86,10 +87,12 @@ export class Renderer {
   dynMats = new Set();
   addDyn(m) { this.dynMats.add(m); if (this.dynEnv) m.envMap = this.dynEnv; return m; }
   setDynEnv(t) { if (this.dynEnv === t) return; this.dynEnv = t; for (const m of this.dynMats) m.envMap = t; if (this.world) for (const m of this.world.dynMats) m.envMap = t; }
+  // army men need a sharper sun map over a smaller area
+  closeUp(on) { if (!this.near) return; const sh = this.world.sun.shadow, c = sh.camera, s = on ? (this.Q === 'high' ? 2.6 : 2.2) : (this.Q === 'high' ? 5.5 : 4); this.nearHalf = s; c.left = c.bottom = -s; c.right = c.top = s; c.updateProjectionMatrix(); sh.normalBias = on ? 0.0022 : 0.006; sh.bias = on ? -0.0003 : -0.0006; if (this.Q === 'high') sh.radius = 59 * 0.018 / (2 * s); }
   sunFollow(p) { const w = this.world, s = w.sun; if (!this.near) return; const L = _m.lookAt(_o, _a.copy(w.sunDir).negate(), _up), tex = this.nearHalf * 2 / s.shadow.mapSize.x; _im.copy(L).invert(); _a.copy(p).applyMatrix4(_im); _a.x = Math.round(_a.x / tex) * tex; _a.y = Math.round(_a.y / tex) * tex; _a.applyMatrix4(L); s.target.position.copy(_a); s.position.copy(_a).addScaledVector(w.sunDir, 32); s.target.updateMatrixWorld(); s.updateMatrixWorld(); }
   resize() {
     const w = innerWidth, h = innerHeight, r = this.r; r.setPixelRatio(this.pr); r.setSize(w, h); const W = Math.max(8, Math.floor(w * this.pr * this.scale)), H = Math.max(8, Math.floor(h * this.pr * this.scale)); this.W = W; this.H = H;
-    this.rt.setSize(W, H); const s2 = (t, k) => t.setSize(Math.max(4, W >> k), Math.max(4, H >> k)); if (this.Q === 'high') s2(this.rtRefl, 1); if (this.Q !== 'low') { s2(this.rtVol, 1); s2(this.rtVol2, 1); } this.down.forEach((t, i) => s2(t, i + 1)); this.up.forEach((t, i) => s2(t, i + 1));
+    this.rt.setSize(W, H); const s2 = (t, k) => t.setSize(Math.max(4, W >> k), Math.max(4, H >> k)); if (this.Q === 'high') s2(this.rtRefl, 1); if (this.Q !== 'low') { s2(this.rtVol, 1); s2(this.rtVol2, 1); s2(this.rtLens, 1); s2(this.rtLens2, 1); } this.down.forEach((t, i) => s2(t, i + 1)); this.up.forEach((t, i) => s2(t, i + 1));
   }
   blit(mat, target) { quad.material = mat; this.r.setRenderTarget(target); this.r.render(quadScene, quadCam); }
   render(scene, camera, overlay, o) {
@@ -101,11 +104,12 @@ export class Renderer {
       m.matrixWorld.multiply(_flipX); m.matrixWorldInverse.copy(m.matrixWorld).invert(); m.matrixWorldAutoUpdate = false;
       const P = _p.setFromNormalAndCoplanarPoint(_up, _o).applyMatrix4(m.matrixWorldInverse), cp = _v4.set(P.normal.x, P.normal.y, P.normal.z, P.constant), pm = m.projectionMatrix; _q.set((Math.sign(cp.x) + pm.elements[8]) / pm.elements[0], (Math.sign(cp.y) + pm.elements[9]) / pm.elements[5], -1, (1 + pm.elements[10]) / pm.elements[14]); cp.multiplyScalar(2 / cp.dot(_q)); pm.elements[2] = cp.x; pm.elements[6] = cp.y; pm.elements[10] = cp.z + 1 - 0.003; pm.elements[14] = cp.w; m.projectionMatrixInverse.copy(pm).invert();
       U.reflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
-      for (const f of w.floors) f.visible = false; U.reflOn.value = 0; o.onMirror?.(true); w.gardenMat.uniforms.mir.value = 1; r.setRenderTarget(this.rtRefl); r.clear(); r.render(scene, m); o.onMirror?.(false); w.gardenMat.uniforms.mir.value = 0; for (const f of w.floors) f.visible = true; U.tRefl.value = this.rtRefl.texture; U.reflOn.value = 1; r.shadowMap.needsUpdate = false;
+      for (const f of w.floors) f.visible = false; U.reflOn.value = 0; w.mirrorLod(true); o.onMirror?.(true); w.gardenMat.uniforms.mir.value = 1; r.setRenderTarget(this.rtRefl); r.clear(); r.render(scene, m); w.mirrorLod(false); o.onMirror?.(false); w.gardenMat.uniforms.mir.value = 0; for (const f of w.floors) f.visible = true; U.tRefl.value = this.rtRefl.texture; U.reflOn.value = 1; r.shadowMap.needsUpdate = false;
     } else U.reflOn.value = 0;
-    r.setRenderTarget(this.rt); r.clear(); r.render(scene, camera); if (overlay) { r.clearDepth(); r.render(overlay, camera); }
+    r.setRenderTarget(this.rt); r.clear(); r.render(scene, camera); if (overlay && o.lens !== undefined && o.hands) { const g = r.getContext(); g.depthRange(0, 0.02); r.render(overlay, camera); g.depthRange(0, 1); } else if (overlay) { r.clearDepth(); r.render(overlay, camera); } // hands sit in front of everything without wiping the room's depth
     _vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); const iVP = _ivp.copy(_vp).invert(), f = this.mFinal.uniforms; f.px.value.set(1 / this.rt.width, 1 / this.rt.height);
     if (this.fx.vol) { const v = this.mVol.uniforms; v.iVP.value.copy(iVP); v.cam.value.copy(camera.position); v.fr.value = this.frame % 8; v.k.value += (({ great: 0.0105, hall: 0.011, east: 0.008, play: 0.010, library: 0.012, sun: 0.0032 }[room.name] || 0.01) - v.k.value) * 0.05; const sh = w.sun.shadow; v.hasNear.value = this.near && sh.map ? 1 : 0; if (sh.map) { v.tNear.value = sh.map.texture; v.nearM.value.copy(sh.matrix); } this.blit(this.mVol, this.rtVol); const b = this.mBlur.uniforms; b.t.value = this.rtVol.texture; b.d.value.set(1 / this.rtVol.width, 0); this.blit(this.mBlur, this.rtVol2); b.t.value = this.rtVol2.texture; b.d.value.set(0, 1 / this.rtVol.height); this.blit(this.mBlur, this.rtVol); f.tV.value = this.rtVol.texture; } else f.tV.value = this.black;
+    f.lens.value = this.Q === 'low' ? 0 : o.lens || 0; if (f.lens.value > 0) { const b = this.mBlur.uniforms, w2 = this.rtLens.width, h2 = this.rtLens.height; for (const k of [0.7, 1.3]) { b.t.value = k === 1 ? this.rt.texture : this.rtLens2.texture; b.d.value.set(k / w2, 0); this.blit(this.mBlur, this.rtLens); b.t.value = this.rtLens.texture; b.d.value.set(0, k / h2); this.blit(this.mBlur, this.rtLens2); } f.tL.value = this.rtLens2.texture; }
     { const d = this.mDown.uniforms; let src = this.rt; const n = this.Q === 'low' ? 4 : 5; for (let i = 0; i < n; i++) { d.t.value = src.texture; d.px.value.set(1 / src.width, 1 / src.height); d.first.value = i ? 0 : 1.6 / Math.max(0.5, this.exposure); this.blit(this.mDown, this.down[i]); src = this.down[i]; }
       const p = this.mUp.uniforms; let up = this.down[n - 1]; for (let i = n - 2; i >= 0; i--) { p.t.value = up.texture; p.b.value = this.down[i].texture; p.px.value.set(1 / up.width, 1 / up.height); p.w.value = 1.15; this.blit(this.mUp, this.up[i]); up = this.up[i]; } }
     f.iVP.value.copy(iVP); f.pVP.value.copy(this.frame > 2 ? this.prevVP : _vp); f.cam.value.copy(camera.position); f.time.value = this.frame % 97 * 0.13; f.exposure.value = this.exposure; f.hurt.value = o.hurt || 0; f.low.value = o.low || 0; f.mb.value = this.fx.blur && !((o.shock || 0) > 0.03) ? (o.blur ?? 0) : 0; f.flash.value = o.flash || 0; f.ca.value = (o.shock || 0) > 0.03 ? o.shock * 0.035 : 0; f.sat.value = o.sat ?? 1;

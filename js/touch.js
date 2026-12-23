@@ -1,6 +1,6 @@
 // Phone and tablet controls: a stick that appears under your left thumb, a speed slider on the edge,
 // and Fire, Boost and Rocket under your right thumb. Also keeps the game full screen where the phone allows it.
-import { $ } from './hud.js?v=24';
+import { $ } from './hud.js?v=26';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Touch {
@@ -23,6 +23,9 @@ export class Touch {
     zone.addEventListener('pointermove', e => { if (e.pointerId === this.id) move(e); });
     const end = e => { if (e.pointerId === this.id) this.release(); }; zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
     this.draw = draw;
+    // ---------- on foot: drag anywhere on the right to look, also with the thumb that is firing ----------
+    const look = $('look'), eyes = new Map(); const eye = e => { const p = eyes.get(e.pointerId); if (!p) return; const k = 720 / Math.max(360, innerHeight) * 1.9; on.look((e.clientX - p[0]) * k, (e.clientY - p[1]) * k); p[0] = e.clientX; p[1] = e.clientY; };
+    for (const z of [look, $('fire')]) { z.addEventListener('pointerdown', e => { if (!on.foot()) return; eyes.set(e.pointerId, [e.clientX, e.clientY]); if (z === look) z.setPointerCapture(e.pointerId); }); z.addEventListener('pointermove', eye); for (const n of ['pointerup', 'pointercancel']) z.addEventListener(n, e => eyes.delete(e.pointerId)); }
     // ---------- speed slider ----------
     const tz = $('throttle-zone'), set = e => { const r = tz.getBoundingClientRect(), k = $('throttle-knob').offsetHeight; this.thr = clamp(1 - (e.clientY - r.top - k / 2) / (r.height - k), 0, 1); this.put(); };
     tz.addEventListener('pointerdown', e => { tz.setPointerCapture(e.pointerId); tz.classList.add('on'); set(e); }); tz.addEventListener('pointermove', e => { if (tz.classList.contains('on')) set(e); });
@@ -33,7 +36,7 @@ export class Touch {
     const press = (k, id, v) => { held[k][v ? 'add' : 'delete'](id); this[k] = held[k].size > 0; btn[k].classList.toggle('on', this[k]); if (v) on.used(k); };
     for (const k in btn) {
       const b = btn[k], other = k === 'fire' ? 'boost' : 'fire', off = e => { press(k, e.pointerId, false); press(other, e.pointerId, false); };
-      b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); press(k, e.pointerId, true); }); b.addEventListener('pointermove', e => { if (held[k].has(e.pointerId)) press(other, e.pointerId, over(btn[other], e)); });
+      b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); press(k, e.pointerId, true); }); b.addEventListener('pointermove', e => { if (held[k].has(e.pointerId)) press(other, e.pointerId, !on.foot() && over(btn[other], e)); });
       b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off);
     }
     this.clear = () => { for (const k in held) { held[k].clear(); this[k] = false; btn[k].classList.remove('on'); } };

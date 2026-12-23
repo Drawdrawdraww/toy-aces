@@ -2,8 +2,8 @@
 // Her body is one skinned mesh under a few layers of fur; every pose is worked out here, legs included.
 // The host's cat decides what to do; everyone else is told and plays the same moves.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=24';
-import { lighter } from './lod.js?v=24';
+import { lit } from './shaders.js?v=26';
+import { lighter } from './lod.js?v=26';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, X = new V3(1, 0, 0), Y = new V3(0, 1, 0), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const sm = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, rnd = (a, b) => a + Math.random() * (b - a);
@@ -143,17 +143,18 @@ export class Cat {
   jumping(dt) { const L = this.L, t = L.t, k = clamp((t - 0.10) / 0.42, 0, 1), up = this.a1.y > this.a0.y; this.turnTo(this.a1, dt, 12); L.pos.lerpVectors(this.a0, this.a1, sm(0, 1, k)); L.pos.y = lerp(this.a0.y, this.a1.y, up ? sm(0, 0.7, k) : sm(0.25, 1, k)); L.hop = Math.sin(k * Math.PI) * (up ? 0.16 : 0.10) * this.S; if (t > 0.92) { L.hop = 0; L.pos.copy(this.a1); this.spot = this.next; const a = this.after; this.after = null; if (a) { if (!this.go(a[0], a[1], a[2])) this.settle(); } else { this.settle(this.spot && Math.random() < 0.7 ? ST.sit : null); if (this.spot) this.rest_ = rnd(9, 20); } } }
   settle(s = null) { const L = this.L; this.path = null; L.vel = 0; const r = Math.random(); L.state = s ?? (r < 0.5 ? ST.sit : r < 0.75 ? ST.groom : ST.lie); L.t = 0; this.rest_ = L.state === ST.lie ? rnd(9, 18) : rnd(4, 11); }
   // someone shot her. She is fine, but she is not happy.
-  shotBy(id) { this.hits++; this.hitT = 4; const L = this.L; if (this.mad <= 0 && this.hits >= 6 && this.G.planes.get(id)) { this.mad = 9; this.madAt = id; this.hits = 0; this.cool = Math.min(this.cool, 0.4); this.say('hiss', 1); this.G.catMad(id); } else if (L.state === ST.lie || L.state === ST.groom || L.state === ST.sit) { this.say('meow', 1.15); this.flee(); } }
+  shotBy(id) { this.hits++; this.hitT = 4; const L = this.L; if (this.mad <= 0 && this.hits >= 6 && this.G.who(id)) { this.mad = 9; this.madAt = id; this.hits = 0; this.cool = Math.min(this.cool, 0.4); this.say('hiss', 1); this.G.catMad(id); } else if (L.state === ST.lie || L.state === ST.groom || L.state === ST.sit) { this.say('meow', 1.15); this.flee(); } }
   flee() { for (let i = 0; i < 8; i++) { const q = this.floor?.random(); if (q && this.go(q[0], q[1])) return; } }
   say(n, rate = 1, vol = 0.9) { const p = _e.copy(this.L.pos).setY(this.L.pos.y + 0.34 * this.S).clone(); this.G.sound.play(n, { pos: p, vol, rate, ref: 1.1 }); this.G.broadcast({ t: 'cv', n, r: rate }); }
   think(dt) {
     const G = this.G, L = this.L, S = this.S; L.t += dt; this.cool -= dt; this.mad -= dt; if ((this.hitT -= dt) <= 0) this.hits = 0; if (L.state === ST.pounce) { this.strike(dt); return; } if (L.state === ST.jump) { this.jumping(dt); return; }
-    const eye = _d.copy(L.pos).setY(L.pos.y + 0.33 * S), mad = this.mad > 0 && G.planes.get(this.madAt), foe = mad && mad.alive ? mad : null; let near = null, nd = 5.2, prey = null, pd = 9;
-    for (const p of G.planes.values()) { if (!p.alive || p.inv > 0) continue; const d = p.pos.distanceTo(eye); if (d < nd && G.world.clear(eye, p.pos)) { nd = d; near = p; const h = Math.hypot(p.pos.x - L.pos.x, p.pos.z - L.pos.z), low = p.pos.y - L.pos.y < 1.12 * S && p.pos.y > L.pos.y - 0.45 * S; if (low && h < 2.2 * S && h < pd && (!foe || p === foe)) { pd = h; prey = p; } } }
+    const eye = _d.copy(L.pos).setY(L.pos.y + 0.33 * S), mad = this.mad > 0 && G.who(this.madAt), foe = mad && mad.alive ? mad : null; let near = null, nd = 5.2, prey = null, pd = 9;
+    for (const p of G.prey()) { if (!p.alive || p.inv > 0 || (p.army && Math.hypot(p.vel.x, p.vel.z) < 0.2)) continue; // small things only count when they move
+      const d = p.pos.distanceTo(eye); if (d < nd && G.world.clear(eye, p.pos)) { nd = d; near = p; const h = Math.hypot(p.pos.x - L.pos.x, p.pos.z - L.pos.z), low = p.pos.y - L.pos.y < 1.12 * S && p.pos.y > L.pos.y - 0.45 * S; if (low && h < 2.2 * S && h < pd && (!foe || p === foe)) { pd = h; prey = p; } } }
     const aim = foe || prey || near; if (aim) L.look.lerp(aim.pos, 1 - Math.exp(-8 * dt)); else { _a.set(-Math.sin(L.yaw), 0, -Math.cos(L.yaw)).multiplyScalar(2).add(eye); _a.y = eye.y - 0.1 + Math.sin(L.t * 0.7) * 0.15; L.look.lerp(_a, 1 - Math.exp(-3 * dt)); }
     if (prey && this.cool <= 0) { // where will it be when the paw gets there?
       const at = _a.copy(prey.pos).addScaledVector(prey.vel, HIT), h = Math.hypot(at.x - L.pos.x, at.z - L.pos.z); if (h < (foe ? 1.45 : 1.2) * S && at.y - L.pos.y < 1.12 * S && at.y > 0.02 && this.turnTo(at, dt, 14) < 0.9) { this.spring(prey, at); return; }
-      if (L.state !== ST.stalk && L.state !== ST.angry && pd < 1.9 * S && Math.random() < dt * 5) { L.state = ST.stalk; L.t = 0; L.vel = 0; this.path = null; this.preyId = prey.id; if (prey === G.me) G.hud.center('Marmalade has seen you.\nClimb!', 1.4); else G.tellOne(prey.id, { t: 'cw' }); }
+      if (L.state !== ST.stalk && L.state !== ST.angry && pd < 1.9 * S && Math.random() < dt * 5) { L.state = ST.stalk; L.t = 0; L.vel = 0; this.path = null; this.preyId = prey.id; if (prey.army) { if (prey === G.army.me) G.hud.center('Marmalade has seen you.\nStand still!', 1.6); } else if (prey === G.me) G.hud.center('Marmalade has seen you.\nClimb!', 1.4); else G.tellOne(prey.id, { t: 'cw' }); }
     }
     if (foe) { if (L.state !== ST.angry || (this.repath = (this.repath || 0) - dt) <= 0) { this.repath = 0.5; if (!this.go(foe.pos.x, foe.pos.z, ST.angry)) { L.state = ST.angry; this.path = null; } } }
     else if (L.state === ST.angry) this.settle(ST.sit);
@@ -162,7 +163,7 @@ export class Cat {
     if (!this.path && L.state !== ST.angry && (this.rest_ -= dt) <= 0) { if (this.want) { const w = this.want; this.want = null; if (Math.hypot(w[3] - L.pos.x, w[4] - L.pos.z) < 0.5) { this.hopTo([w[0], w[1], w[2]], w); return; } } this.wander(); }
     if (L.state === ST.sit && near && this.cool < -2 && Math.random() < dt * 0.10) this.say('meow', rnd(0.92, 1.1), 0.7);
   }
-  wander() { const G = this.G, H = [...G.planes.values()].filter(p => p.alive), P = H.filter(p => !p.bot), who = P.length && Math.random() < 0.55 ? P[Math.floor(Math.random() * P.length)] : H.length ? H[Math.floor(Math.random() * H.length)] : null, L = this.L; this.rush = Math.random() < 0.55; this.want = null;
+  wander() { const G = this.G, H = [...G.prey()].filter(p => p.alive), P = H.filter(p => !p.bot), who = P.length && Math.random() < 0.55 ? P[Math.floor(Math.random() * P.length)] : H.length ? H[Math.floor(Math.random() * H.length)] : null, L = this.L; this.rush = Math.random() < 0.55; this.want = null;
     // most often she picks a table with a good view of somebody
     if (this.floor.perch.length && Math.random() < 0.62) { const near = who && Math.random() < 0.75 ? who.pos : L.pos, S = [...this.floor.perch].filter(q => q !== this.spot).sort((a, b) => Math.hypot(a[0] * this.S - near.x, a[2] * this.S - near.z) - Math.hypot(b[0] * this.S - near.x, b[2] * this.S - near.z)), q = S[Math.floor(Math.random() * Math.min(4, S.length))]; if (q && this.go(q[3], q[4])) { this.want = q; return; } } for (let i = 0; i < 10; i++) { let q = this.floor.random(); if (H.length && i < 5 && Math.random() < 0.6) { const p = H[Math.floor(Math.random() * H.length)]; q = this.floor.nearest(p.pos.x + rnd(-1.5, 1.5) * this.S, p.pos.z + rnd(-1.5, 1.5) * this.S) || q; } if (q && Math.hypot(q[0] - this.L.pos.x, q[1] - this.L.pos.z) > 1.2 && this.go(q[0], q[1])) return; } this.settle(); }
   // turn toward a point; returns how far off she still is
@@ -178,10 +179,10 @@ export class Cat {
     this.say('swish', 1, 0.8);
   }
   strike(dt) {
-    const L = this.L, G = this.G, p = G.planes.get(this.preyId), t = L.t; if (p && p.alive && t < HIT) { _a.copy(p.pos).addScaledVector(p.vel, HIT - t); L.tgt.lerp(_a, Math.min(1, dt * 9)); L.look.copy(p.pos); } this.turnTo(L.tgt, dt, 8);
+    const L = this.L, G = this.G, p = G.who(this.preyId), t = L.t; if (p && p.alive && t < HIT) { _a.copy(p.pos).addScaledVector(p.vel, HIT - t); L.tgt.lerp(_a, Math.min(1, dt * 9)); L.look.copy(p.pos); } this.turnTo(L.tgt, dt, 8);
     const k = this.dive ? sm(0.03, 0.40, t) : sm(0.03, 0.24, t); L.pos.lerpVectors(this.from, this.to, k).setY(this.dive ? this.from.y * (1 - sm(0.22, 0.56, t)) : this.from.y); L.hop = this.up * (t < 0.22 ? sm(0.03, 0.22, t) : Math.max(0, 1 - Math.pow((t - 0.22) / 0.34, 2)));
     if (!this.done && t >= HIT) { this.done = true; if (p && p.alive && !(p.inv > 0) && p.pos.distanceTo(L.tgt) < 0.17 + p.hitR * 0.6) { const v = new V3(L.paw ? -1 : 1, -0.15, -0.35).applyAxisAngle(Y, L.yaw).normalize().multiplyScalar(2.6); G.swat(p, v); } }
-    if (t > 1.05) { L.hop = 0; if (this.dive) { this.spot = null; L.pos.y = 0; } else if (this.spot) L.pos.copy(this.from); this.cool = this.mad > 0 ? 0.9 : rnd(2.2, 4.5); if (this.mad > 0) { L.state = ST.angry; L.t = 0; this.repath = 0; } else { this.settle(ST.sit); this.rest_ = rnd(1.5, 4); if (this.done && Math.random() < 0.35) L.state = ST.groom; } }
+    if (t > 1.05) { L.hop = 0; if (this.dive) { this.spot = null; L.pos.y = 0; } else if (this.spot) L.pos.copy(this.from); this.cool = this.mad > 0 ? 0.9 : this.army ? rnd(9, 17) : rnd(2.2, 4.5); if (this.mad > 0) { L.state = ST.angry; L.t = 0; this.repath = 0; } else { this.settle(ST.sit); this.rest_ = rnd(1.5, 4); if (this.done && Math.random() < 0.35) L.state = ST.groom; } }
   }
   // does this bullet touch her?
   touched(a, b, seg) { const L = this.L, S = this.S, f = _a.set(-Math.sin(L.yaw), 0, -Math.cos(L.yaw)), sit = L.state === ST.sit || L.state === ST.groom, h = L.hop; if (Math.hypot(b.x - L.pos.x, b.z - L.pos.z) > 1.4 || b.y > 1.4 + h + L.pos.y) return false; const c = _b; for (const [z, y, r] of sit ? [[0.02, 0.15, 0.09], [0.06, 0.34, 0.055]] : [[-0.12, 0.2, 0.075], [0.05, 0.2, 0.075], [0.23, 0.29, 0.055]]) if (seg(a, b, c.copy(L.pos).addScaledVector(f, z * S).setY(L.pos.y + y * S + h)) < r * S) return true; return false; }
@@ -203,6 +204,8 @@ class Floor {
   id(x, z) { const i = Math.floor((x - this.ox) / this.c), j = Math.floor((z - this.oz) / this.c); return i < 0 || j < 0 || i >= this.w || j >= this.h ? -1 : j * this.w + i; }
   at(i) { return [this.ox + (i % this.w + 0.5) * this.c, this.oz + (Math.floor(i / this.w) + 0.5) * this.c]; }
   free(x, z) { const i = this.id(x, z); return i >= 0 && !!this.g[i]; }
+  // keep to one part of the house, and off some of it
+  block(zone, shut) { this.open = []; for (let i = 0; i < this.g.length; i++) { const [x, z] = this.at(i); this.g[i] = zone(x, z) && !shut(x, z) ? 1 : 0; if (this.g[i]) this.open.push(i); } this.perch = this.perch.filter(q => zone(q[3], q[4])); }
   random() { return this.at(this.open[Math.floor(Math.random() * this.open.length)]); }
   nearest(x, z, R = 9) { const i0 = Math.floor((x - this.ox) / this.c), j0 = Math.floor((z - this.oz) / this.c); let b = -1, bd = 1e9; for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i++) if (i >= 0 && j >= 0 && i < this.w && j < this.h && this.g[j * this.w + i]) { const d = (i - i0) ** 2 + (j - j0) ** 2; if (d < bd) { bd = d; b = j * this.w + i; } } return b < 0 ? null : this.at(b); }
   sees(a, b) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / this.c * 2.5); for (let i = 1; i < n; i++) if (!this.free(lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n))) return false; return true; }

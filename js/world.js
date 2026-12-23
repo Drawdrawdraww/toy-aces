@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=24';
-import { lodReady, lighter } from './lod.js?v=24';
+import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=26';
+import { lodReady, lighter } from './lod.js?v=26';
 
-const A = 'assets/', VER = '?v=24', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const A = 'assets/', VER = '?v=26', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const loadGLB = url => gltf.loadAsync(A + url + VER);
 export const loadJSON = async url => (await fetch(A + url + VER)).json();
 const texCache = new Map(); let maxAniso = 4, texScale = 1;
@@ -25,6 +25,8 @@ export function loadTex(name, { srgb = true, flip = true, repeat = true, full = 
   });
   texCache.set(key, p); return p;
 }
+
+let lift_ = null; function carLift(nodes, S) { if (lift_ === null) { const b = new THREE.Box3(); for (const o of nodes) if (((o.userData.name || o.parent.userData.name || o.name).split('|')[2] || '').startsWith('ToyCar:')) b.expandByObject(o); lift_ = b.isEmpty() ? 0 : Math.max(0, b.min.y - 0.0125 * S); } return lift_; }
 
 export async function buildWorld(scene, renderer, Q, progress) {
   maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), Q === 'high' ? 8 : Q === 'medium' ? 4 : 2); texScale = Q === 'high' ? 1 : 0.5;
@@ -54,7 +56,7 @@ export async function buildWorld(scene, renderer, Q, progress) {
   const tw = (t, tr, m) => { if (!t) return null; t = t.clone(); if (tr) { t.repeat.set(tr[0], tr[1]); t.offset.set(tr[2], tr[3]); t.rotation = tr[4]; } return t; };
   const matInfo = J.mats, nodes = []; glb.scene.updateMatrixWorld(true); glb.scene.traverse(o => { if (o.isMesh) nodes.push(o); });
   const sets = {}; await Promise.all(Object.entries(matInfo).map(async ([n, m]) => { const [c, nr, rt, mr, et] = await Promise.all([texFor(m, 'c', true), texFor(m, 'n', false), texFor(m, 'rt', false), texFor(m, 'mr', false), texFor(m, 'et', true)]); sets[n] = { c, n: nr, rt, mr, et }; }));
-  function material(name, room, kind) {
+  function material(name, room, kind, ext = {}) {
     const m = matInfo[name], t = sets[name], R = rooms[room] || rooms.great;
     if (m.glass) { const g = new THREE.MeshPhysicalMaterial({ color: '#dfeaea', roughness: 0.03, metalness: 0, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide }); g.envMapIntensity = 1; R.mats.push(g); return lit(g, { kind: 'dyn', room: R, quality: Q }); }
     const Cls = m.sheen && Q === 'high' ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
@@ -65,8 +67,8 @@ export async function buildWorld(scene, renderer, Q, progress) {
     if (m.sheen && Q === 'high') { mat.sheen = 1; mat.sheenColor = new THREE.Color().setRGB(...m.sheen.slice(0, 3)); mat.sheenRoughness = m.sheen[3]; mat.specularIntensity = 0.45; }
     if (m.emi) { mat.emissive = new THREE.Color(m.emc); mat.emissiveIntensity = m.emi * (name === 'shade' ? 1.1 : 1); } if (t.et) { mat.emissive = new THREE.Color('#ffffff'); mat.emissiveMap = t.et; mat.emissiveIntensity = 1.2; }
     if (kind === 'lm') { mat.lightMap = lms[room]; mat.lightMapIntensity = J.lm[room]; }
-    R.mats.push(mat);
-    return lit(mat, { kind, room: R, quality: Q, floor: !!m.floor && Q === 'high', lamp: name === 'shade' || name === 'bulb' });
+    R.mats.push(mat); if (R.env) mat.envMap = R.env;
+    return lit(mat, { kind, room: R, quality: Q, floor: !!m.floor && Q === 'high', lamp: name === 'shade' || name === 'bulb', ...ext });
   }
 
   // ---------- geometry ----------
@@ -75,7 +77,7 @@ export async function buildWorld(scene, renderer, Q, progress) {
     const [room, kind, ...rest] = (o.userData.name || o.parent.userData.name || o.name).split('|'), name = rest.join('|'), m = matInfo[name], g = o.geometry; if (!m) continue;
     const uvt = J.uvt[`${room}|${kind}|${name}`], u = g.attributes.uv, f = new Float32Array(u.count * 2); for (let i = 0; i < u.count; i++) { f[i * 2] = u.getX(i) * uvt[0] + uvt[2]; f[i * 2 + 1] = u.getY(i) * uvt[1] + uvt[3]; } g.setAttribute('uv', new THREE.BufferAttribute(f, 2));
     if (g.attributes.color) { g.setAttribute('irr', g.attributes.color); g.deleteAttribute('color'); }
-    const mesh = new THREE.Mesh(g, material(name, room, kind)); mesh.applyMatrix4(o.matrixWorld); mesh.receiveShadow = true; mesh.castShadow = false; mesh.matrixAutoUpdate = false; mesh.updateMatrixWorld(true); mesh.userData.mat = name;
+    const mesh = new THREE.Mesh(g, material(name, room, kind)); mesh.applyMatrix4(o.matrixWorld); if (name.startsWith('ToyCar:')) { mesh.position.y -= carLift(nodes, S); mesh.updateMatrix(); } /* it used to hover over the rug */ mesh.receiveShadow = true; mesh.castShadow = false; mesh.matrixAutoUpdate = false; mesh.updateMatrixWorld(true); mesh.userData.mat = name;
     if (m.glass) mesh.renderOrder = 5; else if (rooms[room]) (rooms[room].solid ||= []).push([mesh, kind === 'lm' ? 1 : 0]); else mesh.renderOrder = 28; (rooms[room]?.group || outG).add(mesh); if (m.floor) floors.push(mesh);
     // positions for collisions and for the sun's shadow maps
     const pa = g.attributes.position, ix = g.index, n = ix.count, w = new Float32Array(n * 3); for (let i = 0; i < n; i++) { _v.fromBufferAttribute(pa, ix.getX(i)).applyMatrix4(mesh.matrixWorld); _v.toArray(w, i * 3); }
@@ -106,22 +108,24 @@ export async function buildWorld(scene, renderer, Q, progress) {
   const surfAt = face => surfs[surf[cidx[face * 3]]];
   const nrm = (face, out) => { const a = cidx[face * 3] * 3, b = cidx[face * 3 + 1] * 3, c = cidx[face * 3 + 2] * 3; _e1.set(cp[b] - cp[a], cp[b + 1] - cp[a + 1], cp[b + 2] - cp[a + 2]); _e2.set(cp[c] - cp[a], cp[c + 1] - cp[a + 1], cp[c + 2] - cp[a + 2]); return out.crossVectors(_e1, _e2).normalize(); };
   // first thing between two points: { point, normal, surf, distance } or null
+  let toys = null; // the army men's battlefield, while it is set up: { bvh, surf }
   function hit(a, b) {
     _d.subVectors(b, a); const L = _d.length(); if (L < 1e-6) return null; ray.origin.copy(a); ray.direction.copy(_d).divideScalar(L);
-    const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, L); if (!h) return null;
+    const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, L); if (toys) { const t = toys.bvh.raycastFirst(ray, THREE.DoubleSide, 0, h ? h.distance : L); if (t) { const n = t.face.normal.clone(); if (n.dot(ray.direction) > 0) n.negate(); return { point: t.point.clone(), normal: n, surf: toys.surf, distance: t.distance }; } } if (!h) return null;
     const n = nrm(h.faceIndex, new THREE.Vector3()); if (n.dot(ray.direction) > 0) n.negate(); return { point: h.point.clone(), normal: n, surf: surfAt(h.faceIndex), distance: h.distance };
   }
   const clear = (a, b) => !hit(a, b);
   // free distance along a direction, up to max
-  function free(p, dir, max) { ray.origin.copy(p); ray.direction.copy(dir); const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, max); return h ? h.distance : max; }
+  function free(p, dir, max) { ray.origin.copy(p); ray.direction.copy(dir); const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, max), m = h ? h.distance : max; if (toys) { const t = toys.bvh.raycastFirst(ray, THREE.DoubleSide, 0, m); if (t) return t.distance; } return m; }
   function inside(p, r = 0) { for (const R of roomList) { const b = R.box; if (p.x > b.min.x + r && p.x < b.max.x - r && p.z > b.min.z + r && p.z < b.max.z - r && p.y > 0 && p.y < b.max.y - r) return R; } for (const d of doors) { const b = d.box; if (p.x > b.min.x - 0.01 && p.x < b.max.x + 0.01 && p.z > b.min.z - 0.01 && p.z < b.max.z + 0.01 && p.y > 0 && p.y < b.max.y) return rooms[d.a]; } return null; }
   function fanHit(p, r) { const f = fan; _d.set(p.x - f.c.x, 0, p.z - f.c.z); return p.y > f.c.y - 0.12 - r && p.y < f.c.y + 0.14 + r && _d.length() < f.r + r; }
   // is a ball at p touching anything?
-  function collide(p, r = 0.1) { if (p.y < r * 0.6) return 'wall'; sphere.center.copy(p); sphere.radius = r; if (bvh.intersectsSphere(sphere)) return 'object'; if (!inside(p)) return 'wall'; if (fanHit(p, 0)) return 'fan'; return null; }
+  function collide(p, r = 0.1) { if (p.y < r * 0.6) return 'wall'; sphere.center.copy(p); sphere.radius = r; if (bvh.intersectsSphere(sphere) || (toys && toys.bvh.intersectsSphere(sphere))) return 'object'; if (!inside(p)) return 'wall'; if (fanHit(p, 0)) return 'fan'; return null; }
   // like collide(), but swept from the previous position, and says which way to bounce
   function contact(p, r, prev) {
     const s = prev && hit(prev, p); if (s) return { n: s.normal, point: s.point, type: 'object', surf: s.surf };
     const h = bvh.closestPointToPoint(p, _t, 0, r); if (h && h.distance < r) { const n = new THREE.Vector3().subVectors(p, h.point); const fnv = nrm(h.faceIndex, _d); if (n.lengthSq() < 1e-8) n.copy(fnv); n.normalize(); return { n, point: h.point.clone(), type: 'object', surf: surfAt(h.faceIndex) }; }
+    if (toys) { const t = toys.bvh.closestPointToPoint(p, _t, 0, r); if (t && t.distance < r) { const n = new THREE.Vector3().subVectors(p, t.point); if (n.lengthSq() < 1e-8) n.set(0, 1, 0); n.normalize(); return { n, point: t.point.clone(), type: 'object', surf: toys.surf }; } }
     if (fanHit(p, 0)) return { n: new THREE.Vector3(p.x - fan.c.x, (p.y - fan.c.y) * 6, p.z - fan.c.z).normalize(), point: p.clone(), type: 'fan', surf: 'wood' };
     if (!inside(p)) { const R = nearestRoom(p), c = R.box.clampPoint(p, new THREE.Vector3()); return { n: R.box.getCenter(new THREE.Vector3()).sub(p).normalize(), point: c, type: 'wall', surf: 'plaster', out: true }; }
     return null;
@@ -156,7 +160,7 @@ export async function buildWorld(scene, renderer, Q, progress) {
     anim.push((dt, t) => { fanG.rotation.y = -t * 4.2; }); }
   // toy train on its track
   const TR = J.fix.train.map(v => v * S), train = []; { const red = dyn({ color: '#b4261d', roughness: 0.3 }), blk = dyn({ color: '#1b1c1f', roughness: 0.4, metalness: 0.4 }), br = dyn({ color: '#d0a354', metalness: 1, roughness: 0.25 }), grn = dyn({ color: '#23614a', roughness: 0.3 }), cr = dyn({ color: '#e8dcc2', roughness: 0.4 });
-    const add = (g, geo, m, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x * S, y * S, z * S); q.rotation.set(rx, 0, rz); q.scale.setScalar(S); q.castShadow = true; g.add(q); return q; };
+    const add = (g, geo, m, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x * S, y * S, z * S); q.rotation.set(rx, 0, rz); q.scale.setScalar(S); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
     for (let c = 0; c < 4; c++) { const g = new THREE.Group(); moving.add(g); train.push(g);
       for (const z of [-0.05, 0, 0.05]) for (const x of [-0.05, 0.05]) add(g, new THREE.CylinderGeometry(0.02, 0.02, 0.01, 16), c ? blk : br, x, 0.045, z, 0, Math.PI / 2);
       add(g, new THREE.BoxGeometry(0.09, 0.02, 0.2), blk, 0, 0.062, 0);
@@ -183,8 +187,10 @@ export async function buildWorld(scene, renderer, Q, progress) {
     const go = (r, R, dep, from) => { if (dep > 4) return; for (const d of r.doors) { if (d === from) continue; const o = rooms[d.a === r.name ? d.b : d.a]; if (o === camRoom) continue; let q = R; if (d.box.distanceToPoint(cam.position) >= 0.3) { q = through(d, R, low); if (!q) continue; } if (!(seen.get(o) <= dep)) seen.set(o, dep); go(o, q, dep + 1, d); } }; go(camRoom, [-1, 1, -1, 1], 1, null);
     for (const r of roomList) { r.visible = seen.has(r); r.group.visible = r.visible; const k = seen.get(r) ?? 6; if (k !== r.depth) { r.depth = k; for (const [m, late] of r.solid || []) { m.renderOrder = 1 + k * 2 + late; if (m.userData.lod) m.geometry.index = m.userData.lod[k > 0 || Q === 'low' ? 1 : 0]; } } } return camRoom;
   }
+  // the floor's reflection is blurred, so it gets the lighter shapes
+  function mirrorLod(on) { for (const [m] of camRoom.solid || []) if (m.userData.lod) m.geometry.index = m.userData.lod[on || Q === 'low' ? 1 : 0]; }
   function setDynRoom(r) { dynRoom.rMin.value.copy(r.rMin.value); dynRoom.rMax.value.copy(r.rMax.value); dynRoom.rC.value.copy(r.rC.value); dynRoom.avg.value = r.avg.value; }
 
-  return { J, S, V, scene, rooms, roomList, doors, floors, casters, probes, sun, sunDir, garden, gardenMat, spawns, lamps, killLamp, hit, clear, free, collide, contact, inside, roomAt, see, setDynRoom, get camRoom() { return camRoom; }, dynMats, dyn, moving, train, fan, bounds: B, fire: V(J.fix.fire), center: new THREE.Vector3(0, 1.6 * S, 0), update(dt, t) { U.time.value = t; for (const f of anim) f(dt, t); }, picks: J.pick.map(([k, p]) => ({ k, p: V(p) })), navNodes: J.nodes.map(V), props: J.props, tris: cp.length / 9 };
+  return { J, S, V, scene, rooms, roomList, doors, floors, casters, probes, sun, sunDir, garden, gardenMat, spawns, lamps, killLamp, hit, clear, free, collide, contact, inside, roomAt, see, mirrorLod, setDynRoom, get camRoom() { return camRoom; }, dynMats, dyn, moving, train, fan, bounds: B, fire: V(J.fix.fire), center: new THREE.Vector3(0, 1.6 * S, 0), update(dt, t) { U.time.value = t; for (const f of anim) f(dt, t); }, picks: J.pick.map(([k, p]) => ({ k, p: V(p) })), collision: cp, material, setToys: t => { toys = t; }, navNodes: J.nodes.map(V), props: J.props, tris: cp.length / 9 };
 }
 const _v = new THREE.Vector3(), _e1 = new THREE.Vector3(), _e2 = new THREE.Vector3();
