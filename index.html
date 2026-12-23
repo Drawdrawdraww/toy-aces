@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=24">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/jsm/" } }
 </script>
@@ -31,6 +31,8 @@
     <button id="btn-menu" class="chip" aria-label="Menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="2.6"/></svg><span>Menu</span></button>
     <div id="score-mini"></div>
   </div>
+  <div id="strip"></div>
+  <div id="boss" style="display:none"><b></b><div class="bar"><i></i></div></div>
   <svg id="lockring" viewBox="-100 -100 200 200"><g><path d="M-92-28A96 96 0 0 1-28-92M28-92A96 96 0 0 1 92-28M92 28A96 96 0 0 1 28 92M-28 92A96 96 0 0 1-92 28"/></g></svg>
   <div id="reticle"><i></i></div>
   <div id="lock-label"></div>
@@ -44,25 +46,37 @@
     <div class="gauge"><em>Boost</em><div class="bar boost"><i id="bst"></i></div></div>
     <div class="alt"><em>Height</em><b id="alt">0</b><span>m</span></div>
   </div>
-  <div id="health"><div id="rockets"></div><em class="touch-only">Hull</em><div class="hull"><i id="hp"></i></div></div>
+  <div id="health"><div class="kit"><div id="rockets"></div><div id="power"></div></div><em class="touch-only">Hull</em><div class="hull"><i id="hp"></i></div></div>
+  <div id="active" style="display:none"><b></b><div class="bar"><i></i></div></div>
   <canvas id="map" width="330" height="260"></canvas>
   <div id="warn" class="hidden"></div>
   <div id="rocket-arrow" class="hidden"></div>
   <div id="medal"></div>
   <div id="center-msg"></div>
+  <div id="paper" class="news" aria-live="polite"><div class="mast"><span>Late edition</span><b>The Daily Propeller</b><span>2 crumbs</span></div><div class="body"><div><h3 id="paper-head"></h3><p id="paper-sub"></p></div><div id="paper-art"></div></div><i class="copy"></i></div>
   <div id="touch" class="hidden">
     <div id="steer"><div id="stick" data-tip="Drag anywhere here to steer"><div id="knob"></div></div></div>
     <div id="throttle-zone" role="slider" aria-label="Speed"><i id="throttle-fill"></i><div id="throttle-knob"><b id="thr-spd">0</b></div><span>Speed</span></div>
     <div id="boost-btn" class="pad" role="button" aria-label="Boost"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l6-6 6 6M6 18.5l6-6 6 6"/></svg><span>Boost</span></div>
     <div id="rocket-btn" class="pad" role="button" aria-label="Rocket"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8c3 2.4 4.2 5.6 4.2 9v3.4H7.8v-3.4c0-3.4 1.2-6.6 4.2-9zM7.8 12.5L4.8 16v3l3-1.6M16.2 12.5l3 3.5v3l-3-1.6M12 18v3"/></svg><span>Rocket</span><b id="rocket-n"></b></div>
+    <div id="power-btn" class="pad empty" role="button" aria-label="Power-up"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5c-2-4.5-7-4-5.5-.8.6 1 3 .8 5.5.8zM12 7.5c2-4.5 7-4 5.5-.8-.6 1-3 .8-5.5.8z"/></svg><span id="power-name"></span><b id="power-n"></b></div>
     <div id="fire" class="pad" role="button" aria-label="Fire" data-tip="Hold to fire"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg><span>Fire</span></div>
   </div>
 </div>
 
+<div id="replay" class="hidden"><div class="top"><i></i>Replay</div><div class="low"><b id="replay-name"></b><span id="replay-skip"></span></div></div>
+
+<div id="results" class="news hidden" role="dialog" aria-label="Results">
+  <div class="mast"><span>Final edition</span><b>The Daily Propeller</b><span>2 crumbs</span></div>
+  <h2 id="res-head"></h2><p id="res-sub"></p>
+  <div class="cols"><table><thead><tr><th>Pilot</th><th>Kills</th><th>Deaths</th><th>Best run</th><th>Smashed</th></tr></thead><tbody id="res-body"></tbody></table><div id="res-awards"></div></div>
+  <div class="acts"><button id="btn-again" class="btn">Play again</button><button id="btn-change" class="btn">Change match</button><p id="res-wait" class="hidden">Waiting for the host to start the next match. <button id="btn-quit" class="btn">Leave</button></p></div>
+</div>
+
 <div id="board" class="panel hidden">
-  <h2>Scores</h2>
+  <h2>Scores</h2><p id="board-line"></p>
   <table><thead><tr><th>Pilot</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="board-body"></tbody></table>
-  <div id="board-host" class="hidden"><button id="btn-addbot" class="btn">Add bot</button><button id="btn-rmbot" class="btn">Remove bot</button><button id="btn-reset" class="btn">Reset scores</button></div>
+  <div id="board-host" class="hidden"><button id="btn-addbot" class="btn">Add bot</button><button id="btn-rmbot" class="btn">Remove bot</button><button id="btn-reset" class="btn">Restart match</button></div>
   <button class="btn close">Close</button>
 </div>
 
@@ -85,6 +99,9 @@
       <button id="btn-join" class="btn primary big">Join the match</button>
     </div>
     <div id="main-buttons">
+      <div id="pick-mode" class="seg" role="group" aria-label="Match"></div>
+      <p id="mode-line" class="small"></p>
+      <div class="lvl"><span>Bots</span><div id="pick-level" class="seg" role="group" aria-label="Bot level"></div></div>
       <button id="btn-solo" class="btn primary big">Fly against bots</button>
       <button id="btn-host" class="btn big">Host a match for friends</button>
       <form id="code-form" class="coderow" autocomplete="off">
@@ -101,6 +118,8 @@
     </div>
     <div class="pilot">
       <label>Pilot name<input id="name" maxlength="14" autocomplete="off"></label>
+      <div id="pick-type" class="seg" role="group" aria-label="Plane"></div>
+      <p id="type-line" class="small"></p><div id="type-stats"></div>
       <div class="label">Paint</div><div id="colors"></div>
     </div>
     <p id="status" class="small"></p>
@@ -114,6 +133,7 @@
       </label>
       <label class="check"><input type="checkbox" id="assist" checked> Flight assist (levels the plane, steers clear of walls, bumps instead of crashing)</label>
       <label class="check"><input type="checkbox" id="autolock" checked> Auto lock-on (guns aim at a plane inside the big circle)</label>
+      <label class="check"><input type="checkbox" id="replay-on" checked> Kill replay (shows how you were shot down)</label>
       <label class="check"><input type="checkbox" id="invert"> Invert pitch (push up to climb)</label>
       <label class="check"><input type="checkbox" id="sound" checked> Sound</label>
       <label class="check"><input type="checkbox" id="music" checked> Music and radios</label>
@@ -123,14 +143,17 @@
     <details>
       <summary>How to play</summary>
       <div class="controls">
-        <p class="desk-only"><b>Keyboard and mouse.</b> Click the game to steer with the mouse, or use W/S and A/D, with Q/E for rudder. The wheel (or R and F) sets the throttle. Left click or Space fires. Right click or X boosts. Shift fires a rocket. C switches to the cockpit. Tab shows scores.</p>
-        <p class="desk-only"><b>Phone.</b> Drag on the left to steer, slide the bar on the left edge for speed, hold Fire, and use Boost and Rocket next to it.</p>
+        <p class="desk-only"><b>Keyboard and mouse.</b> Click the game to steer with the mouse, or use W/S and A/D, with Q/E for rudder. The wheel (or R and F) sets the throttle. Left click or Space fires. Right click or X boosts. Shift fires a rocket. G or the middle button uses your power-up. C switches to the cockpit. Tab shows scores.</p>
+        <p class="desk-only"><b>Phone.</b> Drag on the left to steer, slide the bar on the left edge for speed, hold Fire, and use the round buttons next to it.</p>
         <p class="touch-only"><b>Steer.</b> Put your left thumb anywhere on the left side and drag. Down climbs, up dives. Let go to level out.</p>
         <p class="touch-only"><b>Speed.</b> Slide the bar on the left edge. About halfway gives the tightest turns.</p>
         <p class="touch-only"><b>Fire and Boost.</b> Hold either one, or slide your thumb from one onto the other to do both. The blue ring is the boost you have left.</p>
         <p class="touch-only"><b>Rocket.</b> Lights up when you have one. Lock on first, then tap.</p>
         <p><b>Lock on.</b> Keep a plane inside the big circle for a moment and your guns track it.</p>
-        <p><b>Pickups.</b> The red cross repairs, the canister refills boost, the rocket crate gives one rocket. Three kills in a row also earns rockets.</p>
+        <p><b>Parcels.</b> The teal parcels hold a power-up: flares fool a rocket, mines wait behind you, a shield stops everything for 5 seconds, and the shrink ray makes you tiny.</p>
+        <p><b>Other pickups.</b> The red cross repairs, the canister refills boost, the rocket crate gives one rocket. Three kills in a row also earns rockets.</p>
+        <p><b>The crown.</b> Whoever leads wears it. Shoot them down.</p>
+        <p><b>Marmalade.</b> The cat swats anything flying below table-lamp height near her. Shoot her and she gets angry, not hurt.</p>
         <p><b>Break things.</b> Vases, bottles, books, balloons, lamps: if it looks breakable, it is. Rockets clear whole shelves.</p>
       </div>
     </details>
@@ -147,6 +170,6 @@
 <div id="rotate" class="screen hidden"><div><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="26" y="12" width="28" height="56" rx="5"/><path d="M36 61h8"/></svg><h2>Turn your phone sideways</h2><p>If nothing happens, switch off rotation lock.</p></div></div>
 <div id="loading" class="screen"><div class="load"><h1><span>Toy</span> <span>Aces</span></h1><div class="loadbar"><i id="load-bar"></i></div><p id="load-msg">Opening the curtains</p></div></div>
 
-<script type="module" src="js/main.js?v=23"></script>
+<script type="module" src="js/main.js?v=24"></script>
 </body>
 </html>

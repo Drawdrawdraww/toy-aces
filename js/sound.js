@@ -1,7 +1,7 @@
 // The mixer: positions every sound in 3D, muffles what is behind walls, echoes to suit the room,
 // and layers the engine, the wind and the house itself.
 import * as THREE from 'three';
-import { buildBank } from './soundbank.js?v=23';
+import { buildBank } from './soundbank.js?v=24';
 
 const MAT = { ceramic: 'ceramic', glass: 'glass', metal: 'metal', wood: 'wood', paper: 'paper', wax: 'wax', rubber: 'rubber', ball: 'ball', balloon: 'balloon', stone: 'ceramic' };
 const HIT = { plaster: 'plaster', wood: 'wood', stone: 'stone', metal: 'metal', cloth: 'cloth', leaf: 'cloth', paper: 'paper', glass: 'glass' };
@@ -56,11 +56,13 @@ export class Sound {
   impact(surf, pos, vol = 1) { if (!this.every('imp', 0.022)) return; this.play('hit_' + (HIT[surf] || MAT[surf] === 'ceramic' && 'glass' || HIT.wood), { pos, vol: 0.75 * vol }); }
   smash(mat, pos, r = 0.15) { this.play('smash_' + (MAT[mat] || 'wood'), { pos, vol: 1.1, ref: 1.0, rate: THREE.MathUtils.clamp(1.25 - r * 1.1, 0.8, 1.3) }); }
   clink(mat, pos, v) { if (this.every('clk', 0.03)) this.play('clink_' + ({ glass: 'glass', ceramic: 'ceramic', metal: 'metal' }[mat] || 'wood'), { pos, vol: 0.4 * v }); }
-  boom(pos, s = 1) { const d = pos.distanceTo(this.lp); this.play('boom', { pos, vol: 1.7 * s, ref: 1.7 }); if (d > 4) this.play('boomfar', { pos, vol: 1.3 * s, ref: 3 }); if (this.on) { const t = this.ctx.currentTime, k = Math.max(0.25, Math.min(1, d / 7)); this.duck.gain.cancelScheduledValues(t); this.duck.gain.setTargetAtTime(k, t, 0.01); this.duck.gain.setTargetAtTime(1, t + 0.25, 0.4); } }
+  boom(pos, s = 1) { const d = pos.distanceTo(this.lp); this.play('boom', { pos, vol: 1.7 * s, ref: 1.7 }); if (d > 4) this.play('boomfar', { pos, vol: 1.3 * s, ref: 3 }); if (this.on) { const t = this.ctx.currentTime, k = Math.max(0.25, Math.min(1, d / 7)) * (this.low ?? 1); this.duck.gain.cancelScheduledValues(t); this.duck.gain.setTargetAtTime(k, t, 0.01); this.duck.gain.setTargetAtTime(this.low ?? 1, t + 0.25, 0.4); } }
   hit() { this.play('tick', { vol: 0.5, wet: 0 }); } kill() { this.play('kill', { vol: 0.75, wet: 0 }); } hurt() { this.play('hurt', { vol: 0.85 }); } crash(pos) { this.play('crash', { pos, vol: 0.9 }); }
   whiz(pos) { if (this.every('whiz', 0.05)) this.play('whiz', { pos, vol: 0.9, ref: 0.5 }); }
   flyby(pos) { if (this.every('fly', 0.8)) this.play('flyby', { pos, vol: 0.9, ref: 0.6 }); }
   rocket(pos) { this.play('rocket', { pos, vol: 1.2, ref: 1 }); } boostOn(pos) { this.play('boost', { pos, vol: 0.8 }); }
+  // turn the live match down while a replay is on screen
+  dim(k) { if (this.on) this.duck.gain.setTargetAtTime(k, this.ctx.currentTime, 0.1); this.low = k; }
   ui1(n, vol = 0.6) { this.play(n, { vol, bus: this.ui, wet: 0 }); }
   lockTone() { this.ui1('lock', 0.5); } lockingTone() { this.ui1('locking', 0.35); } unlockTone() { this.ui1('unlock', 0.3); } warn() { this.ui1('warn', 0.55); }
   // ---- every frame ----
@@ -70,10 +72,10 @@ export class Sound {
     if (l.positionX) { const k = 0.02; l.positionX.setTargetAtTime(this.lp.x, t, k); l.positionY.setTargetAtTime(this.lp.y, t, k); l.positionZ.setTargetAtTime(this.lp.z, t, k); l.forwardX.setTargetAtTime(_f.x, t, k); l.forwardY.setTargetAtTime(_f.y, t, k); l.forwardZ.setTargetAtTime(_f.z, t, k); l.upX.setTargetAtTime(_u.x, t, k); l.upY.setTargetAtTime(_u.y, t, k); l.upZ.setTargetAtTime(_u.z, t, k); } else { l.setPosition(this.lp.x, this.lp.y, this.lp.z); l.setOrientation(_f.x, _f.y, _f.z, _u.x, _u.y, _u.z); }
     this.master.gain.setTargetAtTime(on * 0.85, t, 0.05); this.mus.gain.setTargetAtTime(on * (this.music && st.menu ? 0.20 : 0), t, st.menu ? 0.8 : 0.5);
     const L = this.L, m = st.me && st.me.alive ? st.me : null, thr = m ? m.throttle : 0, sp = m ? m.speed : 0, bo = m && m.boosting ? 1 : 0, inn = st.cockpit ? 1 : 0;
-    const rpm = 0.72 + thr * 0.62 + sp * 0.06 + bo * 0.28 + (m && m.hp < 35 ? Math.sin(t * 23) * 0.05 * Math.sin(t * 3.1) : 0); L.e.s.playbackRate.setTargetAtTime(rpm, t, 0.12); L.p.s.playbackRate.setTargetAtTime(0.7 + thr * 0.7 + bo * 0.3, t, 0.12);
+    const rpm = 0.72 + thr * 0.62 + sp * 0.06 + bo * 0.28 + (m && m.hp < m.hpMax * 0.35 ? Math.sin(t * 23) * 0.05 * Math.sin(t * 3.1) : 0), tone = m ? (m.type === 'bomber' ? 0.78 : m.type === 'racer' ? 1.16 : 1) * (m.small > 0 ? 1.7 : 1) : 1; L.e.s.playbackRate.setTargetAtTime(rpm * tone, t, 0.12); L.p.s.playbackRate.setTargetAtTime((0.7 + thr * 0.7 + bo * 0.3) * tone, t, 0.12);
     L.e.g.gain.setTargetAtTime(m ? 0.12 + thr * 0.13 + bo * 0.07 : 0, t, m ? 0.12 : 0.05); L.e.f.frequency.setTargetAtTime(inn ? 700 : 900 + thr * 2600 + bo * 2500, t, 0.1); L.p.g.gain.setTargetAtTime(m ? 0.05 + thr * 0.09 : 0, t, 0.12); L.p.f.frequency.setTargetAtTime(inn ? 900 : 5000, t, 0.1); L.w.g.gain.setTargetAtTime(m ? Math.min(0.34, sp * sp * 0.05) * (inn ? 0.7 : 1) : 0.012, t, 0.15); L.w.f.frequency.setTargetAtTime(500 + sp * 1000, t, 0.15); L.b.g.gain.setTargetAtTime(bo * 0.20, t, bo ? 0.04 : 0.12);
     // other engines, pitched by how fast they close in on you
-    const seen = new Set(); for (const p of st.planes) { if (p === st.me || !p.alive) continue; const d = p.pos.distanceTo(this.lp); if (d > 14) continue; seen.add(p.id); let q = this.loops.get(p.id); if (!q) { q = this.loopAt('engine', p.pos, 0, this.eng, { ref: 0.55 }); this.loops.set(p.id, q); q.g.gain.value = 0; } this.setPos(q.p, p.pos); const vr = _p.subVectors(p.pos, this.lp).normalize().dot(_f.subVectors(p.vel, st.vel)); q.s.playbackRate.setTargetAtTime((0.78 + p.throttle * 0.6 + (p.boosting ? 0.25 : 0)) * THREE.MathUtils.clamp(1 - vr * 0.075, 0.7, 1.4), t, 0.06); q.t -= dt; if (q.t <= 0) { q.t = 0.2; q.occ = this.world && !this.world.clear(p.pos, this.lp); } q.g.gain.setTargetAtTime(q.occ ? 0.4 : 0.85, t, 0.1); q.f.frequency.setTargetAtTime(q.occ ? 600 : 4200, t, 0.1); if (d < 0.75 && st.me && vr > 0 && q.vr <= 0) this.flyby(p.pos); q.vr = vr; }
+    const seen = new Set(); for (const p of st.planes) { if (p === st.me || !p.alive) continue; const d = p.pos.distanceTo(this.lp); if (d > 14) continue; seen.add(p.id); let q = this.loops.get(p.id); if (!q) { q = this.loopAt('engine', p.pos, 0, this.eng, { ref: 0.55 }); this.loops.set(p.id, q); q.g.gain.value = 0; } this.setPos(q.p, p.pos); const vr = _p.subVectors(p.pos, this.lp).normalize().dot(_f.subVectors(p.vel, st.vel)); q.s.playbackRate.setTargetAtTime((0.78 + p.throttle * 0.6 + (p.boosting ? 0.25 : 0)) * (p.type === 'bomber' ? 0.78 : p.type === 'racer' ? 1.16 : 1) * (p.small > 0 ? 1.7 : p.big > 1 ? 0.7 : 1) * THREE.MathUtils.clamp(1 - vr * 0.075, 0.7, 1.4), t, 0.06); q.t -= dt; if (q.t <= 0) { q.t = 0.2; q.occ = this.world && !this.world.clear(p.pos, this.lp); } q.g.gain.setTargetAtTime(q.occ ? 0.4 : 0.85, t, 0.1); q.f.frequency.setTargetAtTime(q.occ ? 600 : 4200, t, 0.1); if (d < 0.75 && st.me && vr > 0 && q.vr <= 0) this.flyby(p.pos); q.vr = vr; }
     for (const [id, q] of this.loops) if (!seen.has(id)) { q.g.gain.setTargetAtTime(0, t, 0.05); q.s.stop(t + 0.4); this.loops.delete(id); }
     if (!this.houseOn) this.house(); if (!this.on) return;
     if (this.trainL && this.world?.train[0]) { this.setPos(this.trainL.p, this.world.train[0].position); if ((this.trainT -= dt) < 0) { this.trainT = 24 + Math.random() * 30; this.play('whistle', { pos: this.world.train[0].position.clone(), vol: 0.4 }); } }

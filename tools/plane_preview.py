@@ -1,5 +1,5 @@
 import sys,os; sys.path.insert(0,os.path.dirname(__file__)); import bpy,json,struct,numpy as np,mathutils,math
-bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; b=open('out/plane_raw.glb','rb').read(); n=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+n]); bo=28+n
+bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; b=open(f'out/{sys.argv[1] if len(sys.argv)>1 else "plane"}_raw.glb','rb').read(); n=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+n]); bo=28+n
 def acc(i): a=j['accessors'][i]; v=j['bufferViews'][a['bufferView']]; dt={5126:np.float32,5123:np.uint16,5125:np.uint32}[a['componentType']]; c={'SCALAR':1,'VEC2':2,'VEC3':3}[a['type']]; return np.frombuffer(b,dt,a['count']*c,bo+v['byteOffset']).reshape(-1,c)
 def mat(n):
     m=bpy.data.materials.new(n); m.use_nodes=True; t=m.node_tree; p=t.nodes['Principled BSDF']; S=lambda k,v: p.inputs[k].__setattr__('default_value',v)
@@ -20,4 +20,4 @@ w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; e=w.node_tree.nodes.new
 s.render.engine='CYCLES'; s.cycles.samples=24; s.cycles.use_denoising=True; s.render.resolution_x=900; s.render.resolution_y=560; s.view_settings.view_transform='AgX'
 c=bpy.data.objects.new('c',bpy.data.cameras.new('c')); s.collection.objects.link(c); s.camera=c; c.data.lens=55
 for i,(x,y,z) in enumerate(((-3.4,1.7,-4.6),(2.4,1.5,5.2),(0,6.6,.6),(-3.6,-1.6,-3.4))):
-    v=mathutils.Vector((x,-z,y)); c.location=v; c.rotation_euler=(mathutils.Vector((0,0,0))-v).to_track_quat('-Z','Y').to_euler(); s.render.filepath=os.path.abspath(f'prev/pl{i}.jpg'); s.render.image_settings.file_format='JPEG'; bpy.ops.render.render(write_still=True)
+    v=mathutils.Vector((x,-z,y)); c.location=v; c.rotation_euler=(mathutils.Vector((0,0,0))-v).to_track_quat('-Z','Y').to_euler(); s.render.filepath=os.path.abspath(f'prev/{sys.argv[1] if len(sys.argv)>1 else "pl"}{i}.jpg'); s.render.image_settings.file_format='JPEG'; bpy.ops.render.render(write_still=True)
