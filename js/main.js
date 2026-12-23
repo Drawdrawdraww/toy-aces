@@ -1,21 +1,21 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=30';
-import { Renderer } from './render.js?v=30';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=30';
-import { FX } from './fx.js?v=30';
-import { Props } from './props.js?v=30';
-import { Nav } from './nav.js?v=30';
-import { HUD, $ } from './hud.js?v=30';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=30';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=30';
-import { Net, makeCode, cleanCode } from './net.js?v=30';
-import { Sound } from './sound.js?v=30';
-import { Match, MODES, LEVELS, levelAt } from './match.js?v=30'; import { Army } from './army.js?v=30';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=30';
-import { Replay } from './replay.js?v=30';
-import { Cat, loadCat } from './cat.js?v=30';
-import { lit } from './shaders.js?v=30';
+import { buildWorld } from './world.js?v=31';
+import { Renderer } from './render.js?v=31';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=31';
+import { FX } from './fx.js?v=31';
+import { Props } from './props.js?v=31';
+import { Nav } from './nav.js?v=31';
+import { HUD, $ } from './hud.js?v=31';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=31';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=31';
+import { Net, makeCode, cleanCode } from './net.js?v=31';
+import { Sound } from './sound.js?v=31';
+import { Match, MODES, LEVELS, levelAt } from './match.js?v=31'; import { Army } from './army.js?v=31';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=31';
+import { Replay } from './replay.js?v=31';
+import { Cat, loadCat } from './cat.js?v=31';
+import { lit } from './shaders.js?v=31';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -44,7 +44,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=30'), fetch('assets/house/floor.json?v=30').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=31'), fetch('assets/house/floor.json?v=31').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -269,14 +269,14 @@ function killPlane(p, by) {
 }
 // The plane comes apart: wings and propeller spin away, the burning fuselage falls and goes up when it lands.
 function wreck(p, mine) {
-  fx.explode(p.pos, { s: 0.95 }); sound.boom(p.pos, 0.75); jar(p.pos, 0.8); shatterAround(p.pos, 0.45 * p.big, 0.8, mine, p.id); if (p.boss) { fx.explode(p.pos, { s: 2 }); jar(p.pos, 1.4); } const mesh = makePlaneMesh(p.color, addDyn, p.type), ud = mesh.userData; ud.U.hurtK.value = 0.85; ud.U.glowK.value = 1; for (const d of ud.discs) d.visible = false; mesh.scale.setScalar(p.size); scene.add(mesh); mesh.position.copy(p.pos); mesh.quaternion.copy(p.quat); mesh.updateMatrixWorld(true); let left = 0; const v0 = p.vel.clone();
+  fx.explode(p.pos, { s: 0.95 }); sound.boom(p.pos, 0.75); jar(p.pos, 0.8); shatterAround(p.pos, 0.45 * p.big, 0.8, mine, p.id); if (army.on) army.smash(p.pos, 0.26, 120, p.id); if (p.boss) { fx.explode(p.pos, { s: 2 }); jar(p.pos, 1.4); } const mesh = makePlaneMesh(p.color, addDyn, p.type), ud = mesh.userData; ud.U.hurtK.value = 0.85; ud.U.glowK.value = 1; for (const d of ud.discs) d.visible = false; mesh.scale.setScalar(p.size); scene.add(mesh); mesh.position.copy(p.pos); mesh.quaternion.copy(p.quat); mesh.updateMatrixWorld(true); let left = 0; const v0 = p.vel.clone();
   const loose = (names, vel, o) => { const g = new THREE.Group(), box = new THREE.Box3(); for (const n of names) box.expandByObject(ud.parts[n]); box.getCenter(g.position); g.quaternion.copy(p.quat); scene.add(g); g.updateMatrixWorld(true); for (const n of names) g.attach(ud.parts[n]); left++; return props.addObject(g, { vel, onEnd: () => { if (!--left) dropMesh(mesh); }, ...o }); };
   const keep = Math.random() < 0.5 ? 'wingL' : 'wingR', other = keep === 'wingL' ? 'wingR' : 'wingL', side = new V3(other === 'wingR' ? 1 : -1, 0.3, 0).applyQuaternion(p.quat);
   const smoke = (rate, big) => (dt, b) => { if (b.life > 1.2 && Math.random() < dt * rate * (0.4 + fx.k * 0.6)) { fx.puff(b.pos, true, b.vel, big); if (Math.random() < 0.6) fx.flame(b.pos, b.vel, big); } };
   loose([other], v0.clone().multiplyScalar(0.7).addScaledVector(side, 1.3).add(_a.set(rnd(-0.3, 0.3), rnd(0.3, 1), rnd(-0.3, 0.3))), { life: 6, r: 0.02, thin: 0.006, ax: new V3(0, 1, 0), step: smoke(22, 0.7) });
   for (let i = 0; i < ud.props.length; i++) loose(['prop' + i], v0.clone().multiplyScalar(1.3).add(_a.set(rnd(-0.6, 0.6), rnd(0.6, 1.5), rnd(-0.6, 0.6))), { life: 6, r: 0.02, thin: 0.01, ax: new V3(0, 0, 1), ang: new V3(rnd(-20, 20), rnd(-20, 20), rnd(-20, 20)) });
   let blown = false; const body = loose(['body', 'tail', 'key', keep], v0.clone().add(_a.set(rnd(-0.2, 0.2), rnd(0.1, 0.4), rnd(-0.2, 0.2))), { life: 7, r: 0.045, thin: 0.03, rest: 0.2, g0: 4.2, ax: new V3(0, 1, 0), ang: _b.set(rnd(-1, 1), rnd(-1, 1), rnd(4, 8) * (keep === 'wingL' ? 1 : -1)).applyQuaternion(p.quat).clone(), step: smoke(46, 1.15) });
-  const go = () => { if (blown) return; blown = true; fx.explode(body.pos, { s: 1.2 }); sound.boom(body.pos, 1); jar(body.pos, 1.1); shatterAround(body.pos, 0.6, 1.2, mine, p.id); }; body.onHit = (h, vn) => { if (blown) return; if (vn < -0.35 || h.normal.y > 0.5) { go(); fx.decal(8 + Math.floor(Math.random() * 2), h.point, h.normal, rnd(0.26, 0.38)); fx.dustHit(h.point, h.normal, h.surf); } }; p.wreckBody = body;
+  const go = () => { if (blown) return; blown = true; fx.explode(body.pos, { s: 1.2 }); sound.boom(body.pos, 1); jar(body.pos, 1.1); shatterAround(body.pos, 0.6, 1.2, mine, p.id); if (army.on) army.smash(body.pos, 0.38, 190, p.id); }; body.onHit = (h, vn) => { if (blown) return; if (vn < -0.35 || h.normal.y > 0.5) { go(); fx.decal(8 + Math.floor(Math.random() * 2), h.point, h.normal, rnd(0.26, 0.38)); fx.dustHit(h.point, h.normal, h.surf); } }; p.wreckBody = body;
 }
 // shake the camera, more when closer
 function jar(pos, k = 1) { const d = pos.distanceTo(camera.position), s = clamp(1.25 - d / 6, 0, 1) * k; shake = Math.max(shake, s); shock = Math.max(shock, s * 0.8); flash = Math.max(flash, clamp(0.5 - d / 7, 0, 0.5) * k); }

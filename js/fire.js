@@ -1,6 +1,6 @@
 // The flamethrower: a stream of burning fuel, fires that catch on the rug, and what heat does to a plastic soldier.
 import * as THREE from 'three';
-import { K } from './troops.js?v=30';
+import { K } from './troops.js?v=31';
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), UP = new V3(0, 1, 0), DOWN = new V3(0, -1, 0), _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _q = new V3();
 const BONES = ['chest', 'chest', 'spine', 'pelvis', 'head', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'], LIFE = 0.46, HEAT = 0.13;
 

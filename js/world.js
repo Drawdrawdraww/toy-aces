@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=30';
-import { lodReady, lighter } from './lod.js?v=30';
+import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=31';
+import { lodReady, lighter } from './lod.js?v=31';
 
-const A = 'assets/', VER = '?v=30', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const A = 'assets/', VER = '?v=31', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const loadGLB = url => gltf.loadAsync(A + url + VER);
 export const loadJSON = async url => (await fetch(A + url + VER)).json();
 const texCache = new Map(); let maxAniso = 4, texScale = 1;
