@@ -45,6 +45,12 @@ C.envmap_physical_pars_fragment += /* glsl */`
   #endif
 #endif
 `;
+// full sun on bare metal is brighter than any screen: roll it off instead of letting it burn out
+C.lights_fragment_end += /* glsl */`
+#ifdef TA_RM
+  { vec3 s_ = reflectedLight.directSpecular; float l_ = max(s_.r, max(s_.g, s_.b)); reflectedLight.directSpecular = s_ / (1. + l_ * .55); vec3 i_ = reflectedLight.indirectSpecular; l_ = max(i_.r, max(i_.g, i_.b)); reflectedLight.indirectSpecular = i_ / (1. + l_ * .30); }
+#endif
+`;
 const maps0 = C.lights_fragment_maps;
 C.lights_fragment_maps = /* glsl */`
 #if defined(TA_LIT) && defined(RE_IndirectDiffuse)
@@ -55,7 +61,12 @@ C.lights_fragment_maps = /* glsl */`
     taE = texture2D(lightMap, vLightMapUv).rgb * lightMapIntensity;
     if (shadeOn > 0. && vWP.y < .06) { vec2 q = vWP.xz * shadeM.xy + shadeM.zw; if (all(greaterThan(q, vec2(0.))) && all(lessThan(q, vec2(1.)))) taE *= texture2D(tShade, q).r; }
   #else
-    taE = taProbe(vWP + taN * .06, taN);
+    #ifdef TA_SOFT
+      { vec3 u_ = (vWP + taN * .06) * pA + pB, a_ = texture(tP0, u_).rgb, k_ = vec3(taLum(texture(tP1, u_).rgb), taLum(texture(tP2, u_).rgb) + .02 * taLum(a_), taLum(texture(tP3, u_).rgb)); // small figures: find where most of the light comes from, and let it shape them
+        float w_ = dot(taN, normalize(k_ + 1e-5)) * .5 + .5; taE = mix(taProbe(vWP + taN * .06, taN), a_ * (.30 + 1.62 * w_ * w_), .78); }
+    #else
+      taE = taProbe(vWP + taN * .06, taN);
+    #endif
   #endif
   #ifdef TA_AO
     taE *= TA_AO;
@@ -67,6 +78,11 @@ C.lights_fragment_maps = /* glsl */`
     }
   #endif
   irradiance += taE * PI;
+  #ifdef TA_SOFT
+    { // plastic is a little see-through: light comes in from behind and glows along the edges
+      float fr_ = pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 2.6); irradiance += (taProbe(vWP - taN * .05, -taN) * .12 + taProbe(vWP + vec3(0., .06, 0.), vec3(0., 1., 0.)) * fr_ * .60) * PI * TA_AO;
+    }
+  #endif
   #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
     float taOcc = mix(1., clamp(taLum(taE) / avg, .06, 1.5), .82 - .4 * metalnessFactor);
     radiance += taEnv(geometryViewDir, geometryNormal, material.roughness) * taOcc;
@@ -116,10 +132,10 @@ const HOOK_V = /* glsl */`
   vWP = (modelMatrix * w_).xyz; }`;
 
 // kind: 'lm' (lightmap) | 'vl' (light stored per vertex) | 'dyn' (light probes)
-export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor = false, lamp = false, rm = false, ao = '', extraU = {}, v = '', f = '', fMap = '', vPars = '', fPars = '' } = {}) {
+export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor = false, lamp = false, rm = false, ao = '', extraU = {}, v = '', f = '', fMap = '', vPars = '', fPars = '', vPos = '', soft = false } = {}) {
   mat.defines = { ...mat.defines, TA_LIT: 1, TA_FAR: quality === 'high' ? 8 : 4 };
   if (kind === 'vl') mat.defines.TA_VL = 1; if (floor) mat.defines.TA_FLOOR = 1; if (quality === 'high') mat.defines.TA_HQ = 1;
-  if (lamp) mat.defines.TA_LAMP = 1; if (rm) mat.defines.TA_RM = 1; if (ao) mat.defines.TA_AO = ao;
+  if (lamp) mat.defines.TA_LAMP = 1; if (rm) mat.defines.TA_RM = 1; if (soft) mat.defines.TA_SOFT = 1; if (ao) mat.defines.TA_AO = ao;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { rMin: room.rMin, rMax: room.rMax, rC: room.rC, avg: room.avg, vlR: litR }, extraU);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -138,6 +154,7 @@ export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor
         vRM = _rm;
       #endif
       ${v}`);
+    if (vPos) s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + vPos);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       #ifdef TA_RM
         centroid varying vec4 vRM;
@@ -170,7 +187,7 @@ export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor
         #endif
         ${f}`);
   };
-  const key = [kind, floor, lamp, rm, ao, quality, v.length, f.length, fMap.length, fPars.length].join();
+  const key = [kind, floor, lamp, rm, ao, quality, v.length, f.length, fMap.length, fPars.length, vPos.length, soft].join();
   mat.customProgramCacheKey = () => key;
   return mat;
 }

@@ -1,9 +1,9 @@
 // The planes: die-cast warbirds with paint that chips and burns, parts that tear off, and an arcade flight model.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lit } from './shaders.js?v=27';
-import { loadGLB, loadTex } from './world.js?v=27';
-import { lodReady, lightGeometry } from './lod.js?v=27';
+import { lit } from './shaders.js?v=30';
+import { loadGLB, loadTex } from './world.js?v=30';
+import { lodReady, lightGeometry } from './lod.js?v=30';
 
 export const COLORS = ['#e2412f', '#2f7fd6', '#f2b22a', '#3fa55a', '#8e4fd1', '#f06aa1', '#1fb5b0', '#f4efe6'];
 // K sets the plane's size and speed relative to the house: smaller, slower planes make the house feel bigger.

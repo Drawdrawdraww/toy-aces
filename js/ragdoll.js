@@ -20,6 +20,7 @@ const WAYS = {
   spin: { hold: 0.10, give: 0.75, k: [0.2, 0.08], arms: ['clutch', 'star'], bend: [0.25, 0.30, 0.55, 1.10], legs: 1, slack: 7 }, // turned round by a hit in the arm
   trip: { hold: 0.16, give: 0.85, k: [0.24, 0.1], arms: ['reach', 'reach'], bend: [0.30, -0.10, 0.60, 1.00], legs: 1, slack: 8 }, // a leg goes from under him
   back: { hold: 0.05, give: 0.60, k: [0.12, 0.05], arms: ['reach', 'reach'], bend: [0.35, 0.45, 0.70, 0.55], legs: 0.6, slack: 5 }, // thrown off his feet
+  melt: { hold: 0.30, give: 1.25, k: [0.24, 0.12], arms: ['gut', 'reach'], bend: [0.50, 0.45, 1.25, 2.05], legs: 0.8, slack: 13 }, // his knees go soft first
   fly: { hold: 0.02, give: 0.95, k: [0.06, 0.04], arms: ['star', 'star'], bend: [-0.20, -0.20, 0.25, 0.45], legs: 0.8, slack: 4 }, // blown into the air
 };
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _n = new V3(), _ra = new V3(), _rb = new V3(), _q = new Q4(), _q2 = new Q4(), _q3 = new Q4(), UP = new V3(0, 1, 0), clamp = THREE.MathUtils.clamp;

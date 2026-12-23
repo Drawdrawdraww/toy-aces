@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit, U } from './shaders.js?v=27';
-import { loadTex } from './world.js?v=27';
-import { lodReady, lighter } from './lod.js?v=27';
+import { lit, U } from './shaders.js?v=30';
+import { loadTex } from './world.js?v=30';
+import { lodReady, lighter } from './lod.js?v=30';
+import { Tread } from './tread.js?v=30';
 
-const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, VER = '?v=27', _a = new V3(), _b = new V3(), _tp = new V3(), _cp = new V3(), _d = new V3(), _box = new THREE.Box3(), _seg = new THREE.Line3(), _ray = new THREE.Ray();
+const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, VER = '?v=30', _a = new V3(), _b = new V3(), _tp = new V3(), _cp = new V3(), _d = new V3(), _box = new THREE.Box3(), _seg = new THREE.Line3(), _ray = new THREE.Ray();
 export async function unpack(url) { const buf = await (await fetch(url + VER)).arrayBuffer(), n = new DataView(buf).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); return { J, part: (k, T) => { const [, at, len] = J.parts.find(p => p[0] === k); return T ? new T(buf.slice(4 + n + at, 4 + n + at + len)) : new Uint8Array(buf, 4 + n + at, len); }, buf, at: 4 + n }; }
 
 export class Field {
@@ -28,8 +29,8 @@ export class Field {
     // ---------- soft shadows on the floor under them ----------
     U.tShade.value = shade; shade.wrapS = shade.wrapT = THREE.ClampToEdgeWrapping; const w = 8.25 * S, h = 5.5 * S; U.shadeM.value.set(1 / w, 1 / h, 8 * S / w, -8.25 * S / h);
     // ---------- the rug's pile, thick as grass from down there ----------
-    const n = Q === 'high' ? 12 : Q === 'medium' ? 6 : 0; let rug = null; W.rooms.play.group.traverse(o => { if (o.userData?.mat === 'rugkids') rug = o; }); this.pile = []; if (rug && n) for (let i = 1; i <= n; i++) { const fh = i / n, m = W.material('rugkids', 'play', 'lm', { extraU: { ph: { value: fh } }, fPars: 'uniform float ph; float rh(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }',
-      fMap: 'if (vNormal.y < -9.) discard; { vec2 q = vWP.xz*430.; q += (rh(floor(vWP.xz*24.)) - .5)*ph*.9 + vec2(sin(vWP.z*31.), cos(vWP.x*27.))*ph*.55; vec2 c = floor(q); float r = rh(c), r2 = rh(c + 7.7), D = distance(vWP, cameraPosition), px = max(length(dFdx(q)), length(dFdy(q))), bl = smoothstep(.35, 1.3, px); float th = ph/(.45 + .55*r); if (D > 3.4) discard; float rad = .60*pow(max(1. - th, 0.), .55), d = length(fract(q) - .5 - (vec2(r, r2) - .5)*.4), far = smoothstep(3.4, 1.4, D); if (mix(step(d, rad), step(r2, pow(max(1. - ph, 0.), .8)*far), bl) < .5 || ph > far + .1) discard; diffuseColor.rgb *= mix(.50, 1.22, ph)*(.80 + .40*r2); }' });
+    const n = Q === 'high' ? 12 : Q === 'medium' ? 6 : 0; let rug = null; W.rooms.play.group.traverse(o => { if (o.userData?.mat === 'rugkids') rug = o; }); this.pile = []; if (rug && n) { rug.geometry.computeBoundingBox(); this.tread = new Tread(rug.geometry.boundingBox.clone().applyMatrix4(rug.matrixWorld), Q === 'high' ? 1024 : 512); } if (rug && n) for (let i = 1; i <= n; i++) { const fh = i / n, m = W.material('rugkids', 'play', 'lm', { extraU: { ph: { value: fh }, base: { value: i === 1 ? 1 : 0 }, ...this.tread.u }, fPars: 'uniform float ph, base; uniform sampler2D tTread; uniform vec4 trM; float rh(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }',
+      fMap: 'if (vNormal.y < -9.) discard; { vec3 vd_ = normalize(vWP - cameraPosition); float jz_ = (fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5)*' + (0.0052 * S / n).toFixed(6) + '; vec2 sh_ = clamp(vd_.xz/max(-vd_.y, .07)*jz_, -.006, .006); /* each dot looks a little above or below its layer, so the layers never show */ vec2 q = (vWP.xz + sh_)*430.; q += (rh(floor(vWP.xz*24.)) - .5)*ph*.9 + vec2(sin(vWP.z*31.), cos(vWP.x*27.))*ph*.55; vec2 c = floor(q); float r = rh(c), r2 = rh(c + 7.7), D = distance(vWP, cameraPosition), px = max(length(dFdx(q)), length(dFdy(q))), bl = smoothstep(.35, 1.3, px); vec2 tr_ = texture2D(tTread, vWP.xz*trM.xy + trM.zw).rg; float th = (ph + jz_*' + (1 / (0.0052 * S)).toFixed(3) + ')/((.45 + .55*r)*(1. - .84*tr_.x)*(1. - .35*tr_.y*r2)); if (D > 3.4) discard; bool flat_ = base > .5 && max(tr_.x, tr_.y) > .10; float rad = .60*pow(max(1. - th, 0.), .55), d = length(fract(q) - .5 - (vec2(r, r2) - .5)*.4), far = smoothstep(3.4, 1.4, D); if (mix(step(d, rad), step(r2, pow(max(1. - ph, 0.), .8)*far), bl) < .5 && !flat_ || ph > far + .1) discard; diffuseColor.rgb *= mix(.50, 1.22, ph)*(.80 + .40*r2)*mix(vec3(1.), vec3(.055,.045,.04) + .10*r2*ph, smoothstep(.05, .6, tr_.y))*(1. - .16*tr_.x); }' });
       m.normalMap = null; m.side = THREE.FrontSide; const q = new THREE.Mesh(rug.geometry, m); q.applyMatrix4(rug.matrixWorld); q.position.y += fh * 0.0052 * S; q.receiveShadow = true; q.matrixAutoUpdate = false; q.updateMatrix(); q.updateMatrixWorld(true); q.renderOrder = 2.9 - fh * 0.5; this.root.add(q); this.pile.push(q); }
     // ---------- paths ----------
     const N = this.N = nv.J; N.cn = nv.part('cn'); N.Y = nv.part('y', Uint16Array); N.m = nv.part('m'); N.cv = nv.part('cv'); const c = N.nx * N.nz; N.start = new Uint32Array(c + 1); for (let i = 0; i < c; i++) N.start[i + 1] = N.start[i] + N.cn[i]; const k = N.n = N.Y.length; N.cell_ = new Uint32Array(k); for (let i = 0; i < c; i++) for (let j = N.start[i]; j < N.start[i + 1]; j++) N.cell_[j] = i; N.g = new Float32Array(k); N.from = new Int32Array(k); N.seen = new Uint32Array(k); N.shut = new Uint32Array(k); N.tag = 0; N.off = [1, 1 + N.nx, N.nx, N.nx - 1, -1, -1 - N.nx, -N.nx, 1 - N.nx]; N.upq = Math.round(N.up * 20000); this.heap = [];
@@ -37,7 +38,7 @@ export class Field {
   // full detail close by; less further off, and in the floor's reflection
   detail(eye, mirror = false) { for (const m of this.tiles) m.geometry.index = m.userData.lod[mirror || this.G.Q === 'low' || m.geometry.boundingBox.distanceToPoint(eye) > 1.3 ? 1 : 0]; for (const p of this.pile) p.visible = !mirror; }
   // too much for this computer: every other layer of the rug's pile goes. Returns false when there is nothing left to drop.
-  thin() { if (this.pile.length < 5) return false; this.pile = this.pile.filter((p, i) => { if (i % 2) return true; p.removeFromParent(); return false; }); return true; }
+  thin() { if (this.pile.length < 5) return false; this.pile = this.pile.filter((p, i) => { if (i % 2 || !i) return true; p.removeFromParent(); return false; }); return true; }
   show(on) { this.root.visible = on; U.shadeOn.value = on ? 1 : 0; U.macro.value = on ? 1 : 0; this.G.world.setToys(on ? this.toys : null); }
   // ---------- touching ----------
   hit(a, b) { _d.subVectors(b, a); const L = _d.length(); if (L < 1e-7) return null; _ray.origin.copy(a); _ray.direction.copy(_d).divideScalar(L); const h = this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, L); if (!h) return null; const n = h.face.normal.clone(); if (n.dot(_ray.direction) > 0) n.negate(); return { point: h.point.clone(), normal: n, distance: h.distance, surf: 'wood' }; }
