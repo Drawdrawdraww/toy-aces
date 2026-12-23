@@ -6,7 +6,8 @@ import { Plane, COLORS, PLANE_RADIUS, K, SPEED, loadPlaneKit, makePlaneMesh } fr
 import { FX } from './fx.js?v=20';
 import { Props } from './props.js?v=20';
 import { Nav } from './nav.js?v=20';
-import { HUD, $ } from './hud.js?v=20';
+import { HUD, $ } from './hud.js?v=22';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=22';
 import { Cockpit, loadCockpitKit } from './cockpit.js?v=20';
 import { Net, makeCode, cleanCode } from './net.js?v=20';
 import { Sound } from './sound.js?v=20';
@@ -14,7 +15,8 @@ import { lit } from './shaders.js?v=20';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
-const isTouch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+// (some phones with a pen claim to have a mouse, so also ask the browser whether this is a phone)
+const isTouch = matchMedia('(pointer: coarse)').matches && (!matchMedia('(any-pointer: fine)').matches || navigator.userAgentData?.mobile === true || /Android|iPhone|iPod/.test(navigator.userAgent));
 if (isTouch) document.body.classList.add('touch');
 
 // ---------- settings ----------
@@ -25,7 +27,7 @@ function weakGPU() { try { const g = document.createElement('canvas').getContext
 const settings = {
   name: store.get('name', 'Pilot ' + Math.floor(Math.random() * 90 + 10)), color: store.get('color', COLORS[Math.floor(Math.random() * COLORS.length)]),
   quality: params.get('q') || store.get('quality', isTouch || weakGPU() ? 'medium' : 'high'),
-  assist: store.get('assist', true), autolock: store.get('autolock', true), invert: store.get('invert', false), sound: store.get('sound', true), music: store.get('music', true),
+  assist: store.get('assist', true), autolock: store.get('autolock', true), invert: store.get('invert', false), sound: store.get('sound', true), music: store.get('music', true), fullscreen: store.get('fullscreen', true),
 };
 const Q = ['high', 'medium', 'low'].includes(settings.quality) ? settings.quality : 'high';
 
@@ -91,16 +93,10 @@ addEventListener('wheel', e => { if (!inGame || !me || !me.alive || e.target.clo
 let throttleFlash = 0;
 document.addEventListener('mousedown', e => { if (!mouse.locked) return; if (e.button === 0) mouse.down = true; if (e.button === 2) mouse.boost = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.boost = false; });
-const touch = { sx: 0, sy: 0, stickId: null, fire: false, boost: false, thr: 0.6 };
-if (isTouch) {
-  $('touch').classList.remove('hidden'); const stick = $('stick'), knob = $('knob');
-  const setStick = t => { const r = stick.getBoundingClientRect(); let dx = (t.clientX - r.left - r.width / 2) / (r.width / 2), dy = (t.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } touch.sx = dx; touch.sy = dy; knob.style.transform = `translate(${dx * 46}px,${dy * 46}px)`; };
-  stick.addEventListener('pointerdown', e => { touch.stickId = e.pointerId; stick.setPointerCapture(e.pointerId); setStick(e); }); stick.addEventListener('pointermove', e => { if (e.pointerId === touch.stickId) setStick(e); });
-  const endStick = e => { if (e.pointerId !== touch.stickId) return; touch.stickId = null; touch.sx = touch.sy = 0; knob.style.transform = ''; }; stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
-  for (const [id, k] of [['fire', 'fire'], ['boost-btn', 'boost']]) { const b = $(id), end = () => { touch[k] = false; b.classList.remove('on'); }; b.addEventListener('pointerdown', e => { touch[k] = true; b.classList.add('on'); b.setPointerCapture(e.pointerId); }); b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); }
-  const tz = $('throttle-zone'), tk = $('throttle-knob'), put = () => { tk.style.top = 4 + (1 - touch.thr) * (tz.clientHeight - 52) + 'px'; }, setThr = e => { const r = tz.getBoundingClientRect(); touch.thr = clamp(1 - (e.clientY - r.top - 22) / (r.height - 44), 0, 1); put(); };
-  tz.addEventListener('pointerdown', e => { tz.setPointerCapture(e.pointerId); setThr(e); }); tz.addEventListener('pointermove', e => { if (e.buttons || e.pressure) setThr(e); }); touch.put = put;
-}
+const tips = new Set(store.get('tips', [])); // hints beside the controls, until each has been used once
+const touch = isTouch ? new Touch({ rocket: () => fireRocket(), used: k => { if (inGame && !tips.has(k)) { tips.add(k); store.set('tips', [...tips]); showTips(); } } }) : { sx: 0, sy: 0, fire: false, boost: false, thr: 0.6 };
+function showTips() { $('stick').classList.toggle('tip', !tips.has('steer')); $('fire').classList.toggle('tip', !tips.has('fire')); }
+if (isTouch) { toggle('touch', true); showTips(); }
 function readInput(dt) {
   const k = c => keys.has(c) ? 1 : 0, inv = settings.invert ? -1 : 1;
   // airplane style by default: push forward (W / up) to dive
@@ -413,9 +409,11 @@ function groundShadow(p) {
 function frame(draw) {
   const t = performance.now(); let dt = Math.min((t - last) / 1000, draw ? 0.05 : 0.1); last = t; step(dt, draw);
 }
+// on a phone, practice waits for you while the menu or the scores are open
+const waiting = () => isTouch && mode === 'solo' && ['menu', 'board', 'rotate'].some(id => !$(id).classList.contains('hidden'));
 function step(dt, draw) {
-  now += dt; world.update(dt, now);
-  if (inGame && me) {
+  const paused = waiting(); if (paused) dt = Math.min(dt, 0.0001); now += dt; world.update(dt, now);
+  if (inGame && me && !paused) {
     if (me.alive) {
       const inp = readInput(dt);
       if (settings.assist) {
@@ -435,7 +433,7 @@ function step(dt, draw) {
   }
   props.update(dt); fx.update(dt, camera, onBullet); updateCamera(dt);
   const room = world.roomAt(camera.position); expo += ((EXPO[room.name] || 1.5) - expo) * (1 - Math.exp(-dt * 1.8)); R.exposure = expo; if (room.name !== sound.roomName) sound.setRoom(room.name);
-  sound.update(dt, camera, { me: inGame ? me : null, planes: inGame ? [...planes.values()] : [], vel: me ? me.vel : _zero, cockpit: camMode === 1, menu: !inGame });
+  sound.update(dt, camera, { me: inGame && !paused ? me : null, planes: inGame && !paused ? [...planes.values()] : [], vel: me ? me.vel : _zero, cockpit: camMode === 1, menu: !inGame });
   if (draw) render(dt);
 }
 const _zero = new V3();
@@ -456,7 +454,7 @@ function tune() {
 }
 
 // ---------- menus ----------
-function toggle(id, on) { $(id).classList.toggle('hidden', !on); }
+function toggle(id, on) { $(id).classList.toggle('hidden', !on); if (id === 'menu') document.body.classList.toggle('menu-open', on); }
 function buildColors() { const box = $('colors'); box.textContent = ''; COLORS.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', ['Red', 'Blue', 'Yellow', 'Green', 'Purple', 'Pink', 'Teal', 'Cream'][i]); if (c === settings.color) b.classList.add('on'); b.onclick = () => { settings.color = c; store.set('color', c); sound.ui1('click', 0.4); buildColors(); }; box.appendChild(b); }); }
 function initMenu() {
   $('name').value = settings.name; $('name').addEventListener('input', e => { settings.name = e.target.value.trim().slice(0, 14) || 'Pilot'; store.set('name', settings.name); }); buildColors(); $('quality').value = Q;
@@ -467,21 +465,23 @@ function initMenu() {
   $('code-form').addEventListener('submit', e => { e.preventDefault(); const c = cleanCode($('code-input').value); if (c.length === 5) startJoin(c); else setStatus('Room codes have 5 letters and numbers.'); }); $('code-input').addEventListener('input', e => { e.target.value = cleanCode(e.target.value).toUpperCase(); });
   $('btn-share').onclick = async () => { const url = inviteLink(); if (navigator.share) { try { await navigator.share({ title: 'Toy Aces', text: 'Join my Toy Aces dogfight! Room ' + net.code.toUpperCase(), url }); return; } catch (e) { if (e.name === 'AbortError') return; } } $('btn-copy').click(); };
   $('btn-host').onclick = () => startHost(); $('btn-solo').onclick = () => startSolo(); $('btn-join').onclick = () => startJoin(room); $('btn-resume').onclick = () => toggle('menu', false); $('btn-leave').onclick = () => { net.close(); location.href = location.pathname; };
-  $('btn-menu').onclick = () => { document.exitPointerLock?.(); toggle('menu', true); toggle('resume-box', true); toggle('join-box', false); toggle('main-buttons', false); }; $('btn-board').onclick = () => toggle('board', $('board').classList.contains('hidden')); $('btn-view').onclick = () => { camMode ^= 1; };
-  $('btn-fs').onclick = () => { if (canFullscreen()) goFullscreen(); else toggle('ios-tip', true); }; if (isTouch && !canFullscreen() && !isStandalone()) toggle('ios-hint', true); $('rocket-btn').addEventListener('pointerdown', e => { e.preventDefault(); fireRocket(); }); $('btn-invite').onclick = () => showInvite(); $('btn-addbot').onclick = () => addBot(); $('btn-rmbot').onclick = () => removeBot();
+  $('btn-menu').onclick = () => { document.exitPointerLock?.(); touch.reset?.(); $('pause-line').textContent = mode === 'solo' ? 'Paused' : 'Room ' + net.code.toUpperCase() + '. The match keeps going.'; toggle('btn-invite2', mode !== 'solo'); toggle('menu', true); toggle('resume-box', true); toggle('join-box', false); toggle('main-buttons', false); }; $('btn-board').onclick = () => toggle('board', $('board').classList.contains('hidden')); $('btn-view').onclick = () => { camMode ^= 1; };
+  $('btn-fs').onclick = () => toggle('ios-tip', true); $('btn-board2').onclick = () => $('btn-board').onclick(); $('btn-invite2').onclick = () => showInvite(); $('btn-invite').onclick = () => showInvite(); $('btn-addbot').onclick = () => addBot(); $('btn-rmbot').onclick = () => removeBot();
   $('btn-reset').onclick = () => { for (const p of planes.values()) p.kills = p.deaths = 0; if (mode === 'host') net.broadcast({ t: 'reset' }); updateBoard(); };
   $('btn-copy').onclick = async () => { const i = $('invite-link'); try { await navigator.clipboard.writeText(i.value); $('btn-copy').textContent = 'Copied'; } catch (e) { i.select(); $('btn-copy').textContent = 'Select and copy'; } setTimeout(() => $('btn-copy').textContent = 'Copy link', 2000); }; for (const b of document.querySelectorAll('.panel .close')) b.onclick = () => b.closest('.panel').classList.add('hidden');
 }
 function inviteLink() { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', net.code); const sig = params.get('signal'); if (sig) u.searchParams.set('signal', sig); return u.toString(); }
 function showInvite() { if (mode !== 'host' && mode !== 'client') { hud.center('Practice has no invite link.\nHost a match to play with friends.', 3); return; } $('invite-link').value = inviteLink(); $('invite-code').textContent = net.code.toUpperCase(); toggle('invite', true); }
-function goFullscreen() { if (!isTouch) return; const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen; if (req && !document.fullscreenElement && !document.webkitFullscreenElement) { try { const pr = req.call(el, { navigationUI: 'hide' }); pr?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => { })).catch?.(() => { }); } catch (e) { } } updateFsButton(); }
-const canFullscreen = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen), isStandalone = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
-function updateFsButton() { const on = !!(document.fullscreenElement || document.webkitFullscreenElement) || isStandalone(); $('btn-fs').classList.toggle('hidden', !isTouch || on); }
-document.addEventListener('fullscreenchange', updateFsButton); document.addEventListener('webkitfullscreenchange', updateFsButton);
+// phones: full screen from the first tap. iPhones can't, so they get a button that explains the home screen way.
+if (isTouch) {
+  stayFullscreen(() => settings.fullscreen); toggle('btn-fs', !canFullscreen() && !isFullscreen()); toggle('fullscreen-row', canFullscreen());
+  $('fullscreen').checked = settings.fullscreen; $('fullscreen').addEventListener('change', e => { settings.fullscreen = e.target.checked; store.set('fullscreen', settings.fullscreen); if (settings.fullscreen) goFullscreen(); else leaveFullscreen(); });
+  for (const n of ['fullscreenchange', 'webkitfullscreenchange', 'orientationchange']) document.addEventListener(n, () => setTimeout(() => { onResize(); touch.reset(); }, 250));
+}
 function checkRotate() { toggle('rotate', isTouch && inGame && innerHeight > innerWidth * 1.05); }
 addEventListener('resize', () => checkRotate()); addEventListener('orientationchange', () => setTimeout(checkRotate, 200));
 function enterGame(m) {
-  goFullscreen(); mode = m; inGame = true; sound.unlock(); document.body.classList.add('playing'); checkRotate(); toggle('menu', false); toggle('hud', true); touch.put?.(); $('btn-invite').classList.toggle('hidden', m === 'solo');
+  if (isTouch && settings.fullscreen) goFullscreen(); mode = m; inGame = true; sound.unlock(); document.body.classList.add('playing'); checkRotate(); toggle('menu', false); toggle('hud', true); touch.reset?.(); $('btn-invite').classList.toggle('hidden', m === 'solo');
   $('room-tag').textContent = m === 'solo' ? 'Practice' : 'Room ' + net.code.toUpperCase() + (m === 'host' ? ', you are hosting' : ''); respawn(me); updateBoard(); if (!isTouch) hud.center('Click to steer with the mouse', 3);
 }
 function makeMe(id) { me = addPlane(id, settings.name, settings.color); cockpit = new Cockpit(overlay); }
@@ -497,7 +497,7 @@ async function startJoin(code) {
 }
 
 // a small handle for automated tests
-window.__toyaces = { world, planes, camera, R, fx, props, nav, sound, hud, net, lock, rockets, input, keys, settings, pickups, step, render, startHost, startJoin, startSolo, addBot, killPlane, botRocket, fireRocket, steerRocket, ROCKET_SPEED, ROCKET_LIFE, onMyKill, applyDamage, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, set myRockets(v) { myRockets = v; }, get myRockets() { return myRockets; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: Math.round(p.hp), k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)), room: world.roomAt(p.pos).name })) };
+window.__toyaces = { touch, world, planes, camera, R, fx, props, nav, sound, hud, net, lock, rockets, input, keys, settings, pickups, step, render, startHost, startJoin, startSolo, addBot, killPlane, botRocket, fireRocket, steerRocket, ROCKET_SPEED, ROCKET_LIFE, onMyKill, applyDamage, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, set myRockets(v) { myRockets = v; }, get myRockets() { return myRockets; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: Math.round(p.hp), k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)), room: world.roomAt(p.pos).name })) };
 
 initMenu(); addEventListener('pagehide', () => net.close());
 frame(true); tune(); last = performance.now(); $('loading').classList.add('gone'); setTimeout(() => $('loading').remove(), 800); toggle('menu', true); requestAnimationFrame(loop);
