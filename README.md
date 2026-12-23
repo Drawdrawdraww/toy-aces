@@ -28,7 +28,7 @@ About 200 things break: vases, plates, bottles, glasses, books, clocks, radios (
 - **Phone:** left stick steers, slide the throttle, hold Fire, tap Boost and Rocket.
 - **Boost:** about two seconds of extra speed. It refills by itself, or grab a blue canister.
 - **Pickups:** the red-cross box repairs half your hull, the blue canister fills boost, the rocket crate gives one rocket. They come back after 20 seconds.
-- **Rockets:** 3 kills in a row earn 2, then 1 more for each extra kill in the streak (up to 3). You lose them when you go down. Lock on first and the rocket chases; without a lock it flies straight. It turns slower than a plane, so a hard turn across its path shakes it off, and so does putting furniture between you. Rockets clear whole shelves.
+- **Rockets:** 3 kills in a row earn 2, then 1 more for each extra kill in the streak (up to 3). You lose them when you go down. Lock on first and the rocket chases; without a lock it flies straight. A chasing rocket is faster than you, even with boost, and follows early turns, so wait until it's close, then boost and turn hard. You can also duck behind furniture and let it crash. Rockets clear whole shelves.
 - **Auto lock-on** (on by default): keep a plane inside the big circle for a moment and it locks on. While locked, your guns swivel up to about 25 degrees to hit where that plane is going, within 6 metres.
 - **Flight assist** (on by default): the wings and nose level out when you let go, the plane steers clear of walls you're about to hit, and touching furniture bumps you off with a little damage instead of a crash.
 - **Settings:** graphics (High, Medium, Low), flight assist, auto lock-on, invert pitch, sound, music.

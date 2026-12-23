@@ -249,15 +249,16 @@ function fireGuns(p, dt, wantFire, target = null) {
 
 // ---------- rockets ----------
 // Earned with 3 kills in a row (then one more per extra kill, up to 3), or picked up; streak rockets are lost when you go down.
-// A locked rocket flies straight for a moment, then chases its target. It turns slower than a plane,
-// loses you if you get more than about 35 degrees off its nose, and loses you behind furniture.
-const ROCKET_SPEED = 2.5, ROCKET_TURN = 0.6, ROCKET_LIFE = 6, ROCKET_DMG = 65, MAX_ROCKETS = 3, ROCKET_ARM = 0.6, ROCKET_SIGHT = 0.6;
+// A locked rocket is faster than a boosting plane and leads its target, so flying straight or turning early won't lose it.
+// Just before impact (ROCKET_COMMIT) it can't swerve as sharply: that is the moment to boost and turn hard.
+// It flies on blind if you get more than about 75 degrees off its nose, and it hits furniture you duck behind.
+const ROCKET_SPEED = 3.4, ROCKET_TURN = 1.35, ROCKET_LIFE = 5.5, ROCKET_DMG = 65, MAX_ROCKETS = 3, ROCKET_SIGHT = 1.3, ROCKET_LEAD = 0.5, ROCKET_COMMIT = 1.3, ROCKET_COMMIT_TURN = 0.6;
 const rockets = []; let streak = 0, myRockets = 0, warnT = 0, rocketSeq = 0, lastKill = -99, multi = 0, firstBlood = true;
 function rocketMesh(add = true) {
   const kit = rocketMesh.kit ||= (() => { const cyl = new THREE.LatheGeometry([[0, -0.03], [0.0045, -0.03], [0.006, -0.026], [0.007, -0.02], [0.007, 0.024], [0.0062, 0.033], [0.0038, 0.043], [0, 0.049]].map(p => new THREE.Vector2(...p)), 18), band = new THREE.CylinderGeometry(0.0073, 0.0073, 0.006, 18), fs = new THREE.Shape(); fs.moveTo(0.005, -0.03); fs.lineTo(0.019, -0.036); fs.lineTo(0.019, -0.026); fs.lineTo(0.006, -0.008); const fin = new THREE.ExtrudeGeometry(fs, { depth: 0.0012, bevelEnabled: false }); return { cyl, band, fin, w: addDyn(lit(new THREE.MeshStandardMaterial({ color: '#e9e3d6', roughness: 0.3 }), { quality: Q })), r: addDyn(lit(new THREE.MeshStandardMaterial({ color: '#c62318', roughness: 0.32 }), { quality: Q })) }; })();
   const g = new THREE.Group(), i = new THREE.Group(); i.rotation.x = -Math.PI / 2; g.add(i); i.add(new THREE.Mesh(kit.cyl, kit.w)); for (const y of [0.027, -0.012]) { const b = new THREE.Mesh(kit.band, kit.r); b.position.y = y; i.add(b); } for (let a = 0; a < 4; a++) { const f = new THREE.Mesh(kit.fin, kit.r); f.rotation.y = a * Math.PI / 2; i.add(f); } g.traverse(o => { o.castShadow = true; }); if (add) scene.add(g); return g;
 }
-function spawnRocket(id, owner, target, pos, dir, local) { const r = { id, owner, target, pos: pos.clone(), vel: dir.clone().normalize().multiplyScalar(ROCKET_SPEED), life: ROCKET_LIFE, age: 0, local, lost: !target, mesh: rocketMesh(), puffT: 0, losT: 0 }; r.mesh.position.copy(r.pos); rockets.push(r); for (let i = 0; i < 8; i++) fx.part(0, pos, _a.copy(dir).multiplyScalar(-rnd(0.4, 1.2)).add(_b.set(rnd(-0.2, 0.2), rnd(-0.2, 0.2), rnd(-0.2, 0.2))), 0.03, rnd(0.6, 1.2), { grow: 4, col: '#cfc8bd', a: 0.4, drag: 3 }); return r; }
+function spawnRocket(id, owner, target, pos, dir, local) { const r = { id, owner, target, pos: pos.clone(), vel: dir.clone().normalize().multiplyScalar(ROCKET_SPEED), life: ROCKET_LIFE, age: 0, local, lost: !target, mesh: rocketMesh(), puffT: 0 }; r.mesh.position.copy(r.pos); rockets.push(r); for (let i = 0; i < 8; i++) fx.part(0, pos, _a.copy(dir).multiplyScalar(-rnd(0.4, 1.2)).add(_b.set(rnd(-0.2, 0.2), rnd(-0.2, 0.2), rnd(-0.2, 0.2))), 0.03, rnd(0.6, 1.2), { grow: 4, col: '#cfc8bd', a: 0.4, drag: 3 }); return r; }
 function botRocket(p, t) { p.botRockets = Math.max(0, (p.botRockets || 0) - 1); const id = p.id + ':' + (++rocketSeq), pos = p.gunMuzzle(rocketSeq % 2, new V3()), dir = p.forward(new V3()); spawnRocket(id, p.id, t.id, pos, dir, true); sound.rocket(pos); if (mode === 'host') net.broadcast({ t: 'rk', id, o: p.id, tg: t.id, p: pos.toArray(), d: dir.toArray() }); }
 function fireRocket() {
   if (!me || !me.alive) return; if (myRockets <= 0) { hud.center(streak > 0 ? `${3 - Math.min(streak, 3)} more kill${3 - streak === 1 ? '' : 's'} in a row for rockets` : 'Get 3 kills in a row, or find a rocket crate', 1.6); return; }
@@ -266,17 +267,19 @@ function fireRocket() {
 }
 function endRocket(r, pos, notify, h) { r.dead = true; r.mesh.removeFromParent(); const at = (pos || r.pos).clone(); fx.explode(at, { s: 1.4 }); sound.boom(at, 1.1); jar(at, 1.2); shatterAround(at, 0.85, 1.5, r.local); if (h) fx.decal(8 + Math.floor(Math.random() * 2), h.point, h.normal, rnd(0.34, 0.48)); if (notify && r.local) tell({ t: 'rkx', id: r.id, p: at.toArray() }); }
 const _rd = new V3(), _rq = new THREE.Quaternion(), _sc = new V3();
+// turns a rocket toward where its target is heading; returns the distance left
+function steerRocket(r, t, dt) {
+  const dist = t.pos.distanceTo(r.pos); _rd.copy(t.pos).addScaledVector(t.vel, Math.min(dist / ROCKET_SPEED, ROCKET_LEAD)).sub(r.pos).normalize(); const cur = _sc.copy(r.vel).normalize(), ang = cur.angleTo(_rd);
+  if (ang > ROCKET_SIGHT) r.lost = true;
+  else { const k = Math.min(1, (dist < ROCKET_COMMIT ? ROCKET_COMMIT_TURN : ROCKET_TURN) * dt / Math.max(ang, 1e-4)); _rq.setFromUnitVectors(cur, _rd); _rq.slerp(_iq.identity(), 1 - k); r.vel.applyQuaternion(_rq).setLength(ROCKET_SPEED); }
+  return dist;
+}
 function updateRockets(dt) {
   let incoming = null;
   for (const r of rockets) {
     if (r.dead) continue; r.life -= dt; r.age += dt; if (r.life <= 0) { endRocket(r, null, true); continue; } const t = !r.lost && planes.get(r.target);
     if (t && t.alive) {
-      const dist = t.pos.distanceTo(r.pos); _rd.copy(t.pos).addScaledVector(t.vel, Math.min(dist / ROCKET_SPEED, 0.15)).sub(r.pos).normalize(); const cur = r.vel.clone().normalize(), ang = cur.angleTo(_rd);
-      r.losT -= dt; if (r.losT <= 0) { r.losT = 0.15; if (!lineClear(r.pos, t.pos)) r.lost = true; } // furniture between the rocket and its target breaks the lock
-      if (r.age > ROCKET_ARM && ang > ROCKET_SIGHT) r.lost = true; // you got out of its sight: it flies on blind
-      // turning across its path (about 70 degrees off its heading) also shakes it off
-      if (r.age > ROCKET_ARM && dist > 0.35 && t.vel.lengthSq() > 0.01 && cur.angleTo(_c.copy(t.vel).normalize()) > 1.2) r.lost = true;
-      else if (r.age > ROCKET_ARM && !r.lost) { const k = Math.min(1, ROCKET_TURN * dt / Math.max(ang, 1e-4)); _rq.setFromUnitVectors(cur, _rd); _rq.slerp(_iq.identity(), 1 - k); r.vel.applyQuaternion(_rq).setLength(ROCKET_SPEED); }
+      const dist = steerRocket(r, t, dt);
       if (t === me && !r.lost && (incoming === null || dist < incoming.d)) incoming = { d: dist, pos: r.pos };
     } else r.lost = true;
     const prev = r.pos.clone(); r.pos.addScaledVector(r.vel, dt); r.mesh.position.copy(r.pos); r.mesh.lookAt(_rd.copy(r.pos).add(r.vel)); r.mesh.children[0].rotation.y += dt * 9;
@@ -288,7 +291,7 @@ function updateRockets(dt) {
   for (let i = rockets.length - 1; i >= 0; i--) if (rockets[i].dead) rockets.splice(i, 1);
   const w = $('warn'), arr = $('rocket-arrow'); // warn the pilot a rocket is chasing them, and show where it's coming from
   if (incoming !== null && me.alive) {
-    w.textContent = incoming.d < 2.5 ? 'Rocket close! Turn hard, or duck behind furniture' : 'Rocket on your tail! Turn hard to shake it off'; w.classList.remove('hidden'); warnT -= dt; if (warnT <= 0) { warnT = clamp(incoming.d / 10, 0.1, 0.45); sound.warn(); }
+    w.textContent = incoming.d < 2.3 ? 'Rocket close! Boost and turn hard now' : 'Rocket on your tail! Get ready to dodge, or duck behind furniture'; w.classList.remove('hidden'); warnT -= dt; if (warnT <= 0) { warnT = clamp(incoming.d / 10, 0.1, 0.45); sound.warn(); }
     _sc.copy(incoming.pos).project(camera); let ax = _sc.x, ay = _sc.y; if (_sc.z > 1) { ax = -ax; ay = -ay; } const W = innerWidth, H = innerHeight;
     if (_sc.z <= 1 && Math.abs(_sc.x) < 0.9 && Math.abs(_sc.y) < 0.9) { arr.style.left = ((_sc.x * 0.5 + 0.5) * W - 13) + 'px'; arr.style.top = ((-_sc.y * 0.5 + 0.5) * H - 13) + 'px'; arr.className = 'onscreen'; arr.style.transform = ''; }
     else { const a = Math.atan2(ay, ax), rr = Math.min(W, H) * 0.38; arr.style.left = (W / 2 + Math.cos(a) * rr - 13) + 'px'; arr.style.top = (H / 2 - Math.sin(a) * rr - 13) + 'px'; arr.className = ''; arr.style.transform = `rotate(${Math.PI / 2 - a}rad)`; }
@@ -494,7 +497,7 @@ async function startJoin(code) {
 }
 
 // a small handle for automated tests
-window.__toyaces = { world, planes, camera, R, fx, props, nav, sound, hud, net, lock, rockets, input, keys, settings, pickups, step, render, startHost, startJoin, startSolo, addBot, killPlane, botRocket, fireRocket, onMyKill, applyDamage, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, set myRockets(v) { myRockets = v; }, get myRockets() { return myRockets; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: Math.round(p.hp), k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)), room: world.roomAt(p.pos).name })) };
+window.__toyaces = { world, planes, camera, R, fx, props, nav, sound, hud, net, lock, rockets, input, keys, settings, pickups, step, render, startHost, startJoin, startSolo, addBot, killPlane, botRocket, fireRocket, steerRocket, ROCKET_SPEED, ROCKET_LIFE, onMyKill, applyDamage, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, set myRockets(v) { myRockets = v; }, get myRockets() { return myRockets; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: Math.round(p.hp), k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)), room: world.roomAt(p.pos).name })) };
 
 initMenu(); addEventListener('pagehide', () => net.close());
 frame(true); tune(); last = performance.now(); $('loading').classList.add('gone'); setTimeout(() => $('loading').remove(), 800); toggle('menu', true); requestAnimationFrame(loop);
