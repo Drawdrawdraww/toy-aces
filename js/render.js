@@ -93,7 +93,7 @@ export class Renderer {
   }
   blit(mat, target) { quad.material = mat; this.r.setRenderTarget(target); this.r.render(quadScene, quadCam); }
   render(scene, camera, overlay, o) {
-    const r = this.r, w = this.world; this.frame++; r.info.reset(); camera.updateMatrixWorld(); const room = w.see(camera); if (room !== this.room) { this.room = room; w.setDynRoom(room); this.setDynEnv(room.env); }
+    const r = this.r, w = this.world; this.frame++; r.info.reset(); camera.updateMatrixWorld(); const room = w.see(camera); this.onSee?.(); if (room !== this.room) { this.room = room; w.setDynRoom(room); this.setDynEnv(room.env); }
     this.sunFollow(o.focus || camera.position); r.shadowMap.needsUpdate = this.near;
     if (this.fx.refl && camera.position.y > 0.02) {
       const m = this.mirror; m.copy(camera, false); m.matrixAutoUpdate = false; m.matrixWorld.copy(camera.matrixWorld).premultiply(_flip); m.matrixWorldInverse.copy(m.matrixWorld).invert(); m.projectionMatrix.copy(camera.projectionMatrix);

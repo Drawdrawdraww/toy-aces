@@ -75,7 +75,7 @@ export async function buildWorld(scene, renderer, Q, progress) {
     const uvt = J.uvt[`${room}|${kind}|${name}`], u = g.attributes.uv, f = new Float32Array(u.count * 2); for (let i = 0; i < u.count; i++) { f[i * 2] = u.getX(i) * uvt[0] + uvt[2]; f[i * 2 + 1] = u.getY(i) * uvt[1] + uvt[3]; } g.setAttribute('uv', new THREE.BufferAttribute(f, 2));
     if (g.attributes.color) { g.setAttribute('irr', g.attributes.color); g.deleteAttribute('color'); }
     const mesh = new THREE.Mesh(g, material(name, room, kind)); mesh.applyMatrix4(o.matrixWorld); mesh.receiveShadow = true; mesh.castShadow = false; mesh.matrixAutoUpdate = false; mesh.updateMatrixWorld(true); mesh.userData.mat = name;
-    if (m.glass) mesh.renderOrder = 5; (rooms[room]?.group || outG).add(mesh); if (m.floor) floors.push(mesh);
+    if (m.glass) mesh.renderOrder = 5; else if (rooms[room]) (rooms[room].solid ||= []).push([mesh, kind === 'lm' ? 1 : 0]); else mesh.renderOrder = 28; (rooms[room]?.group || outG).add(mesh); if (m.floor) floors.push(mesh);
     // positions for collisions and for the sun's shadow maps
     const pa = g.attributes.position, ix = g.index, n = ix.count, w = new Float32Array(n * 3); for (let i = 0; i < n; i++) { _v.fromBufferAttribute(pa, ix.getX(i)).applyMatrix4(mesh.matrixWorld); _v.toArray(w, i * 3); }
     if (!m.glass && name !== 'bulb') (cast[room] ||= []).push(w);
@@ -88,10 +88,12 @@ export async function buildWorld(scene, renderer, Q, progress) {
     for (const [n, [x0, x1, z0, z1, h]] of Object.entries(J.rooms)) if (n !== 'sun') quad([x0 - 0.24, h + G, z0 - 0.24], [x1 + 0.24, h + G, z0 - 0.24], [x1 + 0.24, h + G, z1 + 0.24], [x0 - 0.24, h + G, z1 + 0.24]);
     for (const w of [['great', 'n'], ['great', 'w'], ['east', 'n'], ['east', 'e', 2.6], ['hall', 'w'], ['hall', 'e'], ['hall', 's', 8.24], ['play', 'w'], ['play', 's'], ['library', 's'], ['library', 'e']]) outer(...w); cast.shell = [Float32Array.from(shell)];
     // the same shell is drawn in plain plaster, so a hairline gap between two pieces never shows bright garden
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(cast.shell[0], 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.165, 0.12), side: THREE.DoubleSide })); m.matrixAutoUpdate = false; scene.add(m); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(cast.shell[0], 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.165, 0.12), side: THREE.DoubleSide })); m.matrixAutoUpdate = false; m.renderOrder = 26; scene.add(m); }
   const join = L => { let n = 0; for (const a of L) n += a.length; const r = new Float32Array(n); n = 0; for (const a of L) { r.set(a, n); n += a.length; } return r; };
   const casterMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), shellMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), casters = [];
-  for (const [r, L] of Object.entries(cast)) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(join(L), 3)); const c = new THREE.Mesh(g, r === 'shell' ? shellMat : casterMat); c.castShadow = true; c.visible = false; c.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); scene.add(c); casters.push(c); }
+  // cut the shadow casters into tiles, so the sharp shadow map only redraws what is near you
+  const tiles = (r, a) => { if (r === 'shell') return [a]; const M = new Map(); for (let i = 0; i < a.length; i += 9) { const k = Math.floor((a[i] + a[i + 3] + a[i + 6]) / 9) * 1000 + Math.floor((a[i + 2] + a[i + 5] + a[i + 8]) / 9); let q = M.get(k); if (!q) M.set(k, q = []); q.push(i); } return [...M.values()].map(I => { const o = new Float32Array(I.length * 9); I.forEach((i, j) => o.set(a.subarray(i, i + 9), j * 9)); return o; }); };
+  for (const [r, L] of Object.entries(cast)) for (const part of tiles(r, join(L))) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(part, 3)); const c = new THREE.Mesh(g, r === 'shell' ? shellMat : casterMat); c.castShadow = true; c.visible = false; c.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); scene.add(c); casters.push(c); }
   progress(0.93); await new Promise(r => setTimeout(r));
 
   // ---------- collision ----------
@@ -136,7 +138,7 @@ export async function buildWorld(scene, renderer, Q, progress) {
       float R = 70., b = dot(q, d), e = b*b - dot(q,q) + R*R; float h = -b + sqrt(max(e, 0.)); if (d.y < 0.) { float g = (-.35 - cameraPosition.y)/d.y; h = min(h, g); } vec3 p = normalize(q + d*h);
       vec2 u = vec2(atan(p.z, p.x)/6.2831853 + .5 + .46, asin(clamp(p.y,-1.,1.))/3.14159265 + .5); vec3 a = texture2D(t, u).rgb; a = pow(a, vec3(1.12)); a = a/(1.02 - a*.88)*2.1; gl_FragColor = vec4(a*vec3(1.06,1.,.9)*k, 1.); }`
   });
-  const garden = new THREE.Mesh(new THREE.SphereGeometry(140, 32, 16), gardenMat); garden.frustumCulled = false; garden.renderOrder = -5; outG.add(garden);
+  const garden = new THREE.Mesh(new THREE.SphereGeometry(140, 32, 16), gardenMat); garden.frustumCulled = false; garden.renderOrder = 30; outG.add(garden);
 
   // ---------- sunlight ----------
   const sunDir = new THREE.Vector3(...J.sun.dir).normalize(), sun = new THREE.DirectionalLight(new THREE.Color().setRGB(...J.sun.c), J.sun.i); sun.castShadow = Q !== 'low'; scene.add(sun, sun.target);
@@ -162,12 +164,21 @@ export async function buildWorld(scene, renderer, Q, progress) {
   const spawns = J.spawn.map(V), lamps = J.lamps.map(l => ({ p: V(l), on: true }));
   let lampN = 0; function killLamp(p) { for (const l of lamps) if (l.on && l.p.distanceTo(p) < 0.42) { l.on = false; U.dead.value[lampN++ % 8].set(l.p.x, l.p.y, l.p.z, U.time.value); return l.p; } return null; }
 
-  // ---------- visibility: only draw rooms that can be seen through the open doors ----------
-  const fr = new THREE.Frustum(), pm = new THREE.Matrix4(); let camRoom = rooms.great;
+  // ---------- visibility: only draw what can be seen through the open doors ----------
+  // Each doorway narrows the view of the rooms behind it. Near rooms are drawn first, so whatever their walls hide costs nothing.
+  const pm = new THREE.Matrix4(); let camRoom = rooms.great;
+  const qd = [0, 1, 2, 3].map(() => new THREE.Vector4());
+  // the part of the screen a doorway covers, within what the doorway before it lets through
+  function through(d, R, low) {
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9; const b = d.box, ax = b.max.x - b.min.x < b.max.z - b.min.z, put = (x, y, w) => { x /= w; y /= w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }, E = 0.03;
+    for (const f of [b.min, b.max]) { for (let i = 0; i < 4; i++) { const far = i === 1 || i === 2, top = i > 1; qd[i].set(ax ? f.x : far ? b.max.x : b.min.x, top ? b.max.y : low ? -b.max.y : b.min.y, ax ? (far ? b.max.z : b.min.z) : f.z, 1).applyMatrix4(pm); }
+      for (let i = 0; i < 4; i++) { const p = qd[i], n = qd[(i + 1) % 4]; if (p.w > E) put(p.x, p.y, p.w); if (p.w > E !== n.w > E) { const t = (E - p.w) / (n.w - p.w); put(p.x + (n.x - p.x) * t, p.y + (n.y - p.y) * t, E); } } }
+    const r = [Math.max(R[0], x0 - 0.02), Math.min(R[1], x1 + 0.02), Math.max(R[2], y0 - 0.02), Math.min(R[3], y1 + 0.02)]; return r[0] < r[1] && r[2] < r[3] ? r : null;
+  }
   function see(cam) {
-    camRoom = inside(cam.position) || camRoom; fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const seen = new Set([camRoom]);
-    const go = (r, dep) => { if (dep > 5) return; for (const d of r.doors) { const o = rooms[d.a === r.name ? d.b : d.a]; if (seen.has(o)) continue; if (fr.intersectsBox(d.box) || d.box.distanceToPoint(cam.position) < 0.3) { seen.add(o); go(o, dep + 1); } } }; go(camRoom, 0);
-    for (const r of roomList) { r.visible = seen.has(r); r.group.visible = r.visible; } return camRoom;
+    camRoom = inside(cam.position) || camRoom; pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const seen = new Map([[camRoom, 0]]), low = U.reflOn.value > 0;
+    const go = (r, R, dep, from) => { if (dep > 4) return; for (const d of r.doors) { if (d === from) continue; const o = rooms[d.a === r.name ? d.b : d.a]; if (o === camRoom) continue; let q = R; if (d.box.distanceToPoint(cam.position) >= 0.3) { q = through(d, R, low); if (!q) continue; } if (!(seen.get(o) <= dep)) seen.set(o, dep); go(o, q, dep + 1, d); } }; go(camRoom, [-1, 1, -1, 1], 1, null);
+    for (const r of roomList) { r.visible = seen.has(r); r.group.visible = r.visible; const k = seen.get(r) ?? 6; if (k !== r.depth) { r.depth = k; for (const [m, late] of r.solid || []) m.renderOrder = 1 + k * 2 + late; } } return camRoom;
   }
   function setDynRoom(r) { dynRoom.rMin.value.copy(r.rMin.value); dynRoom.rMax.value.copy(r.rMax.value); dynRoom.rC.value.copy(r.rC.value); dynRoom.avg.value = r.avg.value; }
 

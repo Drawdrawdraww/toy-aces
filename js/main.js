@@ -20,9 +20,11 @@ if (isTouch) document.body.classList.add('touch');
 // ---------- settings ----------
 const store = { get(k, d) { try { const v = localStorage.getItem('toyaces.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('toyaces.' + k, JSON.stringify(v)); } catch (e) { } } };
 const params = new URLSearchParams(location.search), DEBUG = params.has('debug');
+// graphics built into the processor start on Medium; a graphics card starts on High
+function weakGPU() { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return /intel|adreno|mali|powervr|swiftshader|llvmpipe|basic render|radeon\(tm\) (vega )?\d* ?(\d+m )?graphics/i.test(n) && !/arc\(tm\)|arc a\d|rtx|gtx| rx /i.test(n); } catch (e) { return false; } }
 const settings = {
   name: store.get('name', 'Pilot ' + Math.floor(Math.random() * 90 + 10)), color: store.get('color', COLORS[Math.floor(Math.random() * COLORS.length)]),
-  quality: params.get('q') || store.get('quality', isTouch ? 'medium' : 'high'),
+  quality: params.get('q') || store.get('quality', isTouch || weakGPU() ? 'medium' : 'high'),
   assist: store.get('assist', true), autolock: store.get('autolock', true), invert: store.get('invert', false), sound: store.get('sound', true), music: store.get('music', true),
 };
 const Q = ['high', 'medium', 'low'].includes(settings.quality) ? settings.quality : 'high';
@@ -35,7 +37,7 @@ const sound = new Sound(); sound.enabled = settings.sound; sound.music = setting
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null;
 try {
   const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit()]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
-  fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); bar(0.82); msg('Letting the sun in'); await breathe();
+  fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => props.cull(); bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
 } catch (e) { console.error(e); msg('The game could not load. Check your connection and refresh the page.'); throw e; }

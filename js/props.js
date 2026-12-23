@@ -26,13 +26,15 @@ export class Props {
     this.items = list.map((p, i) => {
       const I = J.info[p.k], s = p.s, pos = this.world.V(p.p), q = new THREE.Quaternion().setFromAxisAngle(UP, p.r), it = { i, k: p.k, I, s, pos, q, hp: I.hp, dead: 0, r: I.r * s * S, y0: pos.y + I.y0 * s * S, y1: pos.y + I.y1 * s * S, m: new THREE.Matrix4().compose(pos, q, _s.setScalar(s)) };
       if (this.inst[p.k]) it.ii = this.inst[p.k].i++; else { const g = this.geo[p.k]; it.g = g; it.id = g.b.addInstance(g.id); if (p.k === 'poolball') { it.col = new THREE.Color().setRGB(...(J.ball[Math.round(p.r)] || [1, 1, 1])).multiplyScalar(1.15); if (i === list.findLastIndex(q2 => q2.k === 'poolball')) it.col.set('#ffffff'); g.b.setColorAt(it.id, it.col); } }
-      it.c = new V3(pos.x, (it.y0 + it.y1) / 2, pos.z); it.hh = (it.y1 - it.y0) / 2; this.show(it, true); return it;
+      it.c = new V3(pos.x, (it.y0 + it.y1) / 2, pos.z); it.hh = (it.y1 - it.y0) / 2; it.room = this.world.roomAt(it.c); this.show(it, true); return it;
     });
     this.radios = this.items.filter(i => i.k === 'radio');
   }
+  // skip things standing in rooms you can't see into
+  cull() { for (const r of this.world.roomList) if (r.visible !== r.propsOn) { r.propsOn = r.visible; for (const it of this.items) if (it.room === r && it.g && it.on) it.g.b.setVisibleAt(it.id, r.visible); } }
   place(it, m) { if (it.ii !== undefined) for (const p of this.inst[it.k].parts) { p.setMatrixAt(it.ii, m); p.instanceMatrix.needsUpdate = true; } else it.g.b.setMatrixAt(it.id, m); }
   show(it, on) {
-    this.place(it, on ? it.m : ZERO); if (it.g) it.g.b.setVisibleAt(it.id, on);
+    it.on = on; this.place(it, on ? it.m : ZERO); if (it.g) it.g.b.setVisibleAt(it.id, on && it.room?.visible !== false);
     if (!this.shadows || it.k.startsWith('balloon')) return; if (on) it.sh ??= this.fx.pin(this.fx.decal(10, it.pos, UP, it.r * 1.75, 0)); else { this.fx.unpin(it.sh); it.sh = undefined; }
   }
   // first prop crossed by a segment

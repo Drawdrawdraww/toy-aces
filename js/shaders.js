@@ -16,6 +16,8 @@ export const dynRoom = { rMin: { value: new THREE.Vector3(-1, -1, -1) }, rMax: {
 const C = THREE.ShaderChunk;
 // sample baked light inside the triangle, so thin edges never read past it
 for (const s of ['uv_pars_vertex', 'uv_pars_fragment', 'color_pars_vertex', 'color_pars_fragment', 'shadowmap_pars_vertex', 'shadowmap_pars_fragment']) C[s] = C[s].replace(/varying (vec2 vLightMapUv;|vec[34] vColor;|vec4 vDirectionalShadowCoord\[)/g, 'centroid varying $1');
+// the sun is worked out only for surfaces that face it and that it actually reaches
+C.lights_fragment_begin = C.lights_fragment_begin.replace(/\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap/, 'dot( geometryNormal, directLight.direction ) <= 0. ? 0. : ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap').replace(/(\t+)RE_Direct\( directLight,/g, '$1if ( directLight.color.r + directLight.color.g > 0. ) RE_Direct( directLight,');
 C.envmap_physical_pars_fragment += /* glsl */`
 #ifdef TA_LIT
   uniform sampler3D tP0, tP1, tP2, tP3; uniform vec3 pA, pB, rMin, rMax, rC; uniform float avg;
@@ -81,7 +83,7 @@ ${maps0}
 C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(/#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)[\s\S]*?#elif defined\( SHADOWMAP_TYPE_VSM \)/, /* glsl */`#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
     float ta = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, tb = 0., tn = 0.; vec2 tx = 1. / shadowMapSize;
     for (int i = 0; i < 6; i++) { float r = sqrt((float(i) + .5) / 6.), t = float(i) * 2.39996 + ta; float d = unpackRGBAToDepth(texture2D(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r * .010)); if (d < shadowCoord.z) { tb += d; tn += 1.; } }
-    if (tn > 0.) { float pr = clamp((shadowCoord.z - tb / tn) * shadowRadius, tx.x * 1.3, .02); shadow = 0.;
+    if (tn > 5.5) shadow = 0.; else if (tn > 0.) { float pr = clamp((shadowCoord.z - tb / tn) * shadowRadius, tx.x * 1.3, .02); shadow = 0.;
       for (int i = 0; i < 14; i++) { float r = sqrt((float(i) + .5) / 14.), t = float(i) * 2.39996 + ta; shadow += texture2DCompare(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r * pr, shadowCoord.z); } shadow /= 14.; }
     #elif defined( SHADOWMAP_TYPE_VSM )`)
   .replace('return mix( 1.0, shadow, shadowIntensity );', /* glsl */`
