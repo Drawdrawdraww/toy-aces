@@ -371,3 +371,4 @@ body.touch.on-foot #paper{left:calc(var(--sl) + 124px);top:calc(var(--st) + 92px
 #keys{display:none}body.on-foot #keys:not(.hidden){display:flex;position:absolute;left:50%;bottom:calc(66px + var(--sb,0px));transform:translateX(-50%);gap:6px 16px;flex-wrap:wrap;justify-content:center;width:min(820px,92vw);font-size:17px}
 #keys b{background:var(--glass);border-radius:4px;padding:1px 7px 2px;margin-right:3px;font-weight:700}
 .btn.faint{opacity:.5}
+body.free-mouse.on-foot:not(.menu-open):not(.at-results) canvas{cursor:none}

@@ -98,7 +98,7 @@ function respawn(p) { const s = spawnPoint(p); let look = world.center, bd = 0; 
   p.spawn(s, _a.copy(look).setY(s.y)); p.ai = null; p.pw = null; if (p.type === 'bomber' && !p.raider) p.pw = { k: 'mine', n: 2 }; if (p === me) { if (replay.isMine || replay.queue?.mine) replay.stop(); sound.ui1('spawn', 0.5); camPos.copy(me.pos).addScaledVector(me.forward(_b), -1.2).setY(me.pos.y + 0.35); camUp.set(0, 1, 0); } }
 
 // ---------- controls ----------
-const keys = new Set(), input = { pitch: 0, roll: 0, yaw: 0, throttleDelta: 0, fire: false }, mouse = { x: 0, y: 0, locked: false, down: false, boost: false };
+const keys = new Set(), input = { pitch: 0, roll: 0, yaw: 0, throttleDelta: 0, fire: false }, mouse = { x: 0, y: 0, locked: false, had: false, free: false, edge: 0, edgeT: 0, down: false, boost: false };
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; keys.add(e.code);
   if (e.code === 'KeyC' && inGame && !army.foot) camMode ^= 1;
@@ -110,13 +110,18 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Tab') toggle('board', false); });
 addEventListener('blur', () => { keys.clear(); mouse.down = mouse.boost = false; });
 addEventListener('pointerdown', () => sound.unlock()); addEventListener('contextmenu', e => { if (inGame) e.preventDefault(); });
-canvas.addEventListener('click', () => { if (inGame && !isTouch && !mouse.locked) canvas.requestPointerLock?.()?.catch?.(() => { }); });
-document.addEventListener('pointerlockchange', () => { mouse.locked = document.pointerLockElement === canvas; if (mouse.locked && army.foot) { army.locked = true; hud.center('', 0); } mouse.x = mouse.y = 0; mouse.down = mouse.boost = false; });
-document.addEventListener('mousemove', e => { if (!mouse.locked) return; if (army.foot) { army.look(e.movementX, e.movementY); return; } mouse.x = clamp(mouse.x + e.movementX / 450, -1, 1); mouse.y = clamp(mouse.y + e.movementY / 450, -1, 1); });
+canvas.addEventListener('click', () => { if (inGame && !isTouch && !mouse.locked && !mouse.free) { try { canvas.requestPointerLock()?.catch?.(noLock); } catch (e) { noLock(); } } });
+// some pages and browsers won't let a game hold the mouse. Then it steers without being held, and the screen's edges keep you turning
+function noLock() { if (mouse.had || mouse.free) return; mouse.free = true; army.locked = true; document.body.classList.add('free-mouse'); if (army.foot) hud.center('Move the mouse to look.\nHold it at an edge to keep turning', 4); }
+document.addEventListener('pointerlockerror', noLock); document.addEventListener('mouseleave', () => { mouse.edgeT = 0.7; });
+const grabbed = () => mouse.locked || mouse.free && inGame && !document.body.classList.contains('at-results') && $('menu').classList.contains('hidden') && $('board').classList.contains('hidden');
+function edgeTurn(dt) { if (!mouse.free || !army.foot || !mouse.edge || !grabbed() || (mouse.edgeT -= dt) < 0) return; army.look(mouse.edge * 1100 * dt, 0); }
+document.addEventListener('pointerlockchange', () => { mouse.locked = document.pointerLockElement === canvas; if (mouse.locked) mouse.had = true; if (mouse.locked && army.foot) { army.locked = true; hud.center('', 0); } mouse.x = mouse.y = 0; mouse.down = mouse.boost = false; });
+document.addEventListener('mousemove', e => { if (!grabbed()) return; if (mouse.free) { const u = e.clientX / innerWidth * 2 - 1; mouse.edge = Math.abs(u) > 0.8 ? (u - Math.sign(u) * 0.8) * 5 : 0; mouse.edgeT = 1e9; } if (army.foot) { army.look(e.movementX, e.movementY); return; } mouse.x = clamp(mouse.x + e.movementX / 450, -1, 1); mouse.y = clamp(mouse.y + e.movementY / 450, -1, 1); });
 // mouse wheel: scroll up for more throttle, down for less
 addEventListener('wheel', e => { if (!inGame || !me || !me.alive || e.target.closest?.('.panel, #menu')) return; e.preventDefault(); me.throttle = clamp(me.throttle + clamp(-e.deltaY * (e.deltaMode === 1 ? 0.03 : 0.0012), -0.08, 0.08), 0, 1); throttleFlash = 1; }, { passive: false });
 let throttleFlash = 0;
-document.addEventListener('mousedown', e => { if (!mouse.locked) return; if (e.button === 0) { mouse.down = true; skipReplay(); } if (e.button === 1 && me) { e.preventDefault(); powers.use(me); } if (e.button === 2) mouse.boost = true; });
+document.addEventListener('mousedown', e => { if (!grabbed() || mouse.free && e.target.closest?.('button, a, input, .panel')) return; if (e.button === 0) { mouse.down = true; skipReplay(); } if (e.button === 1 && me) { e.preventDefault(); powers.use(me); } if (e.button === 2) mouse.boost = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.boost = false; });
 const tips = new Set(store.get('tips', [])); // hints beside the controls, until each has been used once
 const touch = isTouch ? new Touch({ rocket: () => { if (army.foot) army.aimHold = !army.aimHold; else fireRocket(); }, power: () => { if (army.foot) army.reload(army.me); else if (inGame && me) powers.use(me); }, look: (x, y) => army.look(x, y), foot: () => army.foot, used: k => { if (inGame && !tips.has(k)) { tips.add(k); store.set('tips', [...tips]); showTips(); } } }) : { sx: 0, sy: 0, fire: false, boost: false, thr: 0.6 };
@@ -129,7 +134,7 @@ function readInput(dt) {
   const k = c => keys.has(c) ? 1 : 0, inv = settings.invert ? -1 : 1;
   // airplane style by default: push forward (W / up) to dive
   let pitch = (k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp')) * inv, roll = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'); const yaw = k('KeyE') - k('KeyQ');
-  if (mouse.locked) { pitch += -mouse.y * inv; roll += mouse.x * 1.2; const rc = Math.exp(-2.2 * dt); mouse.x *= rc; mouse.y *= rc; } // stick drifts back to centre
+  if (grabbed()) { pitch += -mouse.y * inv; roll += mouse.x * 1.2; const rc = Math.exp(-2.2 * dt); mouse.x *= rc; mouse.y *= rc; } // stick drifts back to centre
   if (isTouch) { const ex = v => v * Math.abs(v) * 0.75 + v * 0.25; pitch += ex(touch.sy) * inv; roll += ex(touch.sx); }
   // ease keys and stick in, so a tap never jerks the plane
   const ease = 1 - Math.exp(-6 * dt); input.pitch += (clamp(pitch, -1, 1) * 0.85 - input.pitch) * ease; input.roll += (clamp(roll, -1, 1) - input.roll) * ease; input.yaw += (yaw - input.yaw) * ease;
@@ -469,9 +474,9 @@ function frame(draw) {
   const t = performance.now(); let dt = Math.min((t - last) / 1000, draw ? 0.05 : 0.1); last = t; step(dt, draw);
 }
 // on a phone, practice waits for you while the menu or the scores are open
-const waiting = () => (army.foot && army.locked && !mouse.locked && !isTouch) || (isTouch || army.on) && mode === 'solo' && !match.over && ['menu', 'board', 'rotate'].some(id => !$(id).classList.contains('hidden'));
+const waiting = () => (army.foot && army.locked && !mouse.locked && !mouse.free && !isTouch) || (isTouch || army.on) && mode === 'solo' && !match.over && ['menu', 'board', 'rotate'].some(id => !$(id).classList.contains('hidden'));
 function step(dt, draw) {
-  const paused = army.paused = waiting(); if (paused) dt = Math.min(dt, 0.0001); now += dt; world.update(dt, now);
+  const paused = army.paused = waiting(); if (paused) dt = Math.min(dt, 0.0001); else edgeTurn(dt); now += dt; world.update(dt, now);
   if (inGame && me && !paused) {
     if (me.alive && (match.over || window.__auto)) { const inp = botThink(me, dt), prev = me.pos.clone(); lock.id = lock.cand = null; me.step(inp, dt); fireGuns(me, dt, inp.fire && !match.over, me.ai?.target); touchWorld(me, prev, true); if (me.alive) planeFX(me, dt); }
     else if (me.alive) {
