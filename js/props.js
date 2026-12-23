@@ -1,9 +1,9 @@
 // Everything breakable. Whole props and their fracture pieces share one batched draw call.
 // Pieces, balls, blocks and plane wreckage all run through the same small rigid-body step.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=24';
-import { loadGLB, loadJSON, loadTex } from './world.js?v=24';
-import { lightGeometry } from './lod.js?v=24';
+import { lit } from './shaders.js?v=25';
+import { loadGLB, loadJSON, loadTex } from './world.js?v=25';
+import { lightGeometry } from './lod.js?v=25';
 
 const V3 = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a), _a = new V3(), _b = new V3(), _c = new V3(), _n = new V3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new V3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), UP = new V3(0, 1, 0);
 const BACK = 80; // seconds until a broken prop is put back

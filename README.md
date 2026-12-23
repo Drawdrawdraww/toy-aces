@@ -21,8 +21,21 @@ Open the link above, then:
 - **Free-for-all:** first to 15 kills wins. Whoever leads wears a gold crown that everyone can see, and every change of leader makes the front page of The Daily Propeller.
 - **Teams:** red against blue, first side to 25 kills. Bots fill the empty seats, at least three a side.
 - **Survival:** waves of raiders that keep growing, with a boss plane every fifth wave. You share 3 spare planes, plus one for each extra friend. Every third wave and every boss gives one back. Your best run is kept on your device.
+- **Army men (first try, against bots):** see below.
 - **Bots:** Easy, Normal or Ace. Aces lead their shots, dodge rockets and use power-ups well.
 - **Results:** kills, deaths, best run and things smashed, plus a few awards. Online, the next match starts by itself after 25 seconds.
+
+## Army men
+
+A first try at a new kind of match, for you against seven bots. You are a plastic soldier 6 cm tall on the playroom floor, and the toy town on the rug is the battlefield.
+
+- You start with a pistol, and every kill gives you the next gun: SMG, shotgun, assault rifle, sniper rifle, machine gun, grenade launcher, bazooka.
+- Finish the bazooka and you earn your wings: you take off in your plane and hunt the soldiers still on the ground.
+- The match ends when three soldiers have earned their wings. Planes don't fight each other, but soldiers can shoot them down, and it counts as a kill.
+- When a plane is up, a sign at the top says whether you are well hidden, in the open or seen. Get under a book, a bridge or the furniture.
+- The toy train doesn't stop, and Marmalade goes for soldiers who move.
+- **Keyboard and mouse:** W A S D move, Shift runs, Space jumps, C crouches, left click fires, right click aims, R reloads.
+- **Phone:** left thumb moves (push right up to run), right thumb looks. Fire, Jump, Aim and Reload are round buttons.
 
 ## Planes
 
@@ -101,6 +114,9 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 - `js/match.js`: kinds of match, scoring, waves, the crown, the newspaper and results
 - `js/powers.js`: flares, mines, shield and shrink ray
 - `js/cat.js`: Marmalade: her body, poses, fur, and how she finds her way
+- `js/army.js`: army men: guns, moving, bots, the climb to a plane
+- `js/troops.js`: the plastic soldiers, their poses, and your hands
+- `js/field.js`: the toy battlefield: shapes, cover, rug pile and the bots' paths
 - `js/replay.js`: records the last seconds and plays them back
 - `js/nav.js`: how bots find their way round the house
 - `js/touch.js`: phone controls and full screen

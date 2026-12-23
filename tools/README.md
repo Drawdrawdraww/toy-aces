@@ -20,7 +20,12 @@ Run the scripts from the working folder:
 | 5 | `python3 tools/props.py` | breakable props and their fracture pieces |
 | 6 | `gcc -O3 -march=native -ffast-math -fopenmp tools/fire.c -o fire -lm && ./fire 3 64 fire3.bin 256` then `python3 tools/fxtex.py` | explosion film strip, smoke, bullet marks |
 | 6b | `python3 tools/cat.py` | the cat: body, skeleton, markings and fur directions |
+| 6c | `python3 tools/army.py` and `python3 tools/toybox.py` | the plastic soldier, his guns and hands; the picture sheet for the toys on the battlefield |
 | 7 | `python3 tools/assemble.py && node tools/pack.mjs` | compressed files in `out/assets/`, ready to copy here |
+
+## Changing the army men's battlefield
+
+`field_build.js` lays out the toys on the playroom floor. After a change, run `node tools/field.mjs <game folder>`. It writes `field.bin`, `nav.bin` and `shade.webp` in `assets/army/`. Add `quick` for a rough version while trying things out. Run it again after moving anything in the playroom.
 
 ## Changing the house
 

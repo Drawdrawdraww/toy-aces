@@ -1,21 +1,21 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=24';
-import { Renderer } from './render.js?v=24';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=24';
-import { FX } from './fx.js?v=24';
-import { Props } from './props.js?v=24';
-import { Nav } from './nav.js?v=24';
-import { HUD, $ } from './hud.js?v=24';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=24';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=24';
-import { Net, makeCode, cleanCode } from './net.js?v=24';
-import { Sound } from './sound.js?v=24';
-import { Match, MODES, LEVELS, levelAt } from './match.js?v=24';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=24';
-import { Replay } from './replay.js?v=24';
-import { Cat, loadCat } from './cat.js?v=24';
-import { lit } from './shaders.js?v=24';
+import { buildWorld } from './world.js?v=25';
+import { Renderer } from './render.js?v=25';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=25';
+import { FX } from './fx.js?v=25';
+import { Props } from './props.js?v=25';
+import { Nav } from './nav.js?v=25';
+import { HUD, $ } from './hud.js?v=25';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=25';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=25';
+import { Net, makeCode, cleanCode } from './net.js?v=25';
+import { Sound } from './sound.js?v=25';
+import { Match, MODES, LEVELS, levelAt } from './match.js?v=25'; import { Army } from './army.js?v=25';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=25';
+import { Replay } from './replay.js?v=25';
+import { Cat, loadCat } from './cat.js?v=25';
+import { lit } from './shaders.js?v=25';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -44,7 +44,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=24'), fetch('assets/house/floor.json?v=24').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=25'), fetch('assets/house/floor.json?v=25').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -65,15 +65,18 @@ const BOT_NAMES = ['Biscuit', 'Pickles', 'Noodle', 'Waffles', 'Sprout', 'Toffee'
 let botCount = 0;
 const simulates = p => p === me || (p.bot && (mode === 'host' || mode === 'solo')), ownsPlane = simulates;
 const tell = m => { if (mode === 'client') net.send('host', m); else if (mode === 'host') net.broadcast(m); };
-const foe = (a, b) => !!b && a !== b && !(a && a.team && a.team === b.team); // is b an enemy of a?
+const foe = (a, b) => army.on ? !!b && army.foe(a, b) : !!b && a !== b && !(a && a.team && a.team === b.team); // is b an enemy of a?
+const who = id => planes.get(id) || army.get(id); // a plane, or one of the army men
+function* everyone() { yield* planes.values(); if (army.on) yield* army.targets(); }
 // what the other modules may use
 const G = {
   planes, world, fx, props, sound, hud, net, scene, nav, Q, settings, store, addDyn, camera, isTouch, tell, foe, simulates, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, get camMode() { return camMode; }, get rockets() { return rockets; }, get cat() { return cat; },
   broadcast: m => { if (mode === 'host') net.broadcast(m); }, tellOne: (id, m) => { if (mode === 'host') net.send(id, m); }, applyDamage: (...a) => applyDamage(...a), shatterAround: (...a) => shatterAround(...a), jar: (...a) => jar(...a), rocketMesh: () => rocketMesh(), updateBoard: () => updateBoard(), addBot: o => addBot(o),
   dropPlane: id => { removePlane(id); if (mode === 'host') net.broadcast({ t: 'leave', id }); }, respawnAll: () => { for (const p of planes.values()) if (simulates(p)) respawn(p); else if (p !== me) p.alive = false; }, resetMine: () => { streak = 0; myRockets = 0; multi = 0; firstBlood = true; lastKill = -99; for (const r of rockets) { r.dead = true; r.mesh.removeFromParent(); } rockets.length = 0; },
-  swat: (p, v) => swat(p, v), catMad: id => { const m = { t: 'cm', id }; tell(m); catMad(m); },
+  who, R, overlay, levelAt, get keys() { return keys; }, get mouse() { return mouse; }, get touch() { return touch; }, respawn: p => respawn(p), breakProp: (...a) => breakProp(...a), setHurt: v => { hurt = Math.min(1, hurt + v); }, dropMat: m => { R.dynMats.delete(m); m.dispose(); },
+  prey: () => army.on ? everyone() : planes.values(), swat: (p, v) => p.army ? army.swat(p, v) : swat(p, v), catMad: id => { const m = { t: 'cm', id }; tell(m); catMad(m); },
 };
-const match = G.match = new Match(G), powers = G.powers = new Powers(G), replay = G.replay = new Replay(G); await replay.load();
+const army = G.army = new Army(G), match = G.match = new Match(G), powers = G.powers = new Powers(G), replay = G.replay = new Replay(G); await replay.load();
 if (catKit) { cat = new Cat(catKit[0], world.S, Q, addDyn, G, catKit[1]); scene.add(cat.root); cat.place(4.9, -0.75); cat.draw(0.016); }
 
 function addPlane(id, name, color, o = {}) {
@@ -86,6 +89,7 @@ function changeType(p, type) { const old = p.setType(type); if (old) dropMesh(ol
 function dropMesh(mesh) { mesh.removeFromParent(); for (const m of mesh.userData.mats || []) { R.dynMats.delete(m); m.dispose(); } }
 function removePlane(id) { const p = planes.get(id); if (!p) return; dropMesh(p.mesh); p.bubble?.removeFromParent(); p.bubble?.material.dispose(); fx.unpin(p.blob); planes.delete(id); }
 function spawnPoint(p) {
+  if (army.on) return army.airSpawn();
   let best = world.spawns[0], bestD = -1;
   for (const s of world.spawns) { let d = 14; for (const o of planes.values()) if (foe(p, o) && o.alive) d = Math.min(d, o.pos.distanceTo(s) + (world.clear(o.pos, s) ? 0 : 4)); d += Math.random() * 3; if (d > bestD) { bestD = d; best = s; } }
   return best;
@@ -97,7 +101,7 @@ function respawn(p) { const s = spawnPoint(p); let look = world.center, bd = 0; 
 const keys = new Set(), input = { pitch: 0, roll: 0, yaw: 0, throttleDelta: 0, fire: false }, mouse = { x: 0, y: 0, locked: false, down: false, boost: false };
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; keys.add(e.code);
-  if (e.code === 'KeyC' && inGame) camMode ^= 1;
+  if (e.code === 'KeyC' && inGame && !army.foot) camMode ^= 1;
   if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && inGame && !e.repeat) fireRocket();
   if (e.code === 'KeyG' && inGame && me && !e.repeat) powers.use(me); if (e.code === 'Space' && !e.repeat) skipReplay();
   if (e.code === 'Tab' && inGame) { e.preventDefault(); toggle('board', true); }
@@ -107,15 +111,15 @@ addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Tab') togg
 addEventListener('blur', () => { keys.clear(); mouse.down = mouse.boost = false; });
 addEventListener('pointerdown', () => sound.unlock()); addEventListener('contextmenu', e => { if (inGame) e.preventDefault(); });
 canvas.addEventListener('click', () => { if (inGame && !isTouch && !mouse.locked) canvas.requestPointerLock?.()?.catch?.(() => { }); });
-document.addEventListener('pointerlockchange', () => { mouse.locked = document.pointerLockElement === canvas; mouse.x = mouse.y = 0; mouse.down = mouse.boost = false; });
-document.addEventListener('mousemove', e => { if (!mouse.locked) return; mouse.x = clamp(mouse.x + e.movementX / 450, -1, 1); mouse.y = clamp(mouse.y + e.movementY / 450, -1, 1); });
+document.addEventListener('pointerlockchange', () => { mouse.locked = document.pointerLockElement === canvas; if (mouse.locked && army.foot) { army.locked = true; hud.center('', 0); } mouse.x = mouse.y = 0; mouse.down = mouse.boost = false; });
+document.addEventListener('mousemove', e => { if (!mouse.locked) return; if (army.foot) { army.look(e.movementX, e.movementY); return; } mouse.x = clamp(mouse.x + e.movementX / 450, -1, 1); mouse.y = clamp(mouse.y + e.movementY / 450, -1, 1); });
 // mouse wheel: scroll up for more throttle, down for less
 addEventListener('wheel', e => { if (!inGame || !me || !me.alive || e.target.closest?.('.panel, #menu')) return; e.preventDefault(); me.throttle = clamp(me.throttle + clamp(-e.deltaY * (e.deltaMode === 1 ? 0.03 : 0.0012), -0.08, 0.08), 0, 1); throttleFlash = 1; }, { passive: false });
 let throttleFlash = 0;
 document.addEventListener('mousedown', e => { if (!mouse.locked) return; if (e.button === 0) { mouse.down = true; skipReplay(); } if (e.button === 1 && me) { e.preventDefault(); powers.use(me); } if (e.button === 2) mouse.boost = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.boost = false; });
 const tips = new Set(store.get('tips', [])); // hints beside the controls, until each has been used once
-const touch = isTouch ? new Touch({ rocket: () => fireRocket(), power: () => { if (inGame && me) powers.use(me); }, used: k => { if (inGame && !tips.has(k)) { tips.add(k); store.set('tips', [...tips]); showTips(); } } }) : { sx: 0, sy: 0, fire: false, boost: false, thr: 0.6 };
+const touch = isTouch ? new Touch({ rocket: () => { if (army.foot) army.aimHold = !army.aimHold; else fireRocket(); }, power: () => { if (army.foot) army.reload(army.me); else if (inGame && me) powers.use(me); }, look: (x, y) => army.look(x, y), foot: () => army.foot, used: k => { if (inGame && !tips.has(k)) { tips.add(k); store.set('tips', [...tips]); showTips(); } } }) : { sx: 0, sy: 0, fire: false, boost: false, thr: 0.6 };
 function skipReplay() { if (replay.on && replay.isMine) replay.skip(); }
 replay.onEnd = mine => { if (mine && me && !me.alive && match.canFly(me)) me.respawnAt = Math.min(me.respawnAt, now + 0.05); };
 if (isTouch) $('replay').addEventListener('pointerdown', skipReplay);
@@ -145,13 +149,14 @@ function avoidDir(p, fwd, desired) {
   return { dir: bestDir, danger: 1 - ahead / M };
 }
 function steerTo(p, desired) { const l = _d.copy(desired).applyQuaternion(_iq.copy(p.quat).invert()); return { roll: clamp(l.x * 3, -1, 1), pitch: clamp(l.y * 3.5, -1, 1), behind: l.z > 0.2, lx: l.x }; }
+const roam = () => army.on ? army.roam() : nav.nodes[Math.floor(Math.random() * nav.nodes.length)];
 function botThink(p, dt) {
   const lv = p.lv || (p.lv = { skill: 0.95, err: 0, cone: 0.4, range: 6, on: 9, off: 0, dmg: 1, rocket: 1, dodge: 1, react: 0, thr: 1, crowd: 0 });
-  const ai = p.ai ||= { t: 0, target: null, wander: nav.nodes[Math.floor(Math.random() * nav.nodes.length)], path: null, age: 0, bumps: 0, see: false }; ai.t -= dt; ai.age += dt; ai.bumps = Math.max(0, ai.bumps - dt * 0.6);
+  const ai = p.ai ||= { t: 0, target: null, wander: roam(), path: null, age: 0, bumps: 0, see: false }; ai.t -= dt; ai.age += dt; ai.bumps = Math.max(0, ai.bumps - dt * 0.6);
   if (ai.t <= 0) {
     ai.t = 0.35 + Math.random() * 0.4; let best = null, bd = 1e9;
-    for (const o of planes.values()) if (foe(p, o) && o.alive && !(o.inv > 0)) { let d = o.pos.distanceTo(p.pos); if (!lineClear(p.pos, o.pos)) d += 5; if (o === ai.target) d -= 1.2; else if (lv.crowd) for (const b of planes.values()) if (b !== p && b.bot && b.ai?.target === o) d += lv.crowd; if (p.raider) d *= 0.6; if (d < bd) { bd = d; best = o; } } const had = ai.target; ai.target = bd < 17 && !match.over ? best : null; if (ai.target !== had) ai.seeT = 0; ai.see = !!ai.target && lineClear(p.pos, ai.target.pos);
-    if (p.pos.distanceTo(ai.wander) < 1.4 || Math.random() < 0.04) ai.wander = nav.nodes[Math.floor(Math.random() * nav.nodes.length)];
+    for (const o of everyone()) if (foe(p, o) && o.alive && !(o.inv > 0)) { let d = o.pos.distanceTo(p.pos); if (!lineClear(p.pos, o.pos)) d += 5; if (o === ai.target) d -= 1.2; else if (lv.crowd) for (const b of planes.values()) if (b !== p && b.bot && b.ai?.target === o) d += lv.crowd; if (p.raider) d *= 0.6; if (d < bd) { bd = d; best = o; } } const had = ai.target; ai.target = bd < 17 && !match.over ? best : null; if (ai.target !== had) ai.seeT = 0; ai.see = !!ai.target && lineClear(p.pos, ai.target.pos);
+    if (p.pos.distanceTo(ai.wander) < 1.4 || Math.random() < 0.04) ai.wander = roam();
     // go for a pickup when it would help
     ai.pick = null; if (p.hp < p.hpMax * 0.55 || p.boost < 0.3 || Math.random() < 0.15) for (const q of pickups) if (!q.taken && q.p.distanceTo(p.pos) < 6 && !p.raider && (q.k !== 'repair' || p.hp < p.hpMax * 0.8) && (q.k !== 'power' || !p.pw)) { ai.pick = q; break; }
   }
@@ -233,18 +238,19 @@ function onBullet(tr, from, to) {
     if (p.id === tr.owner || !p.alive || p.inv > 0 || !foe(shooter, p)) continue;
     if (segDist(from, to, p.pos) < p.hitR) { if (p.shield > 0) { p.shieldHit = now; fx.part(2, to, null, 0.05, 0.15, { col: '#7fd0ff', k: 5 }); sound.play('ping', { pos: p.pos, vol: 0.6 }); return true; } _c.copy(p.pos).addScaledVector(_d.subVectors(from, p.pos).normalize(), 0.04); fx.sparks(_c, 7, _d, 0.8); if (p !== me) p.jolt(0.5); if (tr.owner === me?.id) { hud.hitMark(); sound.hit(); } registerHit(p.id, tr.owner, tr.dmg * mercy(shooter, p)); return true; }
   }
+  if (tr.local && army.on && army.strafed(tr, from, to)) return true;
   if (tr.local && powers.bullet(from, to, segDist)) return true;
   if (cat && cat.touched(from, to, segDist)) { for (let i = 0; i < 5; i++) fx.part(0, to, _a.set(rnd(-0.3, 0.3), rnd(0, 0.4), rnd(-0.3, 0.3)), 0.014, rnd(0.5, 1), { grow: 1.5, col: '#e8b27a', a: 0.6, drag: 3 }); if (tr.local) { if (mode === 'client') net.send('host', { t: 'cs' }); else cat.shotBy(tr.owner); } return true; }
   const w = world.hit(from, to), h = tr.local ? props.hit(from, w ? w.point : to) : null;
   if (h) { const at = _c.copy(from).lerp(w ? w.point : to, h.t).clone(); breakProp(h.it, _d.copy(tr.vel).normalize(), 1, 1, tr.owner); fx.sparks(at, 3); return true; }
-  if (w) { fx.dustHit(w.point, w.normal, w.surf); fx.bulletMark(w); sound.impact(w.surf, w.point); if (w.surf === 'glass' || w.surf === 'cloth') { const l = world.killLamp(w.point); if (l) { fx.sparks(l, 26, null, 1.3); fx.light(l, '#bfe0ff', 2.4, 7, 5); sound.smash('glass', l, 0.1); } } if (w.surf === 'wood' && Math.random() < 0.1) sound.impact('stone', w.point, 0.4); return true; }
+  if (w) { if (army.on && tr.local) army.splash(w.point, tr); fx.dustHit(w.point, w.normal, w.surf); fx.bulletMark(w); sound.impact(w.surf, w.point); if (w.surf === 'glass' || w.surf === 'cloth') { const l = world.killLamp(w.point); if (l) { fx.sparks(l, 26, null, 1.3); fx.light(l, '#bfe0ff', 2.4, 7, 5); sound.smash('glass', l, 0.1); } } if (w.surf === 'wood' && Math.random() < 0.1) sound.impact('stone', w.point, 0.4); return true; }
   if (tr.whiz && tr.owner !== me?.id && me?.alive && segDist(from, to, camera.position) < 0.55) { tr.whiz = 0; sound.whiz(to); shake = Math.max(shake, 0.08); }
   return false;
 }
 function registerHit(targetId, fromId, dmg) { const p = planes.get(targetId); if (!p) return; if (ownsPlane(p)) applyDamage(p, dmg, fromId); else if (mode === 'client') net.send('host', { t: 'hit', to: targetId, dmg, from: fromId }); else if (mode === 'host') net.send(targetId, { t: 'hit', to: targetId, dmg, from: fromId }); }
 function applyDamage(p, dmg, from) {
   if (!p.alive || p.inv > 0 || match.over) return; if (p.shield > 0) { p.shieldHit = now; sound.play('ping', { pos: p.pos, vol: 0.8 }); return; } p.hp -= dmg; p.lastHitBy = from; p.lastHitTime = now; p.jolt(0.6 + dmg * 0.02);
-  if (p === me) { hurt = Math.min(1, hurt + 0.35 + dmg * 0.01); shake = Math.max(shake, 0.25 + dmg * 0.012); sound.hurt(); const k = planes.get(from); if (k) hud.hurtFrom(_a.subVectors(k.pos, me.pos).normalize()); fx.sparks(p.pos, 5); }
+  if (p === me) { hurt = Math.min(1, hurt + 0.35 + dmg * 0.01); shake = Math.max(shake, 0.25 + dmg * 0.012); sound.hurt(); const k = who(from); if (k) hud.hurtFrom(_a.subVectors(k.pos, me.pos).normalize()); fx.sparks(p.pos, 5); }
   if (p.hp <= 0) killPlane(p, from);
 }
 // the cat got you: a hard knock and a spin
@@ -252,7 +258,8 @@ function swat(p, v) { if (mode === 'host' && !ownsPlane(p)) { net.send(p.id, { t
 function swatFX(pos, id) { sound.play('thwack', { pos, vol: 1.3, ref: 1.2 }); fx.sparks(pos, 12); for (let i = 0; i < 10; i++) fx.part(0, pos, _a.set(rnd(-0.5, 0.5), rnd(-0.2, 0.5), rnd(-0.5, 0.5)), 0.016, rnd(0.6, 1.2), { grow: 2, col: '#e8b27a', a: 0.5, drag: 3 }); void id; }
 function catMad(m) { const p = planes.get(m.id); if (p) hud.feed('Marmalade is after ' + (p === me ? 'you' : p.name), '#f09a4a'); if (p === me) hud.center('You made Marmalade angry.\nFly high!', 2.6); }
 function killPlane(p, by) {
-  if (!p.alive || match.over) return; p.alive = false; p.hp = 0; p.respawnAt = now + 4.2; const k = by === 'cat' || planes.get(by); if (p === me) { mouse.down = mouse.boost = false; onMyDeath(); if (k && k !== me && replay.mine(by, me.id, by === 'cat' ? 'Swatted by Marmalade' : 'Shot down by ' + k.name)) p.respawnAt = now + 5.4; } wreck(p, true);
+  if (!p.alive || match.over) return; p.alive = false; p.hp = 0; p.respawnAt = now + 4.2; const k = by === 'cat' || who(by); if (p === me) { mouse.down = mouse.boost = false; onMyDeath(); if (!army.on && k && k !== me && replay.mine(by, me.id, by === 'cat' ? 'Swatted by Marmalade' : 'Shot down by ' + k.name)) p.respawnAt = now + 5.4; } wreck(p, true);
+  if (army.on) { army.planeDown(p, by); return; }
   const m = { t: 'dead', id: p.id, by: by || null, at: p.pos.toArray(), v: p.vel.toArray().map(v => +v.toFixed(2)) }; if (mode === 'client') net.send('host', m); else onDeath(m);
 }
 // The plane comes apart: wings and propeller spin away, the burning fuselage falls and goes up when it lands.
@@ -297,10 +304,10 @@ function spawnRocket(id, owner, target, pos, dir, local) { const r = { id, owner
 function botRocket(p, t) { p.botRockets = Math.max(0, (p.botRockets || 0) - 1); const id = p.id + ':' + (++rocketSeq), pos = p.gunMuzzle(rocketSeq % 2, new V3()), dir = p.forward(new V3()); spawnRocket(id, p.id, t.id, pos, dir, true); sound.rocket(pos); if (mode === 'host') net.broadcast({ t: 'rk', id, o: p.id, tg: t.id, p: pos.toArray(), d: dir.toArray() }); }
 function fireRocket() {
   if (!me || !me.alive || match.over) return; if (myRockets <= 0) { hud.center(streak > 0 ? `${3 - Math.min(streak, 3)} more kill${3 - streak === 1 ? '' : 's'} in a row for rockets` : 'Get 3 kills in a row, or find a rocket crate', 1.6); return; }
-  const t = lock.id && planes.get(lock.id); myRockets--; const id = me.id + ':' + (++rocketSeq), pos = me.gunMuzzle(rocketSeq % 2, new V3()).addScaledVector(_a.set(0, -1, 0).applyQuaternion(me.quat), 0.02), dir = me.forward(new V3());
+  const t = lock.id && who(lock.id); myRockets--; const id = me.id + ':' + (++rocketSeq), pos = me.gunMuzzle(rocketSeq % 2, new V3()).addScaledVector(_a.set(0, -1, 0).applyQuaternion(me.quat), 0.02), dir = me.forward(new V3());
   spawnRocket(id, me.id, t ? t.id : null, pos, dir, true); sound.rocket(pos); shake = Math.max(shake, 0.3); tell({ t: 'rk', id, o: me.id, tg: t ? t.id : null, p: pos.toArray(), d: dir.toArray() });
 }
-function endRocket(r, pos, notify, h) { r.dead = true; r.mesh.removeFromParent(); const at = (pos || r.pos).clone(); fx.explode(at, { s: 1.4 }); sound.boom(at, 1.1); jar(at, 1.2); replay.bang(at, 1.4); shatterAround(at, 0.85, 1.5, r.local, r.owner); if (h) fx.decal(8 + Math.floor(Math.random() * 2), h.point, h.normal, rnd(0.34, 0.48)); if (notify && r.local) tell({ t: 'rkx', id: r.id, p: at.toArray() }); }
+function endRocket(r, pos, notify, h) { r.dead = true; r.mesh.removeFromParent(); const at = (pos || r.pos).clone(); if (army.on) army.blast(at, { boom: 0.42, dmg: 190 }, r.owner, 0); fx.explode(at, { s: 1.4 }); sound.boom(at, 1.1); jar(at, 1.2); replay.bang(at, 1.4); shatterAround(at, 0.85, 1.5, r.local, r.owner); if (h) fx.decal(8 + Math.floor(Math.random() * 2), h.point, h.normal, rnd(0.34, 0.48)); if (notify && r.local) tell({ t: 'rkx', id: r.id, p: at.toArray() }); }
 const _rd = new V3(), _rq = new THREE.Quaternion(), _sc = new V3();
 // turns a rocket toward where its target is heading; returns the distance left
 function steerRocket(r, t, dt) {
@@ -312,7 +319,7 @@ function steerRocket(r, t, dt) {
 function updateRockets(dt) {
   let incoming = null;
   for (const r of rockets) {
-    if (r.dead) continue; r.life -= dt; r.age += dt; if (r.life <= 0) { endRocket(r, null, true); continue; } const t = !r.lost && planes.get(r.target);
+    if (r.dead) continue; r.life -= dt; r.age += dt; if (r.life <= 0) { endRocket(r, null, true); continue; } const t = !r.lost && who(r.target);
     if (r.flare) { // it swallowed the bait
       if (r.flare.t > 0) { r.lost = false; steerRocket(r, r.flare, dt); if (r.pos.distanceTo(r.flare.pos) < 0.10) { endRocket(r, null, true); continue; } } else { r.flare = null; r.target = null; r.lost = true; }
     } else if (t && t.alive) {
@@ -322,6 +329,7 @@ function updateRockets(dt) {
     const prev = r.pos.clone(); r.pos.addScaledVector(r.vel, dt); r.mesh.position.copy(r.pos); r.mesh.lookAt(_rd.copy(r.pos).add(r.vel)); r.mesh.children[0].rotation.y += dt * 9;
     r.puffT -= dt; if (r.puffT <= 0) { r.puffT = 0.016; const back = _a.copy(r.vel).normalize().multiplyScalar(-0.035).add(r.pos).clone(); fx.part(2, back, null, 0.05, 0.07, { col: '#ffb050', k: 8 }); fx.flame(back, r.vel, 0.5); fx.part(0, prev, _b.set(rnd(-0.05, 0.05), rnd(0, 0.08), rnd(-0.05, 0.05)), 0.018, 1.7, { grow: 4.2, col: '#bdb6ab', a: 0.42, drag: 2 }); fx.light(back, '#ff9a48', 0.9, 14, 4); }
     let hitPlane = null; for (const p of planes.values()) if (p.id !== r.owner && p.alive && !(p.inv > 0) && foe(planes.get(r.owner), p) && segDist(prev, r.pos, p.pos) < p.hitR * 1.2) { hitPlane = p; break; }
+    if (!hitPlane && army.on) for (const m of army.targets()) if (!(m.inv > 0) && segDist(prev, r.pos, m.pos) < 0.09) { endRocket(r, m.pos, true); break; } if (r.dead) continue;
     if (hitPlane) { if (r.local) { registerHit(hitPlane.id, r.owner, ROCKET_DMG * (0.4 + 0.6 * mercy(planes.get(r.owner), hitPlane))); if (r.owner === me?.id) { hud.hitMark(); sound.hit(); } } endRocket(r, r.pos, true); continue; }
     const h = world.hit(prev, r.pos), ph = r.local && props.hit(prev, r.pos, 0.01); if (h || ph) endRocket(r, h ? h.point.clone().addScaledVector(h.normal, 0.05) : r.pos, true, h); else if (!world.inside(r.pos)) endRocket(r, prev, true);
   }
@@ -349,8 +357,8 @@ function updateLock(dt) {
   if (!settings.autolock || !me.alive) { lock.id = lock.cand = null; lock.t = 0; return; }
   _sc.copy(me.pos).addScaledVector(me.forward(new V3()), 4).project(camera); const cx = (_sc.x * 0.5 + 0.5) * innerWidth, cy = (-_sc.y * 0.5 + 0.5) * innerHeight, R0 = lockRadius();
   const valid = (p, rs, gs) => p && p.alive && !(p.inv > 0) && foe(me, p) && p.pos.distanceTo(me.pos) < LOCK_RANGE * gs && screenDist(p, cx, cy) < R0 * rs && lineClear(me.pos, p.pos);
-  if (lock.id && valid(planes.get(lock.id), 1.25, 1.15)) return; if (lock.id) { lock.id = null; sound.unlockTone(); } // keep the lock (with a little slack)
-  let best = null, bd = Infinity; for (const p of planes.values()) if (valid(p, 1, 1)) { const d = screenDist(p, cx, cy); if (d < bd) { bd = d; best = p; } }
+  if (lock.id && valid(who(lock.id), 1.25, 1.15)) return; if (lock.id) { lock.id = null; sound.unlockTone(); } // keep the lock (with a little slack)
+  let best = null, bd = Infinity; for (const p of everyone()) if (valid(p, 1, 1)) { const d = screenDist(p, cx, cy); if (d < bd) { bd = d; best = p; } }
   if (!best) { lock.cand = null; lock.t = 0; return; } if (best.id !== lock.cand) { lock.cand = best.id; lock.t = 0; sound.lockingTone(); } lock.t += dt; if (lock.t >= LOCK_TIME) { lock.id = best.id; sound.lockTone(); }
 }
 
@@ -407,7 +415,7 @@ const EXPO = { great: 1.55, hall: 1.9, east: 1.7, play: 1.6, library: 2.6, sun: 
 const watching = () => { const p = [...planes.values()].find(q => q !== me && !q.bot && q.alive); return p ? p.id : null; };
 function placeCamera(p, look, up) { camera.position.copy(p); camera.up.copy(up); camera.lookAt(look); }
 function updateCamera(dt) {
-  show.visible = !inGame; if (replay.on) { replay.apply(camera); return; } shake = Math.max(0, shake - dt * (1.2 + shake * 2.2)); shock = Math.max(0, shock - dt * 1.7); flash = Math.max(0, flash - dt * 4.5);
+  show.visible = !inGame; if (replay.on) { replay.apply(camera); return; } if (army.view(dt, camera)) { shake = shock = 0; flash = Math.max(0, flash - dt * 4.5); return; } shake = Math.max(0, shake - dt * (1.2 + shake * 2.2)); shock = Math.max(0, shock - dt * 1.7); flash = Math.max(0, flash - dt * 4.5);
   if (!inGame || !me) { // title: circle slowly round your plane, kept in the open right half of the screen
     menuT += dt; const a = 2.80 + Math.sin(menuT * 0.12) * 0.30, wide = innerWidth > (isTouch ? 480 : 720) && innerWidth > innerHeight; show.position.copy(showAt).setY(showAt.y + (wide ? (isTouch ? 0.215 : 0.02) : 0.11) + Math.sin(menuT * 0.8) * 0.02); show.rotation.set(0.08 + Math.sin(menuT * 0.5) * 0.04, 0.45 + Math.sin(menuT * 0.23) * 0.3, -0.30 + Math.sin(menuT * 0.62) * 0.08, 'YXZ'); const ud = show.userData; for (const q of ud.props) q.rotation.z += dt * 30; ud.key.rotation.y += dt * 2; for (const d of ud.discs) d.rotation.z -= dt * 9; ud.U.team.value.set(settings.color);
     _a.set(Math.sin(a) * 0.98, 0.17 + Math.sin(menuT * 0.2) * 0.03, Math.cos(a) * 0.98).add(showAt); _b.subVectors(showAt, _a).cross(UP).normalize(); _c.copy(showAt).addScaledVector(_b, wide ? (isTouch ? -0.34 : -0.05) : 0).setY(showAt.y + (wide ? 0.03 : -0.10)); placeCamera(_a, _c, UP); camera.fov = wide ? 48 : 62; camera.updateProjectionMatrix(); return;
@@ -432,6 +440,7 @@ function updateCamera(dt) {
 function feed(m) { const v = planes.get(m.id), k = m.by && planes.get(m.by); if (!v) return; if (m.by === 'cat') { hud.feed('Marmalade swatted ' + v.name, '#f09a4a'); return; } hud.feed(k && k !== v ? `${k.name} shot down ${v.name}` : `${v.name} crashed`, k ? k.color : v.color); }
 function setStatus(t) { $('status').textContent = t; }
 function updateBoard() {
+  if (army.on) { army.board(); return; }
   match.checkLead(); const rows = [...planes.values()].filter(p => !p.raider).sort((a, b) => (match.teams ? match.team[b.team] - match.team[a.team] || a.team - b.team : 0) || b.kills - a.kills || a.deaths - b.deaths), body = $('board-body'); body.textContent = '';
   for (const p of rows) { const tr = document.createElement('tr'); for (const [v, c] of [[(match.leader === p.id ? '♛ ' : '') + p.name + (p === me ? ' (you)' : p.bot ? ' (bot)' : ''), p.color], [p.kills], [p.deaths]]) { const td = document.createElement('td'); td.textContent = v; if (c) td.style.color = c; tr.appendChild(td); } body.appendChild(tr); }
   const mini = $('score-mini'); mini.textContent = ''; for (const p of rows.slice(0, 5)) { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = (match.leader === p.id ? '♛ ' : '') + p.name; a.style.color = p.color; b.textContent = p.kills; d.append(a, b); mini.appendChild(d); }
@@ -460,9 +469,9 @@ function frame(draw) {
   const t = performance.now(); let dt = Math.min((t - last) / 1000, draw ? 0.05 : 0.1); last = t; step(dt, draw);
 }
 // on a phone, practice waits for you while the menu or the scores are open
-const waiting = () => isTouch && mode === 'solo' && !match.over && ['menu', 'board', 'rotate'].some(id => !$(id).classList.contains('hidden'));
+const waiting = () => (army.foot && army.locked && !mouse.locked && !isTouch) || (isTouch || army.on) && mode === 'solo' && !match.over && ['menu', 'board', 'rotate'].some(id => !$(id).classList.contains('hidden'));
 function step(dt, draw) {
-  const paused = waiting(); if (paused) dt = Math.min(dt, 0.0001); now += dt; world.update(dt, now);
+  const paused = army.paused = waiting(); if (paused) dt = Math.min(dt, 0.0001); now += dt; world.update(dt, now);
   if (inGame && me && !paused) {
     if (me.alive && (match.over || window.__auto)) { const inp = botThink(me, dt), prev = me.pos.clone(); lock.id = lock.cand = null; me.step(inp, dt); fireGuns(me, dt, inp.fire && !match.over, me.ai?.target); touchWorld(me, prev, true); if (me.alive) planeFX(me, dt); }
     else if (me.alive) {
@@ -472,32 +481,32 @@ function step(dt, draw) {
         // when you're not steering, or about to hit something, the assist helps steer clear
         const k = idle ? 0.85 : av ? clamp((av.danger - 0.55) * 1.6, 0, 0.7) : 0; if (k > 0 && (av || me.pos.y < 0.3)) { const st = steerTo(me, av ? av.dir : want); inp.roll += (st.roll - inp.roll) * k; inp.pitch += (st.pitch - inp.pitch) * k; }
       }
-      const prev = me.pos.clone(); me.step(inp, dt); updateLock(dt); fireGuns(me, dt, input.fire, lock.id ? planes.get(lock.id) : null); touchWorld(me, prev, settings.assist); if (me.alive) planeFX(me, dt);
-    } else if (now > me.respawnAt && (match.canFly(me) || match.over)) { respawn(me); hurt = 0; } else if (match.out.has(me.id) && !match.over && !replay.on) hud.center('Out of planes.\nYou fly again when this wave is cleared', 0.4);
+      const prev = me.pos.clone(); me.step(inp, dt); updateLock(dt); fireGuns(me, dt, input.fire, lock.id ? who(lock.id) : null); touchWorld(me, prev, settings.assist); if (me.alive) planeFX(me, dt);
+    } else if (now > me.respawnAt && !army.over && (match.canFly(me) || match.over)) { respawn(me); hurt = 0; } else if (match.out.has(me.id) && !match.over && !replay.on) hud.center('Out of planes.\nYou fly again when this wave is cleared', 0.4);
     for (const p of planes.values()) { // bots and remote planes
       if (p === me) continue;
       if (simulates(p)) { if (p.alive) { const inp = botThink(p, dt), prev = p.pos.clone(); p.step(inp, dt); fireGuns(p, dt, inp.fire, inp.fire ? p.ai?.target : null); touchWorld(p, prev, true); if (p.alive) planeFX(p, dt); } else if (now > p.respawnAt) { if (p.raider) G.dropPlane(p.id); else respawn(p); } }
       else { p.interpolate(now); if (p.alive) { p.remoteFireCd -= dt; if (p.firing && p.remoteFireCd <= 0) { p.remoteFireCd = FIRE_INTERVAL; p.gunSide ^= 1; shoot(p, p.aimDir ? p.aimDir.clone() : p.forward(new V3()), false); } planeFX(p, dt); } } // cosmetic tracers for other players' guns
     }
     for (const p of planes.values()) { if (ownsPlane(p) && p.alive && !p.raider && p.hp < p.hpMax && now - p.lastHitTime > 6) p.hp = Math.min(p.hpMax, p.hp + dt * 4); p.sync(dt, now); if (fx.k > 0.5) groundShadow(p); } // hull slowly repairs itself after a few quiet seconds
-    match.moveCrown(dt); powers.update(dt); match.update(dt); if (match.over) match.after(dt); replay.record(dt);
+    if (army.on) army.step(dt); else match.moveCrown(dt); powers.update(dt); if (!army.on) { match.update(dt); if (match.over) match.after(dt); replay.record(dt); }
     updatePickups(dt); if (mode !== 'solo') netTick(dt); hurt = Math.max(0, hurt - dt * 1.5); warned = updateRockets(dt); throttleFlash = Math.max(0, throttleFlash - dt * 2);
   }
   if (cat) { if (!paused) { if (mode === 'client') cat.follow(dt); else cat.think(dt); } cat.draw(dt); cat.detail(camera.position); }
   props.update(dt); fx.update(dt, camera, onBullet); if (inGame) replay.update(dt); updateCamera(dt);
-  const room = world.roomAt(camera.position); expo += ((EXPO[room.name] || 1.5) - expo) * (1 - Math.exp(-dt * 1.8)); R.exposure = expo; if (room.name !== sound.roomName) sound.setRoom(room.name);
+  if (army.on) army.draw(dt); const room = world.roomAt(camera.position); expo += ((army.foot && room.name === 'play' ? 2.45 : EXPO[room.name] || 1.5) - expo) * (1 - Math.exp(-dt * 1.8)); R.exposure = expo; if (room.name !== sound.roomName) sound.setRoom(room.name);
   sound.update(dt, camera, { me: inGame && !paused ? me : null, planes: inGame && !paused ? [...planes.values()] : [], vel: me ? me.vel : _zero, cockpit: camMode === 1, menu: !inGame });
   if (draw) render(dt);
 }
 const _zero = new V3();
 function render(dt) {
-  const inPit = inGame && camMode === 1 && me && me.alive && !replay.on && !match.over; if (inPit) { me.mesh.visible = false; const rm = world.roomAt(camera.position); overlay.environment = rm.env; overlay.environmentIntensity = 1.15; pitSun.intensity += (sunOn(camera.position) * world.sun.intensity * 0.55 - pitSun.intensity) * Math.min(1, dt * 14); }
+  const boots = army.foot && army.me.alive, inPit = inGame && camMode === 1 && me && me.alive && !replay.on && !match.over; if (boots) { const rm = world.roomAt(camera.position); overlay.environment = rm.env; overlay.environmentIntensity = 1.15; pitSun.intensity += (sunOn(camera.position) * world.sun.intensity * 0.8 - pitSun.intensity) * Math.min(1, dt * 14); } if (inPit) { me.mesh.visible = false; const rm = world.roomAt(camera.position); overlay.environment = rm.env; overlay.environmentIntensity = 1.15; pitSun.intensity += (sunOn(camera.position) * world.sun.intensity * 0.55 - pitSun.intensity) * Math.min(1, dt * 14); }
   if (me) { $('flight').classList.toggle('hidden', !!inPit); $('health').classList.toggle('hidden', !!inPit); cockpit?.update(dt, { visible: inPit, throttle: me.throttle, speed: me.speed, maxSpeed: SPEED.max, hp: me.hp / me.hpMax * 100, pitch: input.pitch, roll: input.roll, firing: me.firing, rockets: myRockets, locked: !!lock.id, locking: !!lock.cand, warn: warned }, camera); }
-  if (inGame && me) { hud.update(dt, { me, planes, camera, cockpit: inPit, lock, bulletSpeed: BULLET_SPEED, throttleFlash, rockets: myRockets, streak, touch: isTouch, autolock: settings.autolock, lockRadius, world, pickups, foe, powers: POWERS, strip: match.strip(), leader: match.leader, boss: match.boss, mines: powers.mines, cat: cat && cat.root.position, visible: p => { if ((p.visT = (p.visT || 0) - dt) <= 0) { p.visT = 0.15; p.vis = lineClear(camera.position, p.pos); } return p.vis; } }); if (!me.alive && !match.over && !replay.on) { const k = me.lastHitBy && planes.get(me.lastHitBy), out = match.out.has(me.id); hud.center((me.lastHitBy === 'cat' ? 'Swatted by Marmalade' : k && k !== me ? `Shot down by ${k.name}` : 'You crashed') + (out ? '\nNo planes left. You rejoin if the wave is cleared' : `\nBack in the air in ${Math.max(0, Math.ceil(me.respawnAt - now))}`), 0.2); } }
+  if (army.foot || army.over) army.hud(dt); else if (inGame && me) { hud.update(dt, { me, planes: army.on ? army.marks() : planes, camera, cockpit: inPit, lock, bulletSpeed: BULLET_SPEED, throttleFlash, rockets: myRockets, streak, touch: isTouch, autolock: settings.autolock, lockRadius, world, pickups, foe, powers: POWERS, strip: army.on ? army.strip() : match.strip(), leader: match.leader, boss: match.boss, mines: powers.mines, cat: cat && cat.root.position, visible: p => { if ((p.visT = (p.visT || 0) - dt) <= 0) { p.visT = 0.15; p.vis = lineClear(camera.position, p.pos); } return p.vis; } }); if (!me.alive && !match.over && !replay.on) { const k = me.lastHitBy && who(me.lastHitBy), out = match.out.has(me.id); hud.center((me.lastHitBy === 'cat' ? 'Swatted by Marmalade' : k && k !== me ? `Shot down by ${k.name}` : 'You crashed') + (out ? '\nNo planes left. You rejoin if the wave is cleared' : `\nBack in the air in ${Math.max(0, Math.ceil(me.respawnAt - now))}`), 0.2); } }
   if (fx.dust) fx.dust.material.uniforms.px.value = innerHeight * R.pr;
-  R.render(scene, camera, inPit ? overlay : null, { focus: replay.on || match.over ? camera.position : inGame && me ? me.pos : null, hurt: inGame && !replay.on ? hurt * 0.8 + (me?.alive && me.hp < me.hpMax * 0.3 ? 0.22 + Math.sin(now * 6) * 0.1 : 0) : 0, low: inGame && me && !me.alive && !replay.on && !match.over ? 1 : 0, blur: inGame && me?.alive && !replay.on ? clamp(0.42 * (0.0167 / Math.max(dt, 0.005)), 0.1, 0.6) : 0, shock, flash, onMirror: on => { if (inPit) me.mesh.visible = on; } });
+  R.render(scene, camera, inPit || boots ? overlay : null, { lens: army.foot ? (army.scope ? 0 : 1) : 0, hands: boots, focus: army.foot ? camera.position : replay.on || match.over ? camera.position : inGame && me ? me.pos : null, hurt: inGame && !replay.on ? hurt * 0.8 + (me?.alive && me.hp < me.hpMax * 0.3 ? 0.22 + Math.sin(now * 6) * 0.1 : 0) : 0, low: army.on ? (army.foot && !army.me.alive ? 0.7 : 0) : inGame && me && !me.alive && !replay.on && !match.over ? 1 : 0, blur: inGame && me?.alive && !replay.on ? clamp(0.42 * (0.0167 / Math.max(dt, 0.005)), 0.1, 0.6) : 0, shock, flash, onMirror: on => { if (inPit) me.mesh.visible = on; if (army.on) army.field.detail(camera.position, on); } });
   // keep it smooth: drop resolution first, then the costliest effects
-  fpsN++; fpsT += dt; if (fpsT > 2.5) { const fps = fpsN / fpsT; fpsN = fpsT = 0; if (document.hidden || params.has('noadapt')) return; if (fps < 45) { if (R.scale * R.pr > 1.01) { R.scale = Math.max(1 / R.pr, R.scale - 0.2); R.resize(); } else if (tier === 0) { tier = 1; R.fx.refl = false; } else if (R.scale > 0.72) { R.scale -= 0.14; R.resize(); } else if (tier === 1) { tier = 2; R.fx.vol = false; } else if (R.scale > 0.55) { R.scale -= 0.1; R.resize(); } } }
+  fpsN++; fpsT += dt; if (fpsT > 2.5) { const fps = fpsN / fpsT; fpsN = fpsT = 0; if (document.hidden || params.has('noadapt')) return; if (fps < 45) { if (army.foot && R.scale * R.pr <= 1.01 && army.field.thin()) { /* a thinner rug */ } else if (R.scale * R.pr > 1.01) { R.scale = Math.max(1 / R.pr, R.scale - 0.2); R.resize(); } else if (tier === 0) { tier = 1; R.fx.refl = false; } else if (R.scale > 0.72) { R.scale -= 0.14; R.resize(); } else if (tier === 1) { tier = 2; R.fx.vol = false; } else if (R.scale > 0.55) { R.scale -= 0.1; R.resize(); } } }
 }
 
 // Time a few real frames before the game starts, and pick a resolution this device can hold.
@@ -515,7 +524,8 @@ function buildChoices() {
   const keep = k => v => { settings[k] = v; store.set(k, v); };
   choices('pick-mode', Object.entries(MODES).map(([k, m]) => [k, m.name]), () => settings.mode, keep('mode')); choices('pick-level', Object.entries(LEVELS).map(([k, m]) => [k, m.name]), () => settings.level, keep('level'));
   const best = store.get('best.' + settings.level, 0); $('mode-line').textContent = MODES[settings.mode].line + (settings.mode === 'survival' && best ? ` Your record: ${best} wave${best > 1 ? 's' : ''}.` : '');
-  choices('pick-type', Object.entries(TYPES).map(([k, t]) => [k, t.name]), () => settings.type, v => { keep('type')(v); if (!inGame) showPlane(); else if (me && v !== me.type) $('type-line').dataset.next = 1; }); const T = TYPES[settings.type]; $('type-line').textContent = T.line + (inGame && me && settings.type !== me.type ? '. Yours from your next take-off' : '');
+  { const a = settings.mode === 'army'; $('btn-solo').textContent = a ? 'Storm the playroom' : 'Fly against bots'; $('btn-host').classList.toggle('faint', a); }
+  choices('pick-type', Object.entries(TYPES).map(([k, t]) => [k, t.name]), () => settings.type, v => { keep('type')(v); if (!inGame) showPlane(); else if (me && v !== me.type) $('type-line').dataset.next = 1; }); const T = TYPES[settings.type]; $('type-line').textContent = (settings.mode === 'army' && !inGame ? 'Yours when you earn your wings. ' : '') + T.line + (inGame && me && settings.type !== me.type ? '. Yours from your next take-off' : '');
   const st = $('type-stats'); st.textContent = ''; ['Speed', 'Turning', 'Hull', 'Guns'].forEach((n, i) => { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('i'); a.textContent = n; b.style.setProperty('--v', T.stars[i] / 5); d.append(a, b); st.appendChild(d); });
 }
 function initMenu() {
@@ -529,7 +539,7 @@ function initMenu() {
   $('btn-host').onclick = () => startHost(); $('btn-solo').onclick = () => startSolo(); $('btn-join').onclick = () => startJoin(room); $('btn-resume').onclick = () => toggle('menu', false); $('btn-leave').onclick = () => { net.close(); location.href = location.pathname; };
   $('btn-menu').onclick = () => { document.exitPointerLock?.(); touch.reset?.(); $('pause-line').textContent = mode === 'solo' ? 'Paused' : 'Room ' + net.code.toUpperCase() + '. The match keeps going.'; toggle('btn-invite2', mode !== 'solo'); toggle('menu', true); toggle('resume-box', true); toggle('join-box', false); toggle('main-buttons', false); buildChoices(); }; $('btn-board').onclick = () => toggle('board', $('board').classList.contains('hidden')); $('btn-view').onclick = () => { camMode ^= 1; };
   $('btn-fs').onclick = () => toggle('ios-tip', true); $('btn-board2').onclick = () => $('btn-board').onclick(); $('btn-invite2').onclick = () => showInvite(); $('btn-invite').onclick = () => showInvite(); $('btn-addbot').onclick = () => addBot(); $('btn-rmbot').onclick = () => removeBot();
-  $('btn-reset').onclick = () => { toggle('board', false); match.begin(); }; $('btn-again').onclick = () => { match.begin(); }; for (const b of [$('btn-change'), $('btn-quit')]) b.onclick = () => $('btn-leave').onclick();
+  const again = () => { if (army.on) { army.begin(); army.shown = false; } else match.begin(); }; $('btn-reset').onclick = () => { toggle('board', false); again(); }; $('btn-again').onclick = again; for (const b of [$('btn-change'), $('btn-quit')]) b.onclick = () => $('btn-leave').onclick();
   $('btn-copy').onclick = async () => { const i = $('invite-link'); try { await navigator.clipboard.writeText(i.value); $('btn-copy').textContent = 'Copied'; } catch (e) { i.select(); $('btn-copy').textContent = 'Select and copy'; } setTimeout(() => $('btn-copy').textContent = 'Copy link', 2000); }; for (const b of document.querySelectorAll('.panel .close')) b.onclick = () => b.closest('.panel').classList.add('hidden');
 }
 function inviteLink() { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', net.code); const sig = params.get('signal'); if (sig) u.searchParams.set('signal', sig); return u.toString(); }
@@ -544,12 +554,12 @@ function checkRotate() { toggle('rotate', isTouch && inGame && innerHeight > inn
 addEventListener('resize', () => checkRotate()); addEventListener('orientationchange', () => setTimeout(checkRotate, 200));
 function enterGame(m) {
   if (isTouch && settings.fullscreen) goFullscreen(); mode = m; inGame = true; sound.unlock(); document.body.classList.add('playing'); checkRotate(); toggle('menu', false); toggle('hud', true); touch.reset?.(); $('btn-invite').classList.toggle('hidden', m === 'solo');
-  $('room-tag').textContent = m === 'solo' ? 'Against bots' : 'Room ' + net.code.toUpperCase() + (m === 'host' ? ', you are hosting' : ''); if (m === 'client') { respawn(me); updateBoard(); } else match.begin({ mode: settings.mode, level: settings.level }); if (!isTouch) hud.center('Click to steer with the mouse', 3);
+  $('room-tag').textContent = m === 'solo' ? 'Against bots' : 'Room ' + net.code.toUpperCase() + (m === 'host' ? ', you are hosting' : ''); if (m === 'client') { respawn(me); updateBoard(); } else if (settings.mode === 'army') army.start(me); else match.begin({ mode: settings.mode, level: settings.level }); if (!isTouch && !army.on) hud.center('Click to steer with the mouse', 3);
 }
 function makeMe(id) { me = addPlane(id, settings.name, settings.color, { type: settings.type }); cockpit = new Cockpit(overlay); }
 function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join', 'btn-join-code']) $(id).disabled = b; setStatus(text || ''); $('status').classList.toggle('busy', b); }
-async function startSolo(bots = null) { if (mode) return; makeMe('me'); enterGame('solo'); if (bots !== null) { while (match.bots().length > bots) removeBot(); while (match.bots().length < bots) addBot(); } }
-async function startHost() { busy(true, 'Opening a room…'); try { const code = makeCode(); await net.host(code); makeMe(net.myId); enterGame('host'); showInvite(); busy(false); } catch (e) { busy(false, e.message + (/claude|usercontent/.test(location.hostname) ? ' Online play does not work in this preview, but flying against bots does.' : '')); net.close(); } }
+async function startSolo(bots = null) { if (mode) return; if (settings.mode === 'army') { busy(true, 'Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); busy(false, 'The army men could not load. Check your connection and try again.'); return; } busy(false); if (mode) return; } makeMe('me'); enterGame('solo'); if (bots !== null) { while (match.bots().length > bots) removeBot(); while (match.bots().length < bots) addBot(); } }
+async function startHost() { if (settings.mode === 'army') { setStatus('Army men is you against bots for now. Press “Storm the playroom” to try it.'); return; } busy(true, 'Opening a room…'); try { const code = makeCode(); await net.host(code); makeMe(net.myId); enterGame('host'); showInvite(); busy(false); } catch (e) { busy(false, e.message + (/claude|usercontent/.test(location.hostname) ? ' Online play does not work in this preview, but flying against bots does.' : '')); net.close(); } }
 async function startJoin(code) {
   code = cleanCode(code); if (!code || mode) return; busy(true, 'Connecting to room ' + code.toUpperCase() + '…'); net.on('progress', t => setStatus(t));
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -559,7 +569,7 @@ async function startJoin(code) {
 }
 
 // a small handle for automated tests
-window.__toyaces = { touch, world, planes, camera, R, fx, props, nav, sound, hud, net, lock, rockets, input, keys, settings, pickups, step, render, startHost, startJoin, startSolo, addBot, killPlane, botRocket, fireRocket, steerRocket, ROCKET_SPEED, ROCKET_LIFE, onMyKill, applyDamage, match, powers, replay, cat, addPlane, G, swat, onDeath, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, set myRockets(v) { myRockets = v; }, get myRockets() { return myRockets; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: Math.round(p.hp), k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)), room: world.roomAt(p.pos).name })) };
+window.__toyaces = { touch, world, planes, camera, R, fx, props, nav, sound, hud, net, lock, rockets, input, keys, settings, pickups, step, render, startHost, startJoin, startSolo, addBot, killPlane, botRocket, fireRocket, steerRocket, ROCKET_SPEED, ROCKET_LIFE, onMyKill, applyDamage, army, match, powers, replay, cat, addPlane, G, swat, onDeath, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, set myRockets(v) { myRockets = v; }, get myRockets() { return myRockets; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: Math.round(p.hp), k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)), room: world.roomAt(p.pos).name })) };
 
 initMenu(); addEventListener('pagehide', () => net.close());
 frame(true); tune(); last = performance.now(); $('loading').classList.add('gone'); setTimeout(() => $('loading').remove(), 800); toggle('menu', true); requestAnimationFrame(loop);
