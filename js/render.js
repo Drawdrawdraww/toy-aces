@@ -47,7 +47,7 @@ export class Renderer {
       void main(){ vec2 d = vUv - .5; float r2 = dot(d, d); vec3 c; vec2 vel = vec2(0.);
         #ifdef MBLUR
           if (mb > 0.) { float z = texture2D(tD, vUv).x; vec4 q = iVP*vec4(vUv*2.-1., z*2.-1., 1.); vec3 P = q.xyz/q.w; float far = smoothstep(.7, 1.5, distance(P, cam)); vec4 o = pVP*vec4(P, 1.); vel = (vUv - (o.xy/o.w*.5 + .5))*mb*far; float vl = length(vel); vel *= min(1., .013/max(vl, 1e-5)); }
-          if (dot(vel, vel) <= 2.5e-6) c = smoothEdge(vUv); else { c = texture2D(tS, vUv).rgb; float w = 1., j = h(vUv) - .5; for (int i = 1; i <= 7; i++) { vec2 o = vel*((float(i) + j)/7. - .5); vec2 uv = vUv + o; c += texture2D(tS, uv).rgb; w += 1.; } c /= w; }
+          if (dot(vel, vel) <= 2.5e-6) c = smoothEdge(vUv); else { c = T(vUv); float j = h(vUv) - .5; for (int i = 1; i <= 8; i++) c += T(vUv + vel*((float(i) + j)/8. - .5)); c /= 9.; c = c/max(1. - max(c.r, max(c.g, c.b)), 1e-3)/exposure; }
         #else
           c = smoothEdge(vUv);
         #endif
