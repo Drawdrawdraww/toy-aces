@@ -29,17 +29,20 @@ Open the link above, then:
 
 A match on foot, for you against seven bots. You are a plastic soldier 6 cm tall on the playroom floor, and the toy town on the rug is the battlefield.
 
-- You start with a pistol, and every kill gives you the next gun: revolver, SMG, Tommy gun, double barrel, shotgun, lever-action, Garand, assault rifle, Mosin, sniper rifle, machine gun, minigun, grenade launcher, bazooka.
+- You start with a pistol, and every kill gives you the next gun: revolver, SMG, Tommy gun, double barrel, shotgun, lever-action, Garand, assault rifle, Mosin, sniper rifle, machine gun, minigun, flamethrower, grenade launcher, bazooka. Sixteen in all.
 - Each gun kicks in its own way. Pull against it, fire in short bursts, and aim down the sights at anything further than a few steps away. Headshots count for more.
 - The gun you kill with stays up for a moment, then the next one arrives. Kill again quickly and it counts as a double, a triple, and so on. Your health starts coming back as soon as you get someone.
 - Soldiers go down according to where they were hit: a leg gives way, a shot in the arm turns them round, a headshot switches them off.
+- The flamethrower sets soldiers alight. They panic, sag and melt into a puddle of their own plastic, and the rug stays scorched. If you catch fire, slide to put it out.
+- Hit somebody with the gun itself (V) and he drops back one gun. From behind, one blow is enough.
+- Jump at an edge that is just too high and you pull yourself up.
 - Bullets that pass close shake your aim. Get behind something.
 - Finish the bazooka and you earn your wings: you take off in your plane and hunt the soldiers still on the ground.
 - The match ends when three soldiers have earned their wings. Planes don't fight each other, but soldiers can shoot them down, and it counts as a kill.
 - When a plane is up, a sign at the top says whether you are well hidden, in the open or seen. Get under a book, a bridge or the furniture.
 - The toy train doesn't stop, and Marmalade goes for soldiers who move.
-- **Keyboard and mouse:** W A S D move, Shift runs, Space jumps, C crouches (while running: slides), left click fires, right click aims, R reloads, F looks at your gun. Hold Shift to steady the sniper's scope.
-- **Phone:** left thumb moves (push right up to run), right thumb looks. Fire, Jump, Aim and Reload are round buttons.
+- **Keyboard and mouse:** W A S D move, Shift runs, Space jumps, C crouches (while running: slides), left click fires, right click aims, R reloads, V hits, F looks at your gun. Hold Shift to steady the sniper's scope.
+- **Phone:** left thumb moves (push right up to run), right thumb looks. Fire, Jump, Aim, Reload and Hit are round buttons.
 
 ## Planes
 
@@ -119,7 +122,9 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 - `js/powers.js`: flares, mines, shield and shrink ray
 - `js/cat.js`: Marmalade: her body, poses, fur, and how she finds her way
 - `js/army.js`: army men: moving, shooting, damage, bots, the climb to a plane
-- `js/guns.js`: the fifteen guns: damage, recoil, how they are held, drawn and reloaded
+- `js/guns.js`: the sixteen guns: damage, recoil, how they are held, drawn and reloaded
+- `js/fire.js`: the flamethrower's stream, fires on the floor, burning and melting
+- `js/tread.js`: the rug's pile lying down under boots, bodies and fires
 - `js/viewmodel.js`, `js/hands.js`: the gun and hands you see in first person
 - `js/troops.js`: the plastic soldiers: how they move, get hit and break apart
 - `js/ragdoll.js`: falling bodies: joints, muscles that hold and let go, landing

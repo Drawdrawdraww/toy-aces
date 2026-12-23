@@ -1,21 +1,21 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=28';
-import { Renderer } from './render.js?v=28';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=28';
-import { FX } from './fx.js?v=28';
-import { Props } from './props.js?v=28';
-import { Nav } from './nav.js?v=28';
-import { HUD, $ } from './hud.js?v=28';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=28';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=28';
-import { Net, makeCode, cleanCode } from './net.js?v=28';
-import { Sound } from './sound.js?v=28';
-import { Match, MODES, LEVELS, levelAt } from './match.js?v=28'; import { Army } from './army.js?v=28';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=28';
-import { Replay } from './replay.js?v=28';
-import { Cat, loadCat } from './cat.js?v=28';
-import { lit } from './shaders.js?v=28';
+import { buildWorld } from './world.js?v=29';
+import { Renderer } from './render.js?v=29';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=29';
+import { FX } from './fx.js?v=29';
+import { Props } from './props.js?v=29';
+import { Nav } from './nav.js?v=29';
+import { HUD, $ } from './hud.js?v=29';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=29';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=29';
+import { Net, makeCode, cleanCode } from './net.js?v=29';
+import { Sound } from './sound.js?v=29';
+import { Match, MODES, LEVELS, levelAt } from './match.js?v=29'; import { Army } from './army.js?v=29';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=29';
+import { Replay } from './replay.js?v=29';
+import { Cat, loadCat } from './cat.js?v=29';
+import { lit } from './shaders.js?v=29';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -44,7 +44,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=28'), fetch('assets/house/floor.json?v=28').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=29'), fetch('assets/house/floor.json?v=29').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -124,7 +124,7 @@ let throttleFlash = 0;
 document.addEventListener('mousedown', e => { if (!grabbed() || mouse.free && e.target.closest?.('button, a, input, .panel')) return; if (e.button === 0) { mouse.down = true; skipReplay(); } if (e.button === 1 && me) { e.preventDefault(); powers.use(me); } if (e.button === 2) mouse.boost = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.boost = false; });
 const tips = new Set(store.get('tips', [])); // hints beside the controls, until each has been used once
-const touch = isTouch ? new Touch({ rocket: () => { if (army.foot) army.aimHold = !army.aimHold; else fireRocket(); }, power: () => { if (army.foot) army.rq = 0.5; else if (inGame && me) powers.use(me); }, look: (x, y) => army.look(x, y), foot: () => army.foot, used: k => { if (inGame && !tips.has(k)) { tips.add(k); store.set('tips', [...tips]); showTips(); } } }) : { sx: 0, sy: 0, fire: false, boost: false, thr: 0.6 };
+const touch = isTouch ? new Touch({ rocket: () => { if (army.foot) army.aimHold = !army.aimHold; else fireRocket(); }, bash: () => army.bash(army.me), power: () => { if (army.foot) army.rq = 0.5; else if (inGame && me) powers.use(me); }, look: (x, y) => army.look(x, y), foot: () => army.foot, used: k => { if (inGame && !tips.has(k)) { tips.add(k); store.set('tips', [...tips]); showTips(); } } }) : { sx: 0, sy: 0, fire: false, boost: false, thr: 0.6 };
 function skipReplay() { if (replay.on && replay.isMine) replay.skip(); }
 replay.onEnd = mine => { if (mine && me && !me.alive && match.canFly(me)) me.respawnAt = Math.min(me.respawnAt, now + 0.05); };
 if (isTouch) $('replay').addEventListener('pointerdown', skipReplay);

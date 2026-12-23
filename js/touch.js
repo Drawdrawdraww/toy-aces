@@ -1,6 +1,6 @@
 // Phone and tablet controls: a stick that appears under your left thumb, a speed slider on the edge,
 // and Fire, Boost and Rocket under your right thumb. Also keeps the game full screen where the phone allows it.
-import { $ } from './hud.js?v=28';
+import { $ } from './hud.js?v=29';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Touch {
@@ -40,7 +40,7 @@ export class Touch {
       b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off);
     }
     this.clear = () => { for (const k in held) { held[k].clear(); this[k] = false; btn[k].classList.remove('on'); } };
-    for (const [id, go] of [['rocket-btn', () => on.rocket()], ['power-btn', () => on.power()]]) { const rk = $(id); rk.addEventListener('pointerdown', e => { e.preventDefault(); rk.classList.add('on'); go(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) rk.addEventListener(n, () => rk.classList.remove('on')); }
+    for (const [id, go] of [['rocket-btn', () => on.rocket()], ['power-btn', () => on.power()], ['bash-btn', () => on.bash()]]) { const rk = $(id); rk.addEventListener('pointerdown', e => { e.preventDefault(); rk.classList.add('on'); go(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) rk.addEventListener(n, () => rk.classList.remove('on')); }
     addEventListener('resize', () => { if (this.id === null) this.release(); this.put(); });
   }
   // where the stick rests when nobody is touching it

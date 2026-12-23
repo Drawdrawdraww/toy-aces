@@ -1,4 +1,4 @@
-"""The army men's fifteen guns, built like scale models: bevelled solids with real moving parts.
+"""The army men's sixteen guns, built like scale models: bevelled solids with real moving parts.
 Sizes are a real soldier's metres. The barrel runs along -z at height B and the right hand's grip is at the origin.
 python3 tools/guns.py [gun,gun] writes out/army2/<gun>.npz, which tools/army_pack.mjs turns into assets/army/guns.bin."""
 import bpy, bmesh, sys, math, json, os, numpy as np
@@ -382,6 +382,36 @@ def minigun(): # six barrels, one motor, no manners
     g.part('belt'); 
     for i in range(9): a=i/8*1.5; x=-.034-.026*math.sin(a); q=B-.0060-.052*(1-math.cos(a)); rounds(g,-.066,q,x,.050,.0050); g.bx((x,q,-.060),(.0056,.0054,.0048),'dark',.0012)
     META['minigun']=dict(muzzle=[0,cy+R,-.566],eject=[.030,cy-.030,-.050],sight=[0,cy+.0980,-.1165],rear=.03,kind='iron',drum=[0,cy,-.34]); return g
+def hose(g,pts,r,mat,n=10): # a round tube through points (x,y,z)
+    P=[Vector(p) for p in pts]; Q=[]
+    for i in range(len(P)-1): # smooth it
+        a,b,c,d=P[max(i-1,0)],P[i],P[i+1],P[min(i+2,len(P)-1)]
+        for k in range(6): t=k/6; Q.append(.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3))
+    Q.append(P[-1]); bm=bmesh.new(); R=[]; u=Vector((1,0,0))
+    for i,q in enumerate(Q):
+        d=(Q[min(i+1,len(Q)-1)]-Q[max(i-1,0)]).normalized(); u=(u-d*u.dot(d)).normalized(); v=d.cross(u); R.append([bm.verts.new(q+(u*math.cos(k*2*math.pi/n)+v*math.sin(k*2*math.pi/n))*r) for k in range(n)])
+    for A,C in zip(R,R[1:]):
+        for k in range(n): bm.faces.new((A[k],A[(k+1)%n],C[(k+1)%n],C[k]))
+    bmesh.ops.recalc_face_normals(bm,faces=bm.faces); g.add(bm,mat,0); return g
+def flamer(): # a long nozzle, a red tank and very poor judgement
+    g=Gun(); y=B+.0060
+    g.ln([(.070,.0170),(.066,.0215),(-.060,.0215),(-.064,.0180),(-.250,.0165),(-.390,.0150)],'steel',0,y,n=30); g.add(shield(y,.0235,-.235,-.402),'dark',.0006); g.ln([(-.385,.0150),(-.392,.0190),(-.432,.0232),(-.436,.0232),(-.436,.0200),(-.400,.0130),(-.38,.0120)],'steel',0,y,n=32)
+    for i in range(8): a=i*math.pi/4; g.add(pill(0,0,0,.0030,.0030,.0070),'black',0,rot={'z':a},at=(math.cos(a)*.0212,y+math.sin(a)*.0212,-.4120))
+    # the little flame that lights the big one
+    g.ln([(-.200,.0048),(-.398,.0048),(-.400,.0062),(-.428,.0062),(-.430,.0050),(-.430,.0034),(-.41,.0030)],'brass',.0,y-.0280,n=16); g.bx((0,y-.0200,-.3000),(.0040,.0100,.0050),'dark',.0012); g.bx((0,y-.0200,-.3860),(.0040,.0100,.0050),'dark',.0012)
+    # frame, grip, stock
+    g.pr([(.078,.0280),(.078,y+.0060),(.060,y+.0200),(-.086,y+.0200),(-.092,y+.0060),(-.092,.0280)],.0150,'olive',.0036,seg=3); grip(g,'rubber',.24,.106,.0138,-.002,.032,.042,.0090); guard(g,-.008,-.070,.0260,.0270,'dark',.0060); trigger(g,-.034,.0260,'red')
+    for sx in(-1,1): g.ln([(.076,.0052),(.262,.0052)],'steel',sx*.0100,y-.0040,n=14)
+    g.pr([(.250,y+.0140),(.272,y+.0160),(.282,y+.0080),(.282,y-.0980),(.270,y-.1040),(.256,y-.0940),(.246,y-.0440)],.0150,'rubber',.0055,seg=3)
+    # pressure bottle on the left, gauge on top, hoses
+    g.ln([(.050,.0080),(.044,.0160),(.034,.0200),(-.052,.0200),(-.062,.0160),(-.068,.0090),(-.076,.0090),(-.076,0)],'orange',-.0360,y+.0030,n=28); [g.bx((-.0250,y+.0030,z),(.0140,.0070,.0046),'dark',.0014) for z in(.020,-.036)]
+    g.add(turned([(.0215,.0130),(.0300,.0150),(.0335,.0150),(.0335,.0132),(.0322,.0130),(.0322,0)],'y',28,(0,y,-.0200)),'brass',0); g.add(turned([(.0323,.0128),(.0325,.0128),(.0325,0)],'y',28,(0,y,-.0200)),'white',0); g.bx((.0020,y+.0330,-.0235),(.0008,.0004,.0070),'red',0,rot={'y':-.5}); [g.bx((math.cos(a)*.0104,y+.0327,-.0200-math.sin(a)*.0104),(.0005,.0003,.0014),'black',0,rot={'y':a+math.pi/2}) for a in np.linspace(-.5,3.64,7)]
+    hose(g,[(-.0360,y+.0030,-.0750),(-.0360,y+.0050,-.1050),(-.0220,y+.0120,-.1300),(-.0120,y+.0100,-.1480)],.0048,'rubber'); hose(g,[(0,B-.0500,-.0760),(.0060,B-.0420,-.0600),(.0230,B-.0220,-.0580),(.0270,y-.0020,-.0800),(.0190,y+.0060,-.1100)],.0056,'rubber'); g.pr([(-.3180,y-.0160),(-.3560,y-.0160),(-.3580,y-.0400),(-.3540,y-.1120),(-.3480,y-.1180),(-.3260,y-.1180),(-.3200,y-.1100)],.0140,'rubber',.0088,seg=4)
+    for i in range(7): g.bx((0,y-.0420-i*.0086,-.3370),(.0147,.0014,.0200),'dark',.0010)
+    g.pr([(-.392,y+.0210),(-.404,y+.0210),(-.401,y+.0480),(-.396,y+.0480)],.0018,'dark',.0005); g.pr([(.050,y+.0190),(.038,y+.0190),(.038,y+.0480),(.044,y+.0480)],.0088,'dark',.0008,cut=[slot(0,y+.0490,.042,.0026,.0070,.02)])
+    g.text('TOAST RESPONSIBLY',.0066,-.0860,y+.0060,-.0153,'white')
+    p=g.part('mag'); q=B-.0540; p.ln([(-.0720,.0100),(-.0800,.0110),(-.0860,.0300),(-.0980,.0385),(-.2440,.0385),(-.2560,.0300),(-.2620,.0120),(-.2620,0)],'red',0,q,n=36); [p.ln([(z+.0060,.0386),(z+.0050,.0404),(z-.0050,.0404),(z-.0060,.0386)],'dark',0,q,n=36) for z in(-.112,-.228)]; p.text('MARSHMALLOW',.0140,-.2160,q-.0030,-.0388,'white') if False else None; p.bx((-.0388,q,-.1700),(.0006,.0150,.0360),'white',.0002); p.text('FUEL',.0220,-.2010,q-.0080,-.0396,'red'); p.ln([(-.0700,.0130),(-.0760,.0130)],'brass',0,q,n=18)
+    META['flamer']=dict(muzzle=[0,y,-.440],eject=[0,y,-.10],sight=[0,y+.0475,-.398],rear=.04,kind='iron',pilot=[0,y-.028,-.434]); return g
 def launcher():
     g=Gun(); cy=B-.004; R=.0410
     g.pr([(.104,B-.022),(.104,B+.030),(.096,B+.036),(.020,B+.050),(.012,B+.050),(.012,B-.056),(.030,B-.050),(.060,.012)],.0190,'dark',.0040,seg=3); g.pr([(.016,B+.056),(-.176,B+.056),(-.184,B+.050),(-.184,B+.062),(-.176,B+.068),(.010,B+.068),(.018,B+.062)],.0130,'dark',.0025,seg=3); g.pr([(.016,B-.066),(-.176,B-.066),(-.176,B-.076),(.010,B-.076)],.0110,'dark',.0022); g.pr([(-.166,B+.060),(-.182,B+.060),(-.182,B-.074),(-.166,B-.074)],.0230,'dark',.0040,seg=3)
@@ -470,6 +500,6 @@ def far(name,g,n=1900): # one light mesh for guns in other soldiers' hands
             I.append(j)
     np.savez(f'out/army2/{name}_far.npz',p=np.array(Po),n=np.array(No),c=np.array(Co),i=np.array(I)); print(name,'far',len(I)//3,len(Po))
 if __name__=='__main__':
-    A=dict(pistol=pistol,revolver=revolver,smg=smg,tommy=tommy,double=double,lever=lever,garand=garand,mosin=mosin,minigun=minigun,shotgun=shotgun,rifle=rifle,sniper=sniper,mg=mg,launcher=launcher,bazooka=bazooka,bits=bits)
+    A=dict(pistol=pistol,revolver=revolver,smg=smg,tommy=tommy,double=double,lever=lever,garand=garand,mosin=mosin,minigun=minigun,flamer=flamer,shotgun=shotgun,rifle=rifle,sniper=sniper,mg=mg,launcher=launcher,bazooka=bazooka,bits=bits)
     for n in (sys.argv[1].split(',') if len(sys.argv)>1 else A): finish(n,A[n]())
     p='out/army2/meta.json'; J=json.load(open(p)) if os.path.exists(p) else {}; J.update(META); json.dump(J,open(p,'w'))

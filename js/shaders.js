@@ -67,6 +67,11 @@ C.lights_fragment_maps = /* glsl */`
     }
   #endif
   irradiance += taE * PI;
+  #ifdef TA_SOFT
+    { // plastic is a little see-through: light comes in from behind and glows along the edges
+      float fr_ = pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 2.6); irradiance += (taProbe(vWP - taN * .05, -taN) * .30 + taE * .10 + taProbe(vWP + vec3(0., .06, 0.), vec3(0., 1., 0.)) * fr_ * .95) * PI * TA_AO;
+    }
+  #endif
   #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
     float taOcc = mix(1., clamp(taLum(taE) / avg, .06, 1.5), .82 - .4 * metalnessFactor);
     radiance += taEnv(geometryViewDir, geometryNormal, material.roughness) * taOcc;
@@ -116,10 +121,10 @@ const HOOK_V = /* glsl */`
   vWP = (modelMatrix * w_).xyz; }`;
 
 // kind: 'lm' (lightmap) | 'vl' (light stored per vertex) | 'dyn' (light probes)
-export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor = false, lamp = false, rm = false, ao = '', extraU = {}, v = '', f = '', fMap = '', vPars = '', fPars = '' } = {}) {
+export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor = false, lamp = false, rm = false, ao = '', extraU = {}, v = '', f = '', fMap = '', vPars = '', fPars = '', vPos = '', soft = false } = {}) {
   mat.defines = { ...mat.defines, TA_LIT: 1, TA_FAR: quality === 'high' ? 8 : 4 };
   if (kind === 'vl') mat.defines.TA_VL = 1; if (floor) mat.defines.TA_FLOOR = 1; if (quality === 'high') mat.defines.TA_HQ = 1;
-  if (lamp) mat.defines.TA_LAMP = 1; if (rm) mat.defines.TA_RM = 1; if (ao) mat.defines.TA_AO = ao;
+  if (lamp) mat.defines.TA_LAMP = 1; if (rm) mat.defines.TA_RM = 1; if (soft) mat.defines.TA_SOFT = 1; if (ao) mat.defines.TA_AO = ao;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { rMin: room.rMin, rMax: room.rMax, rC: room.rC, avg: room.avg, vlR: litR }, extraU);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -138,6 +143,7 @@ export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor
         vRM = _rm;
       #endif
       ${v}`);
+    if (vPos) s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + vPos);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       #ifdef TA_RM
         centroid varying vec4 vRM;
@@ -170,7 +176,7 @@ export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor
         #endif
         ${f}`);
   };
-  const key = [kind, floor, lamp, rm, ao, quality, v.length, f.length, fMap.length, fPars.length].join();
+  const key = [kind, floor, lamp, rm, ao, quality, v.length, f.length, fMap.length, fPars.length, vPos.length, soft].join();
   mat.customProgramCacheKey = () => key;
   return mat;
 }
