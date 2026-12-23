@@ -1,9 +1,9 @@
 // The plastic army men: how they run, aim, reload and flinch, and how they come apart.
 // Sizes in this file are a real soldier's metres; K shrinks them to 6 cm. The shapes come from tools/army.py.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=27';
-import { loadKit, PAINT, HASH } from './kit.js?v=27';
-import { Ragdoll, BREAK } from './ragdoll.js?v=27';
+import { lit } from './shaders.js?v=28';
+import { loadKit, PAINT, HASH } from './kit.js?v=28';
+import { Ragdoll, BREAK } from './ragdoll.js?v=28';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, PI = Math.PI;
 const sm = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _q = new Q4(), _q2 = new Q4(), _q3 = new Q4(), _m = new THREE.Matrix4();
@@ -13,7 +13,7 @@ export const TALL = 0.096, K = TALL / 1.94; // game units: a soldier's height, a
 const B = 0.056;
 export const GRIP = {
   pistol: { left: [-0.012, -0.020, 0.010], up: 1, reach: 0.46, mag: [0, -0.10, 0.02] }, revolver: { left: [-0.012, -0.022, 0.010], up: 1, reach: 0.45, mag: [-0.03, -0.02, -0.03] }, smg: { left: [0, B - 0.075, -0.216], up: 1, reach: 0.30, mag: [0, -0.10, -0.11] }, shotgun: { left: [0, B - 0.030, -0.330], reach: 0.27, mag: [0, 0.0, -0.10] }, rifle: { left: [0, B - 0.012, -0.255], reach: 0.26, mag: [0, -0.10, -0.13] },
-  sniper: { left: [0, B - 0.030, -0.250], reach: 0.28, mag: [0, -0.04, -0.10] }, mg: { left: [0, B - 0.020, -0.260], reach: 0.25, mag: [0, -0.10, -0.10] }, launcher: { left: [0, B - 0.055, -0.264], up: 1, reach: 0.28, mag: [0, 0.0, -0.08] }, bazooka: { left: [0, -0.015, -0.250], up: 1, reach: 0.10, mag: [0, 0.03, -0.30], shoulder: 1 },
+  double: { left: [0, B - 0.030, -0.280], reach: 0.27, mag: [0, 0.02, -0.04] }, mosin: { left: [0, B - 0.022, -0.270], reach: 0.27, mag: [0, 0.06, -0.02] }, sniper: { left: [0, B - 0.030, -0.250], reach: 0.28, mag: [0, -0.04, -0.10] }, mg: { left: [0, B - 0.020, -0.260], reach: 0.25, mag: [0, -0.10, -0.10] }, launcher: { left: [0, B - 0.055, -0.264], up: 1, reach: 0.28, mag: [0, 0.0, -0.08] }, bazooka: { left: [0, -0.015, -0.250], up: 1, reach: 0.10, mag: [0, 0.03, -0.30], shoulder: 1 },
 };
 const KNEE = new V3(0, 0, -1), ELB = new V3(0, 0, 1);
 // one stride of a running leg: time, how far forward, height, toe down (degrees). It touches down at 0 and pushes off at .32
@@ -27,7 +27,7 @@ const FROM = { head: 'chest', waist: 'spine', armL: 'chest', armR: 'chest', fore
 const BEYOND = { armL: ['foreL'], armR: ['foreR'], legL: ['footL'], legR: ['footR'], waist: ['legL', 'legR', 'footL', 'footR'] };
 
 export class Barracks {
-  static async load(G) { return new Barracks(G, await loadKit('assets/army/kit.bin?v=27')); }
+  static async load(G) { return new Barracks(G, await loadKit('assets/army/kit.bin?v=28')); }
   constructor(G, kit) {
     this.G = G; Object.assign(this, kit); const J = kit.extra.soldier; this.J = J; this.rest = {}; J.bones.forEach(([n, , x, y, z]) => { this.rest[n] = new V3(x, y, z); }); this.cuts = J.cuts.map(c => c[0]); this.groups = kit.info.man.groups;
     const R = this.rest, dir = (a, b) => new V3().subVectors(R[b], R[a]), AD = new V3(0.62, -0.785, 0).normalize(); this.len = { th: dir('thL', 'shL').length(), sh: dir('shL', 'ftL').length(), ua: dir('uaL', 'faL').length(), fa: dir('faL', 'haL').length() }; this.inv = {}; // rest direction of each limb, so a new direction gives its turn

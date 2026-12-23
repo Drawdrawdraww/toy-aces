@@ -1,4 +1,4 @@
-"""The army men's nine guns, built like scale models: bevelled solids with real moving parts.
+"""The army men's eleven guns, built like scale models: bevelled solids with real moving parts.
 Sizes are a real soldier's metres. The barrel runs along -z at height B and the right hand's grip is at the origin.
 python3 tools/guns.py [gun,gun] writes out/army2/<gun>.npz, which tools/army_pack.mjs turns into assets/army/guns.bin."""
 import bpy, bmesh, sys, math, json, os, numpy as np
@@ -250,6 +250,70 @@ def mg():
     g.part('belt')
     for i in range(8): a=i/7*1.45; x=-.022-.030*math.sin(a) if i<8 else 0; q=B+.008-.060*(1-math.cos(a*.92)); rounds(g,-.105,q,x,.056,.0052); g.bx((x,q,-.098),(.0058,.0056,.0050),'dark',.0012)
     META['mg']=dict(muzzle=[0,B,-.698],eject=[.024,B+.002,-.055],sight=[0,y1+.0055+.0335,-.036],kind='holo'); return g
+def mosin(): # a long wooden bolt-action rifle with open sights
+    g=Gun(); rs=B+.0285
+    # barrel and receiver, open on top for the clip
+    g.ln([(-.095,.0162),(-.128,.0158),(-.150,.0128),(-.230,.0112),(-.560,.0092),(-.835,.0084),(-.838,.0074),(-.838,.0050),(-.80,.0046)],'steel',0,B,n=32)
+    g.ln([(.072,.0120),(.068,.0160),(.040,.0166),(-.096,.0166)],'steel',0,B,n=30,cut=[slot(0,B+.0140,-.0420,.0098,.0140,.0420),slot(.0140,B+.0060,.0080,.0120,.0062,.0120),turned([(-.4,.0100),(.4,.0100)],'z',20,(0,B,0)),slot(0,B+.0160,.0400,.0058,.0120,.0480)])
+    g.bx((-.0150,B+.0060,-.042),(.0020,.0070,.0420),'steel',.0010); g.pr([(.004,B+.0120),(-.004,B+.0200),(-.0085,B+.0200),(-.0085,B+.0120)],.0110,'steel',.0008,cut=[slot(0,B+.0190,-.004,.0066,.0050,.02)]) # clip guide
+    # stock: one long piece, thin at the wrist
+    top=B-.0030; P=[(-.7050,top),(-.7120,top-.007),(-.7060,top-.0190),(-.560,top-.0225),(-.300,top-.0280),(-.130,top-.0325),(-.112,top-.0330),(-.048,top-.0330),(.004,top-.0350),(.040,top-.0430),(.078,top-.0560),(.120,top-.0740),(.200,top-.0930),(.330,top-.1180),(.338,top-.1130),(.342,top-.0180),(.334,top-.0090),(.260,top-.0060),(.170,top-.0080),(.118,top-.0140),(.092,top-.0150),(.072,top-.0060),(.064,top)]
+    g.pr(P,.0182,'walnut',.0098,seg=5,cut=[slot(0,B-.024,-.079,.0092,.03,.0290),pill(0,top-.0600,.268,.05,.0062,.0110),pill(0,top-.0145,-.470,.05,.0040,.0100)])
+    g.ln([(-.250,.0128),(-.256,.0152),(-.640,.0132),(-.645,.0118)],'walnut',0,B+.0006,n=26) # wood over the barrel
+    g.pr([(.330,top-.1200),(.3410,top-.1190),(.3465,top-.0160),(.3420,top-.0070),(.3300,top-.0060)],.0186,'steel',.0030,seg=3)
+    for sx in(-1,1):
+        for z,y,w in((.268,top-.0600,.0182),(-.470,top-.0145,.0170)): g.add(pill(sx*(w+.0002),y,z,.0012,.0082,.0120),'steel',.0005,cut=[pill(sx*(w+.0002),y,z,.004,.0058,.0108)])
+    for z,h in((-.330,.0),(-.610,.0)): g.bx((0,B-.0085,z),(.0192,.0245,.0062),'dark',.0075,seg=4); g.add(turned([(.0190,.0032),(.0212,.0032),(.0216,.0022),(.0216,0)],'x',12,(0,B-.0150,z)),'steel',0)
+    g.ln([(-.700,.0028),(-.792,.0028),(-.7925,.0040),(-.804,.0040),(-.8045,.0028),(-.8045,0)],'steel',0,B-.0170,n=12)
+    # rear sight: a leaf on a ramp, with numbers
+    g.pr([(-.148,B+.0100),(-.246,B+.0095),(-.246,B+.0150),(-.206,B+.0205),(-.152,B+.0178)],.0098,'steel',.0009); g.pr([(-.150,B+.0186),(-.236,B+.0212),(-.236,B+.0236),(-.158,B+.0216),(-.156,rs),(-.150,rs)],.0072,'dark',.0005,cut=[slot(0,rs+.0004,-.153,.0025,.0044,.01)])
+    for i in range(7): g.bx((-.0050,B+.0232-(i*.00022),-.176-i*.0085),(.0014,.0003,.0005),'white',0)
+    # front sight: a post in a ring
+    g.bx((0,B+.0100,-.812),(.0052,.0046,.0110),'steel',.0012); g.add(turned([(B+.0110,.0024),(B+.0288,.0019),(B+.0288,0)],'y',12,(0,0,-.812)),'dark',0); g.add(turned([(-.8020,.0142),(-.8220,.0142),(-.8220,.0126),(-.8020,.0126),(-.8020,.0142)],'z',30,(0,B+.0262,0),True),'steel',0)
+    # magazine, guard and trigger
+    g.pr([(-.049,top-.0300),(-.109,top-.0300),(-.1085,top-.0560),(-.1020,top-.0800),(-.0940,top-.0840),(-.0680,top-.0660),(-.0520,top-.0480)],.0088,'dark',.0022,seg=3); guard(g,.012,-.052,top-.0325,.0270,'dark',.0058); trigger(g,-.028,top-.0320,'steel')
+    for z in(-.118,.016): g.add(turned([(top-.0365,.0044),(top-.0350,.0044),(top-.0340,.0044)],'y',14,(0,0,z)),'steel',0)
+    g.text('91/30',.0068,-.128,B+.0036,-.0163,'white'); g.text('NEVER MISSES  1943',.0040,-.128,B-.0014,-.0166,'white')
+    p=g.part('bolt'); p.ln([(.076,.0094),(-.070,.0094),(-.074,.0080),(-.074,0)],'bright',0,B,n=22); p.ln([(.076,.0112),(.078,.0126),(.100,.0126),(.103,.0104),(.103,0)],'steel',0,B,n=20,cut=[slot(math.cos(a)*.0130,B+math.sin(a)*.0130,.09,.0011,.0011,.02) for a in np.linspace(0,2*math.pi,12,endpoint=False)]); p.bx((.0110,B+.0005,-.0300),(.0045,.0048,.0400),'bright',.0012)
+    p.add(turned([(.006,.0062),(.022,.0056),(.044,.0050),(.0500,.0056),(.0540,.0082),(.0600,.0104),(.0670,.0104),(.0730,.0078),(.0755,.0040),(.0758,0)],'x',20,(0,B-.0010,.0060)),'bright',0)
+    p=g.part('clip'); p.pr([(-.0125,B+.0110),(-.0110,B+.0110),(-.0110,B+.0760),(-.0125,B+.0760)],.0072,'steel',.0002); [p.pr([(-.0175,B+.0110),(-.0120,B+.0110),(-.0120,B+.0760),(-.0175,B+.0760)],.0006,'steel',0,x=sx*.0068) for sx in(-1,1)]
+    p=g.part('rounds')
+    for i in range(5):
+        y=B+.0150+i*.0122; z=-.0140; p.add(turned([(z,0),(z,.0062),(z-.0016,.0062),(z-.0018,.0050),(z-.0030,.0050),(z-.0034,.0060),(z-.0400,.0054),(z-.0450,.0042),(z-.0540,.0041)],'z',14,(0,y,0)),'brass',0); p.add(turned([(z-.0535,.0039),(z-.0620,.0036),(z-.0740,.0014),(z-.0760,0)],'z',12,(0,y,0)),'copper',0)
+    META['mosin']=dict(muzzle=[0,B,-.840],eject=[.012,B+.010,-.030],sight=[0,B+.0290,-.812],rear=.02,kind='iron',knob=[.062,B-.001,.006],lift=1.5,throw=.082); return g
+def double(): # two barrels side by side that break open on a hinge
+    g=Gun(); y=B+.0060; ox=.0124; zb=-.0450; wt=B-.0135
+    # action: standing breech, flat below the barrels, side plates, tang
+    g.pr([(.058,B-.0250),(.050,B-.0050),(.030,B+.0085),(-.004,B+.0190),(-.020,B+.0215),(zb+.0006,B+.0215),(zb+.0006,wt),(-.0920,wt-.0010),(-.0975,wt-.0060),(-.0960,B-.0300),(-.0800,B-.0370),(-.0200,B-.0390),(.0200,B-.0400),(.0500,B-.0400)],.0232,'nickel',.0062,seg=4)
+    for sx in(-1,1):
+        g.add(solid([(.036,B-.0060),(.022,B+.0030),(-.030,B+.0070),(-.036,B-.0060),(-.034,B-.0230),(.020,B-.0290),(.040,B-.0220)],sx*.0226,sx*.0246),'steel',.0008); g.pin(.026,B-.0150,.0030,'nickel',.0247); g.pin(-.026,B-.0060,.0024,'nickel',.0247); g.add(turned([(sx*.0246,.0050),(sx*.0252,.0050),(sx*.0256,.0036),(sx*.0256,0)],'x',16,(0,B-.0100,.0040)),'nickel',0)
+        for i in range(5): a=i*.9; g.add(turned([(sx*.0246,.0066+i*.0012),(sx*.0250,.0066+i*.0012),(sx*.0250,.0061+i*.0012),(sx*.0246,.0061+i*.0012)],'x',18,(0,B-.0145,-.0120-i*.0020),True),'nickel',0) if i%2==0 else None
+        g.add(turned([(zb-.0004,.0036),(zb+.0010,.0036)],'z',12,(sx*ox,y,0)),'dark',0); g.add(turned([(zb-.0010,.0011),(zb+.0010,.0011)],'z',8,(sx*ox,y,0)),'bright',0)
+    # stock with a checkered wrist
+    g.pr([(.040,B-.0080),(.066,B-.0140),(.110,B-.0230),(.142,B-.0180),(.300,B-.0250),(.314,B-.0300),(.322,B-.1420),(.312,B-.1470),(.240,B-.1200),(.160,B-.0900),(.112,B-.0720),(.078,B-.0590),(.050,B-.0470),(.032,B-.0400)],.0196,'walnut',.0125,seg=5); g.bx((0,B-.0870,.3225),(.0196,.0580,.0050),'rubber',.0040)
+    for sx in(-1,1):
+        for i in range(8):
+            for j in range(-2,3): zz=.0700+i*.0072+(j%2)*.0036; g.bx((sx*.0191,B-.0355-(zz-.066)*.27-j*.0046,zz),(.0008,.0012,.0012),'walnut',0,rot={'x':.78+.27})
+    guard(g,.014,-.056,B-.0370,.0280,'nickel',.0058); trigger(g,-.024,B-.0370,'steel'); g.pr(bent([(.000,B-.0370),(.0022,B-.0450),(.0008,B-.0530),(-.0034,B-.0580)],.0040),.0030,'steel',.0010)
+    g.text('LAST SLICE',.0066,-.0320,B-.0215,-.0247,'dark')
+    # what swings: barrels, rib, lump, forend
+    p=g.part('barrels')
+    for sx in(-1,1): p.add(turned([(zb,.0098),(zb,.0146),(-.075,.0144),(-.150,.0128),(-.330,.0116),(-.578,.0110),(-.580,.0104),(-.580,.0092),(-.120,.0092),(-.112,.0098),(zb,.0098)],'z',34,(sx*ox,y,0),True),'steel',0)
+    p.pr([(-.047,y+.0085),(-.577,y+.0055),(-.577,y+.0118),(-.047,y+.0158)],.0050,'dark',.0008); p.pr([(-.090,y-.0040),(-.575,y-.0040),(-.575,y-.0090),(-.090,y-.0120)],.0036,'dark',.0006)
+    for i in range(30): p.bx((0,y+.0159-(i*.0166+.004)*.0076,-.052-i*.0166),(.0044,.0004,.0009),'black',0)
+    p.pr([(-.535,y+.0100),(-.577,y+.0100),(-.577,y+.0185),(-.560,y+.0185)],.0026,'dark',.0006); p.add(turned([(0,.0),(.0010,.0020),(.0028,.0030),(.0046,.0020),(.0056,0)],'y',14,(0,y+.0180,-.570)),'brass',0)
+    p.pr([(-.0470,y-.0090),(-.0860,y-.0090),(-.0860,B-.0310),(-.0600,B-.0310),(-.0500,B-.0220)],.0058,'steel',.0012); p.bx((0,y-.0010,zb-.0020),(.0105,.0060,.0018),'bright',.0006)
+    p.pr([(-.0990,B-.0120),(-.1010,B-.0340),(-.1500,B-.0375),(-.2600,B-.0330),(-.3080,B-.0200),(-.3120,B-.0060),(-.3000,B+.0010),(-.1000,B+.0010)],.0225,'walnut',.0115,seg=5)
+    for sx in(-1,1):
+        for i in range(14):
+            for j in range(3): p.bx((sx*.0220,B-.0125-j*.0058,-.128-i*.0092-(j%2)*.0046),(.0009,.0013,.0013),'walnut',0,rot={'x':.78})
+    p.pr([(-.0975,B-.0110),(-.1030,B-.0110),(-.1050,B-.0350),(-.0980,B-.0330)],.0205,'nickel',.0030); p.add(turned([(B-.0385,.0052),(B-.0360,.0052)],'y',16,(0,0,-.205)),'brass',0)
+    p=g.part('shells')
+    for sx in(-1,1): p.add(turned([(zb+.0012,0),(zb+.0012,.0022),(zb+.0008,.0088),(zb,.0106),(zb-.0016,.0106),(zb-.0018,.0092),(zb-.0170,.0092)],'z',18,(sx*ox,y,0)),'brass',0); p.add(turned([(zb-.0168,.0090),(zb-.0600,.0090),(zb-.0640,.0070),(zb-.0640,0)],'z',18,(sx*ox,y,0)),'red',0)
+    g.part('lever').pr([(.0360,B+.0175),(.0300,B+.0190),(-.0060,B+.0225),(-.0130,B+.0225),(-.0130,B+.0200),(.0300,B+.0125),(.0360,B+.0130)],.0042,'bright',.0012).add(turned([(B+.0195,.0062),(B+.0232,.0062),(B+.0240,.0050),(B+.0240,0)],'y',18,(0,0,-.0080)),'bright',0)
+    H=[(.0078,B-.0080),(-.0030,B-.0080),(-.0058,B+.0060),(-.0130,B+.0165),(-.0210,B+.0210),(-.0205,B+.0262),(-.0110,B+.0250),(-.0020,B+.0258),(.0052,B+.0335),(.0118,B+.0350),(.0136,B+.0318),(.0076,B+.0230),(.0062,B+.0110)]
+    g.part('hamL').pr(H,.0034,'steel',.0011,x=-.0208); g.part('hamR').pr(H,.0034,'steel',.0011,x=.0208)
+    META['double']=dict(muzzle=[0,y,-.584],eject=[0,B+.012,-.030],sight=[0,y+.0222,-.570],rear=.01,kind='bead',hinge=[wt-.0080,-.0880],pin=[0,B-.0050,.0020]); return g
 def launcher():
     g=Gun(); cy=B-.004; R=.0410
     g.pr([(.104,B-.022),(.104,B+.030),(.096,B+.036),(.020,B+.050),(.012,B+.050),(.012,B-.056),(.030,B-.050),(.060,.012)],.0190,'dark',.0040,seg=3); g.pr([(.016,B+.056),(-.176,B+.056),(-.184,B+.050),(-.184,B+.062),(-.176,B+.068),(.010,B+.068),(.018,B+.062)],.0130,'dark',.0025,seg=3); g.pr([(.016,B-.066),(-.176,B-.066),(-.176,B-.076),(.010,B-.076)],.0110,'dark',.0022); g.pr([(-.166,B+.060),(-.182,B+.060),(-.182,B-.074),(-.166,B-.074)],.0230,'dark',.0040,seg=3)
@@ -321,7 +385,7 @@ def far(name,g,n=1900): # one light mesh for guns in other soldiers' hands
     from scipy.spatial import cKDTree
     PP,FF,CC=[],[],[]; o=0
     for pn,L in g.parts.items():
-        if pn in('shell','loader','rod','rounds'): continue
+        if pn in('shell','loader','rod','rounds','clip','shells'): continue
         for V,F,E,m in L:
             sz=V.max(0)-V.min(0)
             if sz.max()<.006 or m in('white',): continue
@@ -338,6 +402,6 @@ def far(name,g,n=1900): # one light mesh for guns in other soldiers' hands
             I.append(j)
     np.savez(f'out/army2/{name}_far.npz',p=np.array(Po),n=np.array(No),c=np.array(Co),i=np.array(I)); print(name,'far',len(I)//3,len(Po))
 if __name__=='__main__':
-    A=dict(pistol=pistol,revolver=revolver,smg=smg,shotgun=shotgun,rifle=rifle,sniper=sniper,mg=mg,launcher=launcher,bazooka=bazooka,bits=bits)
+    A=dict(pistol=pistol,revolver=revolver,smg=smg,double=double,mosin=mosin,shotgun=shotgun,rifle=rifle,sniper=sniper,mg=mg,launcher=launcher,bazooka=bazooka,bits=bits)
     for n in (sys.argv[1].split(',') if len(sys.argv)>1 else A): finish(n,A[n]())
     p='out/army2/meta.json'; J=json.load(open(p)) if os.path.exists(p) else {}; J.update(META); json.dump(J,open(p,'w'))

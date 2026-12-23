@@ -3,7 +3,7 @@
 // and a hand on the control stick with a red fire button. Needles and lights follow real values.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { loadGLB, loadTex } from './world.js?v=27';
+import { loadGLB, loadTex } from './world.js?v=28';
 
 const NOSE = '#ea7fa6', V3 = THREE.Vector3; let kit = null;
 export async function loadCockpitKit() {
