@@ -45,6 +45,12 @@ C.envmap_physical_pars_fragment += /* glsl */`
   #endif
 #endif
 `;
+// full sun on bare metal is brighter than any screen: roll it off instead of letting it burn out
+C.lights_fragment_end += /* glsl */`
+#ifdef TA_RM
+  { vec3 s_ = reflectedLight.directSpecular; float l_ = max(s_.r, max(s_.g, s_.b)); reflectedLight.directSpecular = s_ / (1. + l_ * .55); vec3 i_ = reflectedLight.indirectSpecular; l_ = max(i_.r, max(i_.g, i_.b)); reflectedLight.indirectSpecular = i_ / (1. + l_ * .30); }
+#endif
+`;
 const maps0 = C.lights_fragment_maps;
 C.lights_fragment_maps = /* glsl */`
 #if defined(TA_LIT) && defined(RE_IndirectDiffuse)
@@ -55,7 +61,11 @@ C.lights_fragment_maps = /* glsl */`
     taE = texture2D(lightMap, vLightMapUv).rgb * lightMapIntensity;
     if (shadeOn > 0. && vWP.y < .06) { vec2 q = vWP.xz * shadeM.xy + shadeM.zw; if (all(greaterThan(q, vec2(0.))) && all(lessThan(q, vec2(1.)))) taE *= texture2D(tShade, q).r; }
   #else
-    taE = taProbe(vWP + taN * .06, taN);
+    #ifdef TA_SOFT
+      taE = taProbe(vWP + taN * .06, taN * 1.45); // small figures: let the light have a side
+    #else
+      taE = taProbe(vWP + taN * .06, taN);
+    #endif
   #endif
   #ifdef TA_AO
     taE *= TA_AO;
@@ -69,7 +79,7 @@ C.lights_fragment_maps = /* glsl */`
   irradiance += taE * PI;
   #ifdef TA_SOFT
     { // plastic is a little see-through: light comes in from behind and glows along the edges
-      float fr_ = pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 2.6); irradiance += (taProbe(vWP - taN * .05, -taN) * .30 + taE * .10 + taProbe(vWP + vec3(0., .06, 0.), vec3(0., 1., 0.)) * fr_ * .95) * PI * TA_AO;
+      float fr_ = pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 2.6); irradiance += (taProbe(vWP - taN * .05, -taN) * .12 + taProbe(vWP + vec3(0., .06, 0.), vec3(0., 1., 0.)) * fr_ * .60) * PI * TA_AO;
     }
   #endif
   #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
