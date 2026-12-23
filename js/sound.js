@@ -18,9 +18,13 @@ export class Sound {
     this.duck = g(1, this.master); this.sfx = g(1, this.master); this.eng = g(1, this.duck); this.amb = g(1, this.duck); this.ui = g(0.7, this.master); this.mus = g(0, this.master); this.send = g(0.5); this.verbs = {};
     if (this.bank) this.wire();
   }
-  wire() {
-    if (this.buf) return; const c = this.ctx, mk = a => { const b = c.createBuffer(1, a.length, this.sr); b.copyToChannel(a, 0); return b; }; this.buf = {};
-    for (const [n, L] of Object.entries(this.bank)) { if (n.startsWith('ir_')) { const b = c.createBuffer(2, L[0].length, this.sr); b.copyToChannel(L[0], 0); b.copyToChannel(L[1], 1); const v = c.createConvolver(); v.buffer = b; const g = c.createGain(); g.gain.value = 0; this.send.connect(v); v.connect(g); g.connect(this.master); this.verbs[n.slice(3)] = g; } else this.buf[n] = L.map(mk); }
+  // sound must never stop the game: if anything here fails, carry on in silence
+  wire() { if (this.buf || this.dead) return; try { this.build(); } catch (e) { console.warn('Sound is off:', e); this.dead = true; this.buf = null; } }
+  build() {
+    // room echoes have to match the sound card's own rate (44.1 or 48 kHz)
+    const fit = a => { const k = this.sr / this.ctx.sampleRate; if (k === 1) return a; const o = new Float32Array(Math.floor(a.length / k)); for (let i = 0; i < o.length; i++) { const x = i * k, j = Math.floor(x), f = x - j; o[i] = a[j] * (1 - f) + (a[j + 1] || 0) * f; } return o; };
+    const c = this.ctx, mk = a => { const b = c.createBuffer(1, a.length, this.sr); b.copyToChannel(a, 0); return b; }; this.buf = {};
+    for (const [n, L] of Object.entries(this.bank)) { if (n.startsWith('ir_')) { const l = fit(L[0]), r = fit(L[1]), b = c.createBuffer(2, l.length, c.sampleRate); b.copyToChannel(l, 0); b.copyToChannel(r, 1); const v = c.createConvolver(); v.buffer = b; const g = c.createGain(); g.gain.value = 0; this.send.connect(v); v.connect(g); g.connect(this.master); this.verbs[n.slice(3)] = g; } else this.buf[n] = L.map(mk); }
     this.setRoom(this.roomName || 'great', true);
     const loop = (n, to) => { const s = c.createBufferSource(); s.buffer = this.buf[n][0]; s.loop = true; const g = c.createGain(); g.gain.value = 0; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 20000; s.connect(f); f.connect(g); g.connect(to); s.start(); return { s, g, f }; };
     this.L = { e: loop('engine', this.eng), p: loop('prop', this.eng), w: loop('wind', this.eng), b: loop('burn', this.eng), m: loop('swing', this.mus) }; this.L.m.g.gain.value = 1;
@@ -60,8 +64,9 @@ export class Sound {
   ui1(n, vol = 0.6) { this.play(n, { vol, bus: this.ui, wet: 0 }); }
   lockTone() { this.ui1('lock', 0.5); } lockingTone() { this.ui1('locking', 0.35); } unlockTone() { this.ui1('unlock', 0.3); } warn() { this.ui1('warn', 0.55); }
   // ---- every frame ----
-  update(dt, cam, st) {
-    if (!this.buf) return; const c = this.ctx, t = c.currentTime, on = this.enabled ? 1 : 0; cam.getWorldPosition(this.lp); cam.getWorldDirection(_f); _u.set(0, 1, 0).applyQuaternion(cam.quaternion); const l = c.listener;
+  update(dt, cam, st) { if (this.buf) try { this.mix(dt, cam, st); } catch (e) { console.warn('Sound is off:', e); this.dead = true; this.buf = null; this.master?.gain.setValueAtTime(0, this.ctx.currentTime); } }
+  mix(dt, cam, st) {
+     const c = this.ctx, t = c.currentTime, on = this.enabled ? 1 : 0; cam.getWorldPosition(this.lp); cam.getWorldDirection(_f); _u.set(0, 1, 0).applyQuaternion(cam.quaternion); const l = c.listener;
     if (l.positionX) { const k = 0.02; l.positionX.setTargetAtTime(this.lp.x, t, k); l.positionY.setTargetAtTime(this.lp.y, t, k); l.positionZ.setTargetAtTime(this.lp.z, t, k); l.forwardX.setTargetAtTime(_f.x, t, k); l.forwardY.setTargetAtTime(_f.y, t, k); l.forwardZ.setTargetAtTime(_f.z, t, k); l.upX.setTargetAtTime(_u.x, t, k); l.upY.setTargetAtTime(_u.y, t, k); l.upZ.setTargetAtTime(_u.z, t, k); } else { l.setPosition(this.lp.x, this.lp.y, this.lp.z); l.setOrientation(_f.x, _f.y, _f.z, _u.x, _u.y, _u.z); }
     this.master.gain.setTargetAtTime(on * 0.85, t, 0.05); this.mus.gain.setTargetAtTime(on * (this.music && st.menu ? 0.20 : 0), t, st.menu ? 0.8 : 0.5);
     const L = this.L, m = st.me && st.me.alive ? st.me : null, thr = m ? m.throttle : 0, sp = m ? m.speed : 0, bo = m && m.boosting ? 1 : 0, inn = st.cockpit ? 1 : 0;
