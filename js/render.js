@@ -16,7 +16,7 @@ export class Renderer {
     this.maxPR = Q === 'high' ? 2 : Q === 'medium' ? 1.5 : 1; this.pr = Math.min(window.devicePixelRatio || 1, this.maxPR); this.scale = 1;
     this.fx = { refl: Q === 'high', vol: Q !== 'low', bloom: true, blur: Q === 'high' }; this.exposure = 1; this.frame = 0;
     const HF = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q === 'high' ? 4 : 2 }); this.rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q === 'high' ? 4 : Q === 'medium' ? 2 : 0 }); this.rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.rtRefl = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.rtVol = new THREE.WebGLRenderTarget(4, 4, HF); this.rtVol2 = new THREE.WebGLRenderTarget(4, 4, HF);
     this.down = []; this.up = []; for (let i = 0; i < 5; i++) { this.down.push(new THREE.WebGLRenderTarget(4, 4, HF)); this.up.push(new THREE.WebGLRenderTarget(4, 4, HF)); }
     // light shafts: march through the air, asking the sun's shadow maps whether each step is lit
