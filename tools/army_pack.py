@@ -1,6 +1,6 @@
 """Packs the guns, hands and soldiers made by guns.py, hands.py and army.py into assets/army/kit.bin (run from the working folder)."""
 import numpy as np, json, glob, os, sys, subprocess
-GUNS=['pistol','smg','shotgun','rifle','sniper','mg','launcher','bazooka','bits']
+GUNS=['pistol','revolver','smg','shotgun','rifle','sniper','mg','launcher','bazooka','bits']
 BB=bytearray(); J=[]
 def put(a):
     while len(BB)%4: BB.append(0)

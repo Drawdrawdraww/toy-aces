@@ -1,7 +1,7 @@
 // The mixer: positions every sound in 3D, muffles what is behind walls, echoes to suit the room,
 // and layers the engine, the wind and the house itself.
 import * as THREE from 'three';
-import { buildBank } from './soundbank.js?v=26';
+import { buildBank } from './soundbank.js?v=27';
 
 const MAT = { ceramic: 'ceramic', glass: 'glass', metal: 'metal', wood: 'wood', paper: 'paper', wax: 'wax', rubber: 'rubber', ball: 'ball', balloon: 'balloon', stone: 'ceramic' };
 const HIT = { plaster: 'plaster', wood: 'wood', stone: 'stone', metal: 'metal', cloth: 'cloth', leaf: 'cloth', paper: 'paper', glass: 'glass' };

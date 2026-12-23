@@ -1,4 +1,4 @@
-"""The army men's eight guns, built like scale models: bevelled solids with real moving parts.
+"""The army men's nine guns, built like scale models: bevelled solids with real moving parts.
 Sizes are a real soldier's metres. The barrel runs along -z at height B and the right hand's grip is at the origin.
 python3 tools/guns.py [gun,gun] writes out/army2/<gun>.npz, which tools/army_pack.mjs turns into assets/army/guns.bin."""
 import bpy, bmesh, sys, math, json, os, numpy as np
@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 B=.056
 # paint: colour, roughness, metalness
-M=dict(steel=('#3a3d42',.36,.85),dark=('#1d1f22',.46,.55),poly=('#24262a',.60,0),rubber=('#17181a',.82,0),tan=('#8f7a58',.62,0),olive=('#4c5236',.60,0),wood=('#6e3f1d',.42,0),bright=('#a9adb3',.24,1),brass=('#c0913c',.28,1),copper=('#a65f38',.30,1),red=('#a81f1a',.40,0),white=('#e8e6de',.6,0),glow=('#4dff86',.5,0),black=('#060607',.9,0),glass=('#20303a',.08,0),orange=('#d8601c',.45,0),green=('#39512f',.5,0))
+M=dict(steel=('#3a3d42',.36,.85),dark=('#1d1f22',.46,.55),poly=('#24262a',.60,0),rubber=('#17181a',.82,0),tan=('#8f7a58',.62,0),olive=('#4c5236',.60,0),wood=('#6e3f1d',.42,0),bright=('#a9adb3',.24,1),brass=('#c0913c',.28,1),copper=('#a65f38',.30,1),red=('#a81f1a',.40,0),white=('#e8e6de',.6,0),glow=('#4dff86',.5,0),black=('#060607',.9,0),glass=('#20303a',.08,0),orange=('#d8601c',.45,0),nickel=('#a4a8ae',.17,1),walnut=('#523527',.30,0),green=('#39512f',.5,0))
 bpy.ops.wm.read_factory_settings(use_empty=True); SC=bpy.context.scene.collection
 def obj(bm,n='o'):
     me=bpy.data.meshes.new(n); bm.normal_update(); bm.to_mesh(me); bm.free(); o=bpy.data.objects.new(n,me); SC.objects.link(o); return o
@@ -106,6 +106,41 @@ def pistol():
     grip(g,'poly',.27,.104,.0142,-.010,.036,.048,.0085); guard(g,-.012,-.070,.032,.032,'poly',.0060); g.pin(.020,.036,.0022,'dark',.0124); g.pin(-.052,.036,.0022,'dark',.0124); trigger(g,-.034,.034,'dark')
     t=math.tan(.27); f=lambda k,o:(-.010+k*.104*t+o,.036-k*.104); g.part('mag').pr([f(.10,.008),f(1.0,.008),f(1.0,.040),f(.10,.040)],.0098,'dark',.0010); g.pr([f(1.0,-.004),f(1.09,-.001),f(1.09,.046),f(1.0,.045)],.0140,'poly',.0022); rounds(g,.018,.040,0,.030,.0046)
     META['pistol']=dict(muzzle=[0,B+.004,-.163],eject=[.014,B+.012,-.050],sight=[0,y1+.0088,-.143],rear=.033,kind='iron'); return g
+def revolver(): # a heavy six-shooter. The cylinder swings out to the left on its crane
+    g=Gun(); y=B+.004; R=.0125; cy=y-R; r=.0202; z0,z1=-.0345,-.0780; top=.0795
+    # frame: top strap, window for the cylinder, recoil shield, and the hump over the grip
+    g.pr([(.034,.036),(.031,.047),(.022,.055),(.014,.0585),(.004,.0680),(-.006,top-.002),(-.012,top),(-.082,top),(-.088,top-.004),(-.088,.0185),(-.082,.0155),(-.058,.0165),(-.030,.0200),(-.012,.0215),(.004,.0260)],.0098,'nickel',.0026,seg=3,cut=[slot(0,(cy-r-.0008+top-.0085)/2,(z0+.0020+z1-.0022)/2,.05,(top-.0085-(cy-r-.0008))/2,(z0+.0020-z1+.0022)/2),slot(0,.0700,.012,.0042,.0180,.0150)])
+    g.add(turned([(z0+.0165,.0110),(z0+.0150,.0150),(z0+.0085,.0192),(z0+.0030,.0205),(z0+.0024,.0200)],'z',36,(0,cy,0)),'nickel',.0004,cut=[slot(0,cy+.0190,z0+.01,.0300,.0060,.02),slot(0,cy-.0190,z0+.01,.0300,.0045,.02)])
+    # barrel with a full lug below and a ventilated rib above
+    g.ln([(-.086,.0104),(-.232,.0098),(-.2345,.0088),(-.2345,.0066),(-.2325,.0060),(-.19,.0058)],'nickel',0,y,n=36)
+    g.pr([(-.086,y-.004),(-.222,y-.004),(-.229,y-.0085),(-.227,y-.0190),(-.220,y-.0232),(-.086,y-.0232)],.0086,'nickel',.0052,seg=4,cut=[turned([(-.30,.0044),(-.05,.0044)],'z',14,(0,cy,0)),slot(0,cy-.0050,-.112,.05,.0046,.0190)])
+    g.pr([(-.086,y+.0065),(-.230,y+.0065),(-.230,top-.0018),(-.086,top)],.0042,'nickel',.0009,cut=[pill(0,y+.0128,-.108-i*.0245,.02,.0026,.0070) for i in range(5)])
+    for i in range(24): g.bx((0,top-.0004-i*.00006,-.089-i*.0050),(.0030,.0007,.0011),'dark',0)
+    g.pr([(-.196,top-.002),(-.224,top-.002),(-.224,top+.0074),(-.2205,top+.0080)],.0021,'dark',.0005); g.pr([(-.2050,top+.0032),(-.2205,top+.0076),(-.2212,top+.0076),(-.2212,top+.0030)],.0022,'orange',0)
+    g.pr([(.002,top-.004),(-.024,top-.002),(-.024,top+.0008),(-.006,top+.0072),(.002,top+.0072)],.0092,'dark',.0007,cut=[slot(0,top+.0070,-.004,.0020,.0040,.03)])
+    for sx in(-1,1): g.add(turned([(.0024,.0010),(.0030,.0010),(.0030,0)],'z',10,(sx*.0050,top+.0036,0)),'white',0)
+    # side plate, screws and the thumb latch
+    g.bx((-.0100,.0430,-.0060),(.0022,.0058,.0085),'dark',.0012); [g.bx((-.0123,.0430,-.0006-i*.0027),(.0006,.0050,.0006),'nickel',0) for i in range(5)]
+    for z,q in((-.0180,.0270),(.0180,.0400),(-.0700,.0205)): g.pin(z,q,.0026,'dark',.0100)
+    g.text('BIG SIX',.0125,-.214,y-.0190,-.00875,'dark'); g.text('.44 CAP',.0062,-.150,y+.0002,-.0101,'dark')
+    guard(g,-.004,-.066,.0225,.030,'nickel',.0052)
+    # walnut grip, checkered, with a brass medallion
+    t=math.tan(.30); L=.112; f=lambda k,o:(-.006+k*L*t+o,.034-k*L); P=[f(-.02,.005),f(.08,.0085),f(.20,.0060),f(.32,.0015),f(.46,.0008),f(.60,-.0015),f(.74,-.0060),f(.88,-.0125),f(.97,-.0140),f(1.02,-.0090),f(1.05,.030),f(1.00,.0440),f(.88,.0450),f(.70,.0410),f(.50,.0365),f(.32,.0350),f(.18,.0375),f(.08,.0425),f(.00,.0440)]; g.pr(P,.0152,'walnut',.0092,seg=5)
+    for sx in(-1,1):
+        for i in range(12):
+            for j in range(6): q=f(.30+i*.047,.0085+j*.0042+(i%2)*.0021); g.bx((sx*.0151,q[1],q[0]),(.0006,.0011,.0011),'walnut',0,rot={'x':.78})
+        q=f(.15,.0230); g.add(turned([(sx*.0146,.0056),(sx*.0158,.0056),(sx*.0162,.0046),(sx*.0162,0)],'x',20,(0,q[1],q[0])),'brass',0)
+    trigger(g,-.030,.0235,'dark')
+    g.part('hammer').pr([(-.0060,.0400),(-.0075,.0520),(-.0100,.0640),(-.0100,.0700),(-.0030,.0725),(.0050,.0705),(.0120,.0745),(.0205,.0765),(.0225,.0735),(.0150,.0665),(.0085,.0560),(.0060,.0400)],.0034,'dark',.0010); [g.bx((0,.0768-abs(i)*.0004,.0165+i*.0020),(.0042,.0008,.0005),'steel',0,rot={'x':-.25}) for i in range(-2,3)]
+    # cylinder: six chambers, six flutes
+    c=[math.pi/2+k*math.pi/3 for k in range(6)]; g.part('drum').ln([(z0,.0060),(z0,.0186),(z0-.0012,.0202),(z1+.0030,.0202),(z1,.0180),(z1,.0060)],'nickel',0,cy,n=60,cut=[turned([(.0,.0066),(-.2,.0066)],'z',18,(math.cos(a)*R,cy+math.sin(a)*R,0)) for a in c]+[turned([(-.0465,0),(-.0505,.0040),(-.0560,.0056),(-.10,.0060)],'z',14,(math.cos(a+math.pi/6)*.0238,cy+math.sin(a+math.pi/6)*.0238,0)) for a in c]+[slot(math.cos(a+.36)*.0203,cy+math.sin(a+.36)*.0203,z0-.0060,.0016,.0016,.0026) for a in c])
+    g.part('crane').ln([(z1-.0004,.0112),(z1-.0040,.0112),(z1-.0056,.0095)],'nickel',0,cy,n=28).pr([(z1-.0006,.0300),(z1-.0056,.0300),(z1-.0056,cy),(z1-.0006,cy)],.0056,'nickel',.0010,x=-.0050).ln([(z1+.0000,.0044),(-.0874,.0044)],'nickel',-.0100,.0270,n=14)
+    g.part('rod').ln([(z0-.0010,.0076),(z0+.0008,.0076),(z0+.0010,.0066),(z0+.0010,0)],'dark',0,cy,n=6).ln([(z1,.0030),(-.1230,.0030),(-.1236,.0040),(-.1320,.0040),(-.1326,.0030),(-.1326,0)],'dark',0,cy,n=14)
+    g.part('rounds')
+    for a in c: x,q=math.cos(a)*R,cy+math.sin(a)*R; g.add(turned([(z0+.0012,0),(z0+.0012,.0018),(z0+.0014,.0020),(z0+.0018,.0022),(z0+.0018,.0070),(z0+.0012,.0074),(z0+.0002,.0074),(z0-.0002,.0064),(z0-.0300,.0063)],'z',16,(x,q,0)),'brass',0).add(turned([(z0-.0296,.0061),(z0-.0350,.0056),(z0-.0400,.0036),(z0-.0408,0)],'z',14,(x,q,0)),'copper',0)
+    g.part('loader').ln([(z0+.0022,.0080),(z0+.0024,.0190),(z0+.0040,.0200),(z0+.0130,.0200),(z0+.0146,.0186),(z0+.0150,.0090),(z0+.0190,.0084),(z0+.0200,.0118),(z0+.0300,.0118),(z0+.0312,.0100),(z0+.0312,0)],'dark',0,cy,n=36)
+    for i in range(10): a=i*math.pi/5; g.bx((math.cos(a)*.0116,cy+math.sin(a)*.0116,z0+.0250),(.0012,.0012,.0046),'red',.0003)
+    META['revolver']=dict(muzzle=[0,y,-.236],eject=[-.032,.033,-.030],sight=[0,top+.0083,-.222],rear=0,kind='iron',drum=[0,cy,(z0+z1)/2],pivot=[-.0100,.0270],pin=[0,.0420,.0000]); return g
 def smg():
     g=Gun(); y1=B+.022
     g.pr([(.078,B-.020),(.078,y1-.004),(.072,y1),(-.150,y1),(-.150,B-.020)],.0152,'dark',.0022,seg=3,cut=[slot(.014,B+.006,-.052,.008,.0085,.0250)]); g.pr([(.074,B-.018),(.066,.026),(-.018,.026),(-.070,.026),(-.076,.016),(-.128,.016),(-.128,B-.018)],.0140,'poly',.0025,cut=[pill(sx*.0150,.036,-.103,.0014,.0050,.014) for sx in(-1,1)])
@@ -286,7 +321,7 @@ def far(name,g,n=1900): # one light mesh for guns in other soldiers' hands
     from scipy.spatial import cKDTree
     PP,FF,CC=[],[],[]; o=0
     for pn,L in g.parts.items():
-        if pn=='shell': continue
+        if pn in('shell','loader','rod','rounds'): continue
         for V,F,E,m in L:
             sz=V.max(0)-V.min(0)
             if sz.max()<.006 or m in('white',): continue
@@ -303,6 +338,6 @@ def far(name,g,n=1900): # one light mesh for guns in other soldiers' hands
             I.append(j)
     np.savez(f'out/army2/{name}_far.npz',p=np.array(Po),n=np.array(No),c=np.array(Co),i=np.array(I)); print(name,'far',len(I)//3,len(Po))
 if __name__=='__main__':
-    A=dict(pistol=pistol,smg=smg,shotgun=shotgun,rifle=rifle,sniper=sniper,mg=mg,launcher=launcher,bazooka=bazooka,bits=bits)
+    A=dict(pistol=pistol,revolver=revolver,smg=smg,shotgun=shotgun,rifle=rifle,sniper=sniper,mg=mg,launcher=launcher,bazooka=bazooka,bits=bits)
     for n in (sys.argv[1].split(',') if len(sys.argv)>1 else A): finish(n,A[n]())
     p='out/army2/meta.json'; J=json.load(open(p)) if os.path.exists(p) else {}; J.update(META); json.dump(J,open(p,'w'))
