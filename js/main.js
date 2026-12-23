@@ -1,17 +1,17 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=20';
-import { Renderer } from './render.js?v=20';
-import { Plane, COLORS, PLANE_RADIUS, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=20';
-import { FX } from './fx.js?v=20';
-import { Props } from './props.js?v=20';
-import { Nav } from './nav.js?v=20';
+import { buildWorld } from './world.js?v=23';
+import { Renderer } from './render.js?v=23';
+import { Plane, COLORS, PLANE_RADIUS, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=23';
+import { FX } from './fx.js?v=23';
+import { Props } from './props.js?v=23';
+import { Nav } from './nav.js?v=23';
 import { HUD, $ } from './hud.js?v=22';
 import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=22';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=20';
-import { Net, makeCode, cleanCode } from './net.js?v=20';
-import { Sound } from './sound.js?v=20';
-import { lit } from './shaders.js?v=20';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=23';
+import { Net, makeCode, cleanCode } from './net.js?v=23';
+import { Sound } from './sound.js?v=23';
+import { lit } from './shaders.js?v=23';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -356,14 +356,14 @@ function netTick(dt) {
 
 // ---------- camera ----------
 const _cq = new THREE.Quaternion(), _cx = new V3(1, 0, 0), camPos = new V3(5, 2.5, 4), camLook = new V3(), camUp = new V3(0, 1, 0), camAt = new V3(), S = world.S; let expo = 1.4, menuT = 0;
-const show = makePlaneMesh(settings.color, addDyn); show.scale.setScalar(2.1); scene.add(show); const showAt = new V3(-0.55, 1.5, -2.0).multiplyScalar(S); // the plane on the title screen
+const show = makePlaneMesh(settings.color, addDyn); show.scale.setScalar(2.1); scene.add(show); const showAt = new V3(-0.8, 2.2, -1.05).multiplyScalar(S); // the plane on the title screen
 const EXPO = { great: 1.55, hall: 1.9, east: 1.7, play: 1.6, library: 2.6, sun: 0.85 };
 function placeCamera(p, look, up) { camera.position.copy(p); camera.up.copy(up); camera.lookAt(look); }
 function updateCamera(dt) {
   show.visible = !inGame; shake = Math.max(0, shake - dt * (1.2 + shake * 2.2)); shock = Math.max(0, shock - dt * 1.7); flash = Math.max(0, flash - dt * 4.5);
   if (!inGame || !me) { // title: circle slowly round your plane, kept in the open right half of the screen
-    menuT += dt; const a = 2.75 + Math.sin(menuT * 0.12) * 0.55, wide = innerWidth > 720 && innerWidth > innerHeight; show.position.copy(showAt).setY(showAt.y + Math.sin(menuT * 0.8) * 0.03); show.rotation.set(0.08 + Math.sin(menuT * 0.5) * 0.04, 0.45 + Math.sin(menuT * 0.23) * 0.3, -0.30 + Math.sin(menuT * 0.62) * 0.08, 'YXZ'); const ud = show.userData; ud.prop.rotation.z += dt * 30; ud.key.rotation.y += dt * 2; ud.disc.rotation.z -= dt * 9; ud.U.team.value.set(settings.color);
-    _a.set(Math.sin(a) * 0.98, 0.34 + Math.sin(menuT * 0.2) * 0.07, Math.cos(a) * 0.98).add(showAt); _b.subVectors(showAt, _a).cross(UP).normalize(); _c.copy(showAt).addScaledVector(_b, wide ? -0.30 : 0).setY(showAt.y + (wide ? 0.03 : -0.20)); placeCamera(_a, _c, UP); camera.fov = 48; camera.updateProjectionMatrix(); return;
+    menuT += dt; const a = 2.80 + Math.sin(menuT * 0.12) * 0.30, wide = innerWidth > 720 && innerWidth > innerHeight; show.position.copy(showAt).setY(showAt.y + (wide ? 0 : 0.11) + Math.sin(menuT * 0.8) * 0.03); show.rotation.set(0.08 + Math.sin(menuT * 0.5) * 0.04, 0.45 + Math.sin(menuT * 0.23) * 0.3, -0.30 + Math.sin(menuT * 0.62) * 0.08, 'YXZ'); const ud = show.userData; ud.prop.rotation.z += dt * 30; ud.key.rotation.y += dt * 2; ud.disc.rotation.z -= dt * 9; ud.U.team.value.set(settings.color);
+    _a.set(Math.sin(a) * 0.98, 0.17 + Math.sin(menuT * 0.2) * 0.03, Math.cos(a) * 0.98).add(showAt); _b.subVectors(showAt, _a).cross(UP).normalize(); _c.copy(showAt).addScaledVector(_b, wide ? -0.30 : 0).setY(showAt.y + (wide ? 0.03 : -0.10)); placeCamera(_a, _c, UP); camera.fov = wide ? 48 : 62; camera.updateProjectionMatrix(); return;
   }
   const f = me.forward(new V3()), up = new V3(0, 1, 0).applyQuaternion(me.quat); let fov = 70 + (me.speed - 1.2) * 6 + (me.boosting ? 7 : 0);
   if (!me.alive) { // watch the wreck come down

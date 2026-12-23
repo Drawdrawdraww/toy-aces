@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=20';
-import { lodReady, lighter } from './lod.js?v=20';
+import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=23';
+import { lodReady, lighter } from './lod.js?v=23';
 
-const A = 'assets/', VER = '?v=20', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const A = 'assets/', VER = '?v=23', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const loadGLB = url => gltf.loadAsync(A + url + VER);
 export const loadJSON = async url => (await fetch(A + url + VER)).json();
 const texCache = new Map(); let maxAniso = 4, texScale = 1;
@@ -50,7 +50,7 @@ export async function buildWorld(scene, renderer, Q, progress) {
 
   // ---------- materials ----------
   const lms = {}; await Promise.all(Object.keys(J.lm).map(r => tick(loadTex(`house/lm_${r}`, { repeat: false, full: r === 'great' }).then(t => { t.channel = 1; t.anisotropy = 1; lms[r] = t; }))));
-  const texFor = (m, key, srgb) => m[key] ? tick(loadTex('tex/' + m[key], { srgb, flip: !m.gltf })) : null;
+  const texFor = (m, key, srgb) => m[key] ? tick(loadTex('tex/' + m[key], { srgb, flip: !m.gltf, full: !!m.full })) : null;
   const tw = (t, tr, m) => { if (!t) return null; t = t.clone(); if (tr) { t.repeat.set(tr[0], tr[1]); t.offset.set(tr[2], tr[3]); t.rotation = tr[4]; } return t; };
   const matInfo = J.mats, nodes = []; glb.scene.updateMatrixWorld(true); glb.scene.traverse(o => { if (o.isMesh) nodes.push(o); });
   const sets = {}; await Promise.all(Object.entries(matInfo).map(async ([n, m]) => { const [c, nr, rt, mr, et] = await Promise.all([texFor(m, 'c', true), texFor(m, 'n', false), texFor(m, 'rt', false), texFor(m, 'mr', false), texFor(m, 'et', true)]); sets[n] = { c, n: nr, rt, mr, et }; }));
@@ -61,7 +61,7 @@ export async function buildWorld(scene, renderer, Q, progress) {
     const p = { color: m.f ? new THREE.Color().setRGB(...m.f) : new THREE.Color(m.tint || '#ffffff'), roughness: m.r ?? 0.6, metalness: m.m ?? 0, side: m.double ? THREE.DoubleSide : THREE.FrontSide };
     const mat = new Cls(p); mat.map = tw(t.c, m.ct); if (t.n && Q !== 'low') { mat.normalMap = tw(t.n, m.nt); const s = (m.ns ?? 1); mat.normalScale.set(s, s); }
     if (t.rt) { mat.roughnessMap = t.rt; mat.roughness = m.rk ?? 1; } if (t.mr) { mat.roughnessMap = mat.metalnessMap = tw(t.mr, m.mt); }
-    if (m.at) { mat.alphaTest = m.at; }
+    if (m.at) { mat.alphaTest = m.at; } if (m.env) mat.envMapIntensity = m.env;
     if (m.sheen && Q === 'high') { mat.sheen = 1; mat.sheenColor = new THREE.Color().setRGB(...m.sheen.slice(0, 3)); mat.sheenRoughness = m.sheen[3]; mat.specularIntensity = 0.45; }
     if (m.emi) { mat.emissive = new THREE.Color(m.emc); mat.emissiveIntensity = m.emi * (name === 'shade' ? 1.1 : 1); } if (t.et) { mat.emissive = new THREE.Color('#ffffff'); mat.emissiveMap = t.et; mat.emissiveIntensity = 1.2; }
     if (kind === 'lm') { mat.lightMap = lms[room]; mat.lightMapIntensity = J.lm[room]; }

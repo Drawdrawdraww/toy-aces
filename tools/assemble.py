@@ -27,7 +27,7 @@ for room,Sz in scene.LM.items():
         med=cv2.medianBlur(a.astype(np.float32),5); a=np.minimum(a,med*3+.05); a=spread(a,m,10); a=denoise(a); a=spread(a,cv2.dilate(m.astype(np.uint8),np.ones((3,3)))>0,4)
     r=float(np.percentile(a.max(2),99.95))*1.05; rng[room]=round(r,4); e=np.clip(a/r,0,1); e=np.where(e<=.0031308,e*12.92,1.055*e**(1/2.4)-.055); e=e+(np.random.RandomState(1).rand(*e.shape[:2],1)-.5)/255
     cv2.imwrite(O+f'lm_{room}.webp',np.clip(e[::-1,:,::-1]*255+.5,0,255).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,93]); print(room,'range',rng[room],'mean',a.mean().round(3))
-VR=6.0
+VR=6.0; PORTRAIT=float(os.environ.get('PORTRAIT','.8'))
 for (room,mat),(p,n,uv,l,t) in G['lm'].items(): nodes.append((f'{room}|lm|{mat}',dict(POSITION=p*S,NORMAL=n,TEXCOORD_0=uv,TEXCOORD_1=l),t,None))
 vl={r:[load(f'vl_{r}_{q}') for q in('sun','sky')] for r in scene.LM}
 from scipy.spatial import cKDTree
@@ -50,6 +50,8 @@ for room in scene.LM:
     for q in keys: m_=len(G['vl'][q][0]); light[q]=C_[o_:o_+m_]; o_+=m_
 for (room,mat),(p,n,uv,t) in G['vl'].items():
     c=light[(room,mat)]
+    if mat=='portrait': # the picture light on the canvas: even and close to neutral, so the face and its colours stay true
+        v=(p[:,1]-p[:,1].min())/np.ptp(p[:,1]); c=PORTRAIT*(.88+.24*v)[:,None]*np.array([1.03,1.0,.955])
     e=(np.sqrt(np.clip(c/VR,0,1))*255+.5).astype(np.uint8); nodes.append((f'{room}|vl|{mat}',dict(POSITION=p*S,NORMAL=n,TEXCOORD_0=uv,COLOR_0=np.concatenate([e,np.full((len(e),1),255,np.uint8)],1)),t,None))
 uvt={} # texture coordinates are stored 0..1 per mesh and stretched back when the level loads
 for i,(n,a,t,_) in enumerate(nodes): u=a['TEXCOORD_0']; lo=u.min(0); r=np.maximum(u.max(0)-lo,1e-6); a['TEXCOORD_0']=np.clip((u-lo)/r,0,1); uvt[n]=[round(float(v),5) for v in(*r,*lo)]
@@ -64,7 +66,7 @@ if ps:
     A=a.mean(3); B=[(a[...,2*i,:]-a[...,2*i+1,:])/2 for i in range(3)]; vol=np.stack([A,*B],0) # 4 volumes, z,y,x,3
 else: vol=np.zeros((4,DIM[2],DIM[1],DIM[0],3)); vol[0]+=.35
 np.concatenate([vol,np.ones(vol.shape[:-1]+(1,))],-1).astype(np.float16).tofile(O+'probes.bin')
-used={n[0].split('|')[2] for n in nodes}; keep=('c','tint','f','n','ns','r','rt','rk','mr','m','tile','floor','surf','ghost','double','emi','emc','glass','at','sheen','ct','mt','nt','gltf','et')
+used={n[0].split('|')[2] for n in nodes}; keep=('c','tint','f','n','ns','r','rt','rk','mr','m','tile','floor','surf','full','env','ghost','double','emi','emc','glass','at','sheen','ct','mt','nt','gltf','et')
 J=dict(S=S,uvt=uvt,vr=VR,lm=rng,mats={m:{k:v for k,v in mats[m].items() if k in keep and v is not None} for m in used},rooms=h.ROOMS,doors=h.DOORS,win=[w[:6] for w in h.WIN],props=h.PROPS,spawn=h.SPAWN,nodes=h.NODES,pick=h.PICK,fix=h.FIX,lamps=[[round(v,3) for v in l[:3]] for l in h.LAMPS],probe=dict(dim=DIM,o=[-8,0,-5.5],st=.5),sun=dict(dir=[-6,9,-17],i=scene.SUN,c=scene.SUNC))
 json.dump(J,open(O+'house.json','w'),separators=(',',':'),default=float)
 need={d[k] for m,d in J['mats'].items() for k in('c','n','rt','mr','et') if k in d}; os.makedirs('out/assets/tex',exist_ok=True)
