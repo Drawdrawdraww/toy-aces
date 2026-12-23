@@ -10,11 +10,48 @@ Tiny die-cast warbirds dogfight through a sunlit house, smashing the good china 
 
 Open the link above, then:
 
-- **Fly against bots** starts at once, with no one else needed.
+- Pick a match, how good the bots are, and a plane. **Fly against bots** starts at once, with no one else needed.
 - **Host a match for friends** opens a room with a 5-letter code. Tap **Share link** (or Copy) and send it, or just tell them the code. Keep your tab open, because the match runs from your device.
-- Friends who open the link go straight into the match (first-timers tap Join once). Online matches have no bots.
+- Friends who open the link go straight into the match (first-timers tap Join once). The host picks the kind of match. Online free-for-all has no bots, red vs blue fills empty seats with them, and survival is everyone against the raiders.
 - **Phones and tablets:** the game goes full screen and sideways from your first tap (you can switch that off in Settings). iPhones only allow it from the home screen: tap Share, then Add to Home Screen, and open Toy Aces from there.
 - The host can add or remove bots in practice from the Scores panel.
+
+## Matches
+
+- **Free-for-all:** first to 15 kills wins. Whoever leads wears a gold crown that everyone can see, and every change of leader makes the front page of The Daily Propeller.
+- **Teams:** red against blue, first side to 25 kills. Bots fill the empty seats, at least three a side.
+- **Survival:** waves of raiders that keep growing, with a boss plane every fifth wave. You share 3 spare planes, plus one for each extra friend. Every third wave and every boss gives one back. Your best run is kept on your device.
+- **Bots:** Easy, Normal or Ace. Aces lead their shots, dodge rockets and use power-ups well.
+- **Results:** kills, deaths, best run and things smashed, plus a few awards. Online, the next match starts by itself after 25 seconds.
+
+## Planes
+
+| | Speed | Turning | Hull | Guns |
+| --- | --- | --- | --- | --- |
+| **Racer** | fastest | tightest | thin | light |
+| **Fighter** | middle | middle | middle | middle |
+| **Bomber** | slow | wide | thick | heavy |
+
+The bomber also takes off with 2 mines.
+
+You can change plane in the pause menu. The new one arrives the next time you take off.
+
+## Power-ups
+
+Fly through a teal parcel to get one, then press **G** or the middle mouse button (on a phone, tap the parcel button).
+
+- **Flares** fool every rocket that is chasing you.
+- **Mines** drop behind you and wait. Yours blink green, everyone else's blink red. You can shoot them from a distance.
+- **Shield** stops everything for 5 seconds.
+- **Shrink ray** makes you tiny and hard to hit for 8 seconds.
+
+## Marmalade
+
+The cat walks the house, naps on the furniture and swats planes that pass too low or too close to her table. You get a warning when she has seen you. Bullets don't hurt her, but keep shooting and she comes after you.
+
+## Kill replay
+
+When you're shot down, you see the last few seconds again from the other side. Space, a click or a tap skips it, and you can turn it off in Settings.
 
 ## The house
 
@@ -31,7 +68,7 @@ About 200 things break: vases, plates, bottles, glasses, books, clocks, radios (
 - **Rockets:** 3 kills in a row earn 2, then 1 more for each extra kill in the streak (up to 3). You lose them when you go down. Lock on first and the rocket chases; without a lock it flies straight. A chasing rocket is faster than you, even with boost, and follows early turns, so wait until it's close, then boost and turn hard. You can also duck behind furniture and let it crash. Rockets clear whole shelves.
 - **Auto lock-on** (on by default): keep a plane inside the big circle for a moment and it locks on. While locked, your guns swivel up to about 25 degrees to hit where that plane is going, within 6 metres.
 - **Flight assist** (on by default): the wings and nose level out when you let go, the plane steers clear of walls you're about to hit, and touching furniture bumps you off with a little damage instead of a crash.
-- **Settings:** graphics (High, Medium, Low), flight assist, auto lock-on, invert pitch, sound, music.
+- **Settings:** graphics (High, Medium, Low), flight assist, auto lock-on, kill replay, invert pitch, sound, music.
 
 ## Graphics settings
 
@@ -61,6 +98,10 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 - `js/props.js`: breakable things and physics
 - `js/fx.js`: smoke, fire, sparks, tracers and bullet marks
 - `js/sound.js`, `js/soundbank.js`: 3D audio mixer, and every sound, synthesized
+- `js/match.js`: kinds of match, scoring, waves, the crown, the newspaper and results
+- `js/powers.js`: flares, mines, shield and shrink ray
+- `js/cat.js`: Marmalade: her body, poses, fur, and how she finds her way
+- `js/replay.js`: records the last seconds and plays them back
 - `js/nav.js`: how bots find their way round the house
 - `js/touch.js`: phone controls and full screen
 - `js/hud.js`, `js/cockpit.js`, `js/net.js`: HUD, cockpit view, PeerJS rooms
