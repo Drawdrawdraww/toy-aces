@@ -2,20 +2,20 @@
 // come back as a plane that hunts the rest. The match ends when a third soldier earns his wings.
 // Alone against bots, or with friends in the bots' places (squad.js).
 import * as THREE from 'three';
-import { Field } from './field.js?v=35';
-import { Barracks, TALL, K } from './troops.js?v=35';
-import { segSeg } from './ragdoll.js?v=35';
-import { Hands } from './viewmodel.js?v=35';
-import { GUNS, RL, GLOW, RAD as DEG } from './guns.js?v=35';
-import { Debris, Flash, glass } from './debris.js?v=35';
-import { Fire } from './fire.js?v=35';
-import { Goo } from './goo.js?v=35';
-import { Playback } from './playback.js?v=35';
-import { Squad } from './squad.js?v=35';
-import { $ } from './hud.js?v=35';
-import { LEVELS, MOST } from './match.js?v=35';
-import { Hold } from './hold.js?v=35';
-import { U } from './shaders.js?v=35';
+import { Field } from './field.js?v=36';
+import { Barracks, TALL, K } from './troops.js?v=36';
+import { segSeg } from './ragdoll.js?v=36';
+import { Hands } from './viewmodel.js?v=36';
+import { GUNS, RL, GLOW, RAD as DEG } from './guns.js?v=36';
+import { Debris, Flash, glass } from './debris.js?v=36';
+import { Fire } from './fire.js?v=36';
+import { Goo } from './goo.js?v=36';
+import { Playback } from './playback.js?v=36';
+import { Squad } from './squad.js?v=36';
+import { $ } from './hud.js?v=36';
+import { LEVELS, MOST } from './match.js?v=36';
+import { Hold } from './hold.js?v=36';
+import { U } from './shaders.js?v=36';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0);
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _g = new V3(), _dir = new V3(), _p0 = new V3();
@@ -61,7 +61,7 @@ export class Army {
   begin(state = null) {
     const G = this.G, lv = this.level = state ? clamp(state.lv | 0, 0, 2) : LEVELS[G.settings.level].x; this.play.clear(); this.play.rec = false; this.seen = false; for (const b of this.bodies) this.kit.put(b.troop); this.bodies = []; this.debris.clear(); this.blaze.clear(); this.goo.clear(); this.tread?.clear(); this.field.forts.reset(); for (const s of this.shots) s.mesh?.removeFromParent(); for (const m of this.men) { if (m.troop) this.kit.put(m.troop); if (m.plane && m.plane !== this.pilot) G.dropPlane(m.plane.id); } this.men = []; this.shots.length = 0; this.places = []; this.over = false; this.leadId = null; this.t = 0; this.first = true; this.multi = 0; this.multiT = -9; this.nemesis = null; this.slow = 0; this.rising = null; this.toyed = false; this.pilot.alive = false; this.pilot.respawnAt = Infinity; this.pilot.mesh.visible = false; G.resetMine(); G.hud.papers = []; $('results').classList.add('hidden'); document.body.classList.remove('at-results');
     const hold = state ? !!state.hold : G.settings.mode === 'hold'; if (hold) this.holder ||= new Hold(this); this.hold = hold ? this.holder : null; this.holder?.show(hold); this.hold?.reset(); if (state?.hold) this.hold.hear(state.hold);
-    if (state) for (const [id, name, color, bot, ...r] of state.men.slice(0, 12)) { const me = id === G.me.id, m = new Man(id, String(name).slice(0, 14), me ? G.settings.color : /^#[0-9a-f]{6}$/i.test(color) ? color : '#4a7a33', !!bot); Object.assign(m, { pup: !me, step: r[0] | 0, kills: r[1] | 0, deaths: r[2] | 0, run: r[3] | 0, best: r[4] | 0, place: r[5] | 0, pid: r[6] || null, lf: r[13] | 0, gone: !!r[14], team: hold ? clamp(r[15] | 0, 0, 2) : 0, flagT: r[16] | 0, seen0: r }); if (me) this.me = m; this.men.push(m); }
+    if (state) for (const [id, name, color, bot, ...r] of state.men.slice(0, 12)) { const me = id === G.me.id, m = new Man(id, String(name).slice(0, 14), me && !hold ? G.settings.color : /^#[0-9a-f]{6}$/i.test(color) ? color : '#4a7a33', !!bot); Object.assign(m, { pup: !me, step: r[0] | 0, kills: r[1] | 0, deaths: r[2] | 0, run: r[3] | 0, best: r[4] | 0, place: r[5] | 0, pid: r[6] || null, lf: r[13] | 0, gone: !!r[14], team: hold ? clamp(r[15] | 0, 0, 2) : 0, flagT: r[16] | 0, seen0: r }); if (me) this.me = m; this.men.push(m); }
     else { this.me = new Man(G.me.id, G.settings.name, G.settings.color, false); this.men.push(this.me); for (const [id, g] of this.link?.guests || []) { const m = new Man(id, g.name, g.color, false); m.pup = true; this.men.push(m); } if (hold) { this.me.team = 1; for (const m of this.men) if (!m.team) m.team = this.hold.sideFor(); const n = this.hold.want(); for (const t of [1, 2]) for (let i = 0; i < n[t - 1]; i++) { const m = new Man('man' + this.men.length, this.nameFor(), '#888888', true); m.team = t; m.lv = LV[lv]; this.men.push(m); } this.men.forEach((m, i) => { m.color = this.hold.paint(m.team, i); }); } const people = this.men.map(m => new THREE.Color(m.color)), dist = c => { const q = new THREE.Color(c); return Math.min(...people.map(p => Math.hypot(q.r - p.r, q.g - p.g, q.b - p.b))); }, cols = [...PLASTIC].sort((a, b) => dist(b) - dist(a)); for (let i = 0, n = hold ? 0 : this.want(); i < n; i++) { const m = new Man('man' + i, NAMES[i], cols[i], true); m.lv = LV[lv]; this.men.push(m); } }
     this.arm.color.copy(this.kit.dyed(this.me.color)); this.need = state ? clamp(state.need | 0, 1, WINNERS) : this.toWin(); for (const m of this.men) { m.troop = this.kit.get(m.color); G.scene.add(m.troop.root); m.troop.root.visible = false; }
     if (state) { for (const m of this.men) { const r = m.seen0; if (r[7]) { this.put(m, new V3(r[8] / 1e4, r[9] / 1e4, r[10] / 1e4)); m.yaw = r[11] / 1e3; m.hp = r[12]; } else { m.alive = false; m.back = 1e9; } } this.places = (state.pl || []).map(i => this.men[i]).filter(Boolean); this.t = +state.at || 0; if (state.forts?.length) this.field.forts.adopt(state.forts); if (!this.me.alive) { this.me.how = 'You join the fight in a moment'; this.me.back = this.t + 1; } } else for (const m of this.men) this.spawn(m, true); this.link?.begun();
@@ -281,7 +281,7 @@ export class Army {
   pop(m, dir, k = 1) { const t = m.troop, h = t.helmet; if (m.lid) return; m.lid = true; h.visible = false; t.bare = true; t.root.updateMatrixWorld(true); const q = h.getWorldQuaternion(new THREE.Quaternion()), at = h.localToWorld(new V3(0, 0.17, 0)); this.debris.drop(this.kit.geo.helmetC, t.mat, at, q, m.vel.clone().addScaledVector(dir, rnd(0.25, 0.5) * k).add(_a.set(rnd(-0.1, 0.1), rnd(0.35, 0.6) * k, rnd(-0.1, 0.1))), new V3(rnd(-18, 18), rnd(-10, 10), rnd(-18, 18)), 0.0046, { snd: 'helmet', vol: 0.8, life: 20 }); }
   // down he goes
   fell(m, by, how) {
-    if (this.guest && !how.net) return; const G = this.G, own = this.get(by), kp = own ? own.plane : G.planes.get(by), k = own || (kp && this.men.find(q => q.plane === kp)), t = m.troop, dir = how.dir.clone().normalize(), g = how.g, head = how.zone === 2, fall_ = Math.min(1.5, 0.14 + (how.n > 1 ? how.n * 0.078 : (g?.dmg || 40) * 0.0036)); m.alive = false; if (!this.guest) { m.deaths++; m.run = 0; } m.back = this.t + (this.hold ? (m.bot ? rnd(3.8, 5.2) : 4.2) : m.bot ? rnd(2.0, 3.2) : 2.3); m.rel = null; m.flow = 0; this.link?.fell(m, by, how);
+    if (this.guest && !how.net) return; const G = this.G, own = this.get(by), kp = own ? own.plane : G.planes.get(by), k = own || (kp && this.men.find(q => q.plane === kp)), t = m.troop, dir = how.dir.clone().normalize(), g = how.g, head = how.zone === 2, fall_ = Math.min(1.5, 0.14 + (how.n > 1 ? how.n * 0.078 : (g?.dmg || 40) * 0.0036)); m.alive = false; if (!this.guest) { m.deaths++; m.run = 0; } m.back = this.t + (this.hold ? this.hold.rest(m) : m.bot ? rnd(2.0, 3.2) : 2.3); m.rel = null; m.flow = 0; this.link?.fell(m, by, how);
     if (m === this.me) { t.root.visible = true; t.update(0.001, { feet: m.feet, vel: m.vel, yaw: m.yaw, pitch: m.pitch, crouch: m.crouch > 0.5, air: !m.ground, reload: 0 }, G.camera.position); }
     const rag = t.fall(this.field, m.vel), b = { troop: t, rag, t: 0, color: m.color, m }; this.bodies.push(b); m.body = b; m.troop = this.kit.get(m.color); m.troop.root.visible = false; G.scene.add(m.troop.root); if (this.bodies.length > this.maxBodies) this.bodies[0].t = Math.max(this.bodies[0].t, 13); const old = m.troop; m.troop = t; b.fire = how.fire ? 1 : m.burn || 0; if (how.fire) this.pop(m, UP, 0.45); else if (head && Math.random() < 0.85) this.pop(m, dir, 1.1); else if (Math.random() < 0.35) this.pop(m, UP, 0.7); m.troop = old; m.lid = false;
     // the way he goes down depends on it too

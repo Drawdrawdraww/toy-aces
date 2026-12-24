@@ -2,8 +2,8 @@
 // soldier and judges his own shots, so what you see in your sights is what you hit. Thirty times a second everybody says where they are
 // and what happened; the others show it a blink later, smoothly and in the right order.
 import * as THREE from 'three';
-import { GUNS } from './guns.js?v=35';
-import { MOST } from './match.js?v=35';
+import { GUNS } from './guns.js?v=36';
+import { MOST } from './match.js?v=36';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = new V3(0, 1, 0), RATE = 1 / 30, PLACES = MOST;
 const BONES = ['chest', 'head', 'spine', 'pelvis', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR', 'ftL', 'ftR', 'haL', 'haR'], F = { alive: 1, ground: 2, crouch: 4, dash: 8, inv: 16, flow: 32, ready: 64, slide: 128, plane: 256 };
 const clock = () => performance.now() / 1000, I = (v, k) => Math.round(v * k), turn = d => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2, num = a => Array.isArray(a) && a.every(v => typeof v !== 'number' || Number.isFinite(v));

@@ -438,3 +438,4 @@ body.touch.hold.on-foot #other-gun{justify-content:flex-start;margin:5px 0 0;fon
 body.touch #kits{bottom:calc(var(--sb,0px) + 12px);left:calc(var(--sl) + 12px);right:calc(var(--sr) + var(--u)*250);transform:none;pointer-events:auto}body.touch #kits .row{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}body.touch #kits p{font-size:16px}body.touch #kits button{padding:5px 9px 6px}body.touch #kits button b{font-size:16px}body.touch #kits button small{font-size:12px}body.touch #kits button span{height:19px}body.touch #kits button i{height:16px;max-width:58px}
 body.at-results #holdbar,body.replaying #holdbar{visibility:hidden}
 body.touch.hold.on-foot #medal{top:calc(var(--st) + 68px);font-size:27px}body.touch.hold.on-foot #center-msg{bottom:auto;top:calc(var(--st) + 100px);font-size:19px}
+body.hold.on-foot #kitbox{z-index:4}

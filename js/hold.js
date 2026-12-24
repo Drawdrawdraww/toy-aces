@@ -3,22 +3,22 @@
 // is more hole than wall, the flag moves to another. Everybody picks a kit of two guns before he goes in.
 // The host works out who is inside and who scores; friends are told, and show the same flag.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=35';
-import { GUNS } from './guns.js?v=35';
-import { $ } from './hud.js?v=35';
-import { seats, side } from './match.js?v=35';
+import { lit } from './shaders.js?v=36';
+import { GUNS } from './guns.js?v=36';
+import { $ } from './hud.js?v=36';
+import { seats, side } from './match.js?v=36';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)];
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), M = 0.096 / 1.94; // a soldier's metre
 export const GOAL = 150, SIDES = [null, { name: 'Red', hex: '#e2412f', ink: '#ff7566', plastic: [0.008, 0.95, 0.42] }, { name: 'Blue', hex: '#2f7fd6', ink: '#74b4ff', plastic: [0.600, 0.86, 0.43] }];
-const IDX = Object.fromEntries(GUNS.map((g, i) => [g.k, i])), ROCKETS = 4, REST = 4.2; // rockets in one life; seconds before you are back
+const IDX = Object.fromEntries(GUNS.map((g, i) => [g.k, i])), ROCKETS = 4; // rockets in one life
 export const KITS = [
   { k: 'assault', name: 'Assault', line: 'Quick, and deadly indoors', guns: ['tommy', 'shotgun'], fast: 1.10 },
   { k: 'rifleman', name: 'Rifleman', line: 'Good at every distance', guns: ['rifle', 'revolver'] },
   { k: 'sniper', name: 'Sniper', line: 'One shot from far away', guns: ['sniper', 'pistol'] },
-  { k: 'heavy', name: 'Heavy', line: 'Slow. Four rockets open walls', guns: ['mg', 'bazooka'], fast: 0.97 }];
-// the houses, as tools/field_build.js lays them out: name, middle, turn, width, depth (metres)
-const HOUSES = [['the Keep', -4.2, 11.2, 0, 0.42, 0.32], ['the Gatehouse', -5.27, 10.16, 0.12, 0.30, 0.25], ['the Ruin', -3.13, 10.13, -0.18, 0.30, 0.26], ['the Storehouse', -5.25, 12.18, -0.1, 0.27, 0.30], ['the Barracks', -3.10, 12.22, 0.2, 0.32, 0.26]];
+  { k: 'heavy', name: 'Heavy', line: 'Four rockets, for the walls', guns: ['mg', 'bazooka'], fast: 0.97 }];
+// the houses, as tools/field_build.js lays them out: name, middle, turn, width, depth (metres). The last number evens out the doors: how many steps further the west end has to walk than the east
+const HOUSES = [['the Keep', -4.2, 11.2, 0, 0.42, 0.32, 5], ['the Gatehouse', -5.27, 10.16, 0.12, 0.30, 0.25, -4], ['the Ruin', -3.13, 10.13, -0.18, 0.30, 0.26, 5], ['the Storehouse', -5.25, 12.18, -0.1, 0.27, 0.30, -6], ['the Barracks', -3.10, 12.22, 0.2, 0.32, 0.26, 6]];
 const EDGE = 0.040, RUG = 0.0125, cap = t => t[0].toUpperCase() + t.slice(1);
 const NEWS = {
   mine: ['{t} takes {h}', '{h} is ours', '{t} raises its flag'], mineS: ['Neighbours complain about the singing', 'New curtains already ordered', 'Previous owners “only popped out for a minute”', 'Door policy to be “strict”'],
@@ -29,13 +29,13 @@ const say = (t, o) => cap(t.replace(/\{(\w)\}/g, (_, k) => o[k]));
 
 class House {
   constructor(F, i) {
-    const [name, x, z, ry, w, d] = HOUSES[i], S = this.S = F.S; Object.assign(this, { i, name, ry, w: w * S, d: d * S, c: new V3(x * S, 0, z * S), cs: Math.cos(ry), sn: Math.sin(ry) }); this.top = 0.40 * S;
+    const [name, x, z, ry, w, d, odds] = HOUSES[i], S = this.S = F.S; Object.assign(this, { i, name, ry, w: w * S, d: d * S, c: new V3(x * S, 0, z * S), cs: Math.cos(ry), sn: Math.sin(ry) }); this.top = 0.40 * S;
     this.P = F.forts.P.filter(p => p.k < 2 && p.c0.y < 0.26 * S && this.within(p.c0, 0.012 * S)); this.all = this.P.reduce((a, p) => a + p.m, 0);
     // where one can stand in there, and how far every other place is from it on foot
     const N = F.N; this.in = []; for (let k = 0; k < N.n; k++) { F.pos(k, _a); if (this.within(_a, -0.004 * S) && _a.y < 0.2 * S) this.in.push(k); }
     const far = this.far = new Uint16Array(N.n).fill(65535), Q = new Int32Array(N.n); let a = 0, b = 0; for (const k of this.in) if (N.Y[k] < 700 && !N.sh[k]) { far[k] = 0; Q[b++] = k; } while (a < b) { const k = Q[a++]; for (let d = 0; d < 8; d++) { const m = F.step_(k, d); if (m >= 0 && far[m] === 65535) { far[m] = far[k] + 1; Q[b++] = m; } } }
-    // each side comes from its own end of the room, the same walk away
-    this.base = [null, [], []]; for (let k = 0; k < N.n; k++) if (far[k] >= 66 && far[k] <= 90 && N.Y[k] < 620 && N.m[k] === 255 && !N.dear?.[k]) { F.pos(k, _a).sub(this.c); const c = _a.x / Math.hypot(_a.x, _a.z); if (Math.abs(c) > 0.55) this.base[c < 0 ? 1 : 2].push(k); }
+    // each side comes from its own end of the room, about the same walk away
+    this.base = [null, [], []]; for (let k = 0; k < N.n; k++) if (far[k] >= 56 && far[k] <= 100 && N.Y[k] < 620 && N.m[k] === 255 && !N.dear?.[k]) { F.pos(k, _a).sub(this.c); const c = _a.x / Math.hypot(_a.x, _a.z), f = far[k] - 66 + (c < 0 ? -odds : odds) / 2; if (Math.abs(c) > 0.55 && f >= 0 && f <= 24) this.base[c < 0 ? 1 : 2].push(k); }
   }
   local(p, o) { const x = p.x - this.c.x, z = p.z - this.c.z; return o.set(x * this.cs - z * this.sn, p.y, x * this.sn + z * this.cs); }
   within(p, m) { this.local(p, _d); return Math.abs(_d.x) < this.w / 2 + m && Math.abs(_d.z) < this.d / 2 + m; }
@@ -48,7 +48,7 @@ export class Hold {
   constructor(A) {
     this.A = A; this.G = A.G; const F = A.field, S = this.S = F.S; this.H = HOUSES.map((_, i) => new House(F, i)); this.site = this.H[0]; this.root = new THREE.Group(); this.root.visible = false; this.G.scene.add(this.root); this.build(S); this.mates = []; this.menu(); this.kit = clamp(this.G.store.get('kit', 1) | 0, 0, 3); this.reset();
   }
-  reset() { this.v = 0; this.owner = 0; this.who = 0; this.n = [0, 0, 0]; this.score = [0, 0, 0]; this.here = 0; this.leaving = 0; this.next = null; this.used = new Set(); this.ruinT = 0; this.told = { owner: 0, near: 0, leaving: 0, who: 0 }; this.win = 0; this.open = this.picked = false; this.t = 0; this.pop = 0; this.low = 1; this.put(this.H[0], true); }
+  reset() { this.v = 0; this.owner = 0; this.who = 0; this.n = [0, 0, 0]; this.score = [0, 0, 0]; this.here = 0; this.leaving = 0; this.next = null; this.used = new Set(); this.ruinT = 0; this.told = { owner: 0, near: 0, leaving: 0, who: 0 }; this.win = 0; this.open = this.picked = false; this.t = 0; this.pop = 0; this.low = 1; this.flip = Math.random() < 0.5; this.put(this.H[0], true); }
   show(on) { this.root.visible = on; document.body.classList.toggle('hold', on); if (!on) { $('kits').classList.add('hidden'); $('flag-mark').style.display = 'none'; for (const m of this.mates) m.style.display = 'none'; } }
 
   // ---------- who plays for whom ----------
@@ -72,9 +72,11 @@ export class Hold {
   choose(m) { const L = [3, 4, 1.5, 1.6]; for (const o of this.A.men) if (o !== m && o.team === m.team && !o.gone && o.kit !== undefined) L[o.kit] *= 0.52; if (this.site.left() > 0.8 && this.owner === 3 - m.team) L[3] *= 1.8; let r = Math.random() * L.reduce((a, b) => a + b); for (let i = 0; i < 4; i++) if ((r -= L[i]) <= 0) return i; return 1; }
 
   // ---------- the host's arithmetic ----------
+  // how long until he is back: the side that is behind returns a little sooner, the side in front a little later
+  rest(m) { return 4.2 + clamp((this.score[m.team] - this.score[3 - m.team]) / 60, -1, 1) * 1.1 + (m.bot ? rnd(-0.4, 0.8) : 0); }
   // back on your feet at your own end, out of sight if possible
   place(m) {
-    const A = this.A, F = A.field, L = this.site.base[m.team], N = F.N; let best = -1, bs = -1e9; for (let i = 0; i < 30; i++) { const k = pick(L); if (k === undefined || N.sh[k]) continue; const p = F.pos(k, _a); if (A.onRails(p)) continue; let s = Math.random() * 0.5; for (const o of A.men) if (o !== m && o.alive) { const d = o.pos.distanceTo(p); if (o.team === m.team) { if (d < 0.12) s -= 3; } else s += Math.min(0, d - 2.2) * 1.5 - (d < 3 && F.clear(_b.copy(p).setY(p.y + 0.07), o.look(_c)) ? 1.2 : 0); } if (s > bs) { bs = s; best = k; } } return best;
+    const A = this.A, F = A.field, L = this.site.base[this.flip ? 3 - m.team : m.team], N = F.N; let best = -1, bs = -1e9; for (let i = 0; i < 30; i++) { const k = pick(L); if (k === undefined || N.sh[k]) continue; const p = F.pos(k, _a); if (A.onRails(p)) continue; let s = Math.random() * 0.5; for (const o of A.men) if (o !== m && o.alive) { const d = o.pos.distanceTo(p); if (o.team === m.team) { if (d < 0.12) s -= 3; } else s += Math.min(0, d - 2.2) * 1.5 - (d < 3 && F.clear(_b.copy(p).setY(p.y + 0.07), o.look(_c)) ? 1.2 : 0); } if (s > bs) { bs = s; best = k; } } return best;
   }
   rule(dt) {
     const A = this.A, s = this.site, n = this.n = [0, 0, 0]; this.here += dt; for (const m of A.men) { m.inside = m.alive && s.holds(m.feet); if (m.inside) { n[m.team]++; m.flagT = (m.flagT || 0) + dt; } }
@@ -84,7 +86,7 @@ export class Hold {
   }
   // the next house: one that has not had the flag yet, or else whichever stands best
   another() { const L = this.H.filter(h => h !== this.site), F = L.filter(h => !this.used.has(h.i) && h.left() > 0.62); return F.length ? pick(F) : L.sort((a, b) => b.left() - a.left())[0]; }
-  move(h) { this.v = 0; this.owner = 0; this.put(h); }
+  move(h) { this.v = 0; this.owner = 0; this.flip = !this.flip; this.put(h); } // and the sides change ends, so neither keeps the better door
   // stand the flag up somewhere
   put(h, quiet = false) { this.site = h; this.here = 0; this.used.add(h.i); this.low = Math.min(0.36, h.left() * 0.5); this.next = null; this.leaving = 0; this.pop = quiet ? 1 : 0; this.wool.geometry = this.ring(h); this.pole.position.copy(h.c).setY(RUG * this.S); if (!quiet) for (let i = 0; i < 26; i++) this.G.fx.part(0, _a.copy(h.c).setY(0.24 * this.S), _b.set(rnd(-1, 1), rnd(0, 1.2), rnd(-1, 1)).multiplyScalar(0.22), rnd(0.012, 0.022), rnd(0.8, 1.6), { grow: 3, col: '#d8cbb2', a: 0.35, drag: 2.5 }); }
 
