@@ -1,9 +1,9 @@
 // Everything small that a firefight throws about: spent cases, chips of plastic, helmets, dropped guns and empty magazines.
 // It bounces, comes to rest and stays for a while.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=37';
-import { PAINT } from './kit.js?v=37';
-import { K } from './troops.js?v=37';
+import { lit } from './shaders.js?v=38';
+import { PAINT } from './kit.js?v=38';
+import { K } from './troops.js?v=38';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, rnd = (a, b) => a + Math.random() * (b - a), _a = new V3(), _b = new V3(), _q = new Q4(), _m = new THREE.Matrix4(), _s = new V3(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), GRAV = 2.6;
 // a splinter: a squashed, uneven crystal
 function shard(seed) { let s = seed; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, M = new Map(); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(); if (!M.has(k)) M.set(k, 0.55 + r() * 0.75); const f = M.get(k); p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.34, p.getZ(i) * f * 0.72); } g.computeVertexNormals(); return g; }

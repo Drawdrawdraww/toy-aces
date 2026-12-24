@@ -1,6 +1,6 @@
 // Frame pipeline: sun shadows → floor mirror → scene (HDR) → light shafts → bloom → lens and film look.
 import * as THREE from 'three';
-import { U, dynRoom } from './shaders.js?v=37';
+import { U, dynRoom } from './shaders.js?v=38';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quadGeo = new THREE.BufferGeometry(); quadGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3)); quadGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2));

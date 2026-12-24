@@ -54,6 +54,13 @@ summary{cursor:pointer;font-weight:600;margin-top:0}
 @keyframes spin{to{transform:rotate(360deg)}}
 .coderow{display:flex;gap:8px}
 .coderow input{flex:1;text-transform:uppercase;letter-spacing:.18em;font-weight:700;font-size:22px}
+.textlink{align-self:flex-start;justify-self:start;display:block;text-align:left;background:none;border:0;padding:6px 0;margin:0;font:inherit;font-size:17px;color:var(--dim);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.textlink:hover{color:var(--ink)}.textlink:disabled{opacity:.6;cursor:default}
+#net-report{border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+#net-rows{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:17px}
+#net-rows dt{font-weight:700}#net-rows dt::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:9px;background:var(--dim);opacity:.85}
+#net-rows dt.good::before{background:var(--green)}#net-rows dt.fair::before{background:var(--amber)}#net-rows dt.bad::before{background:var(--red)}
+#net-rows dd{margin:0;color:var(--dim)}#net-verdict{margin-top:8px}#net-verdict:empty{display:none}
 .coderow input::placeholder{letter-spacing:0;text-transform:none;font-weight:500;font-size:20px;color:#a59a88}
 .bigcode{font:400 58px/1 Stencil;letter-spacing:.1em;text-align:center;color:var(--amber);text-transform:uppercase}
 .invite-line{margin:0;font-size:22px}.invite-line b{letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}

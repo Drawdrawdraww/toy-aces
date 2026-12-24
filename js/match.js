@@ -1,9 +1,9 @@
 // The match itself: modes, bot levels, who is winning, the waves in Survival, and how it all ends.
 // The host (or your own device, against bots) keeps the score; everyone else follows its messages.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=37';
-import { TYPES } from './plane.js?v=37';
-import { $ } from './hud.js?v=37';
+import { lit } from './shaders.js?v=38';
+import { TYPES } from './plane.js?v=38';
+import { $ } from './hud.js?v=38';
 
 const V3 = THREE.Vector3, _a = new V3(), clamp = THREE.MathUtils.clamp, pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a);
 export const MODES = { ffa: { name: 'Free-for-all', goal: 15, line: 'Everyone for themselves. First to 15 kills wins.' }, teams: { name: 'Teams', goal: 25, line: 'Red against blue. First team to 25 kills wins.' }, army: { name: 'Army men', goal: 0, line: 'On foot, on the playroom floor, against bots or with friends. Every kill gives you a better gun, then wings.' }, hold: { name: 'Hold the Fort', goal: 150, line: 'Red army men against blue. Be alone in the fort and your flag scores every second. First to 150 wins.' }, raid: { name: 'Air Raid', goal: 0, line: 'Planes against army men. Three minutes to blow up five targets while the soldiers defend them, then the sides change places.' }, survival: { name: 'Survival', goal: 0, line: 'Waves of raiders, and a boss every fifth. How long can you last?' } };

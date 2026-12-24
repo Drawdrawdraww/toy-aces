@@ -137,9 +137,30 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 
 - Players connect straight to the host's browser over WebRTC, using [PeerJS](https://peerjs.com/).
 - PeerJS's free public server only introduces the browsers to each other. If that server is down, nobody can join until it is back.
-- Some networks (some school, office or mobile carrier networks) block direct connections. PeerJS then tries its free relay servers, which can be slow or busy.
+- Many networks (mobile networks, shared Wi-Fi, schools, offices) refuse direct connections. So play on the same Wi-Fi: that always works best. Friends elsewhere can join only if both networks allow it.
+- **Test my connection** in the menu says whether friends on other networks have a chance of joining you.
 - Works best with 2 to 6 players. Everyone's data goes through the host, so the host needs a decent connection.
 - You can run your own PeerJS server and add `?signal=yourhost:443` to the link.
+
+### Optional: a relay for friends on other networks
+
+The game works without this. A relay lets friends join from any network, but it needs a free account with a relay service:
+
+1. Make a free account at [expressturn.com](https://www.expressturn.com/). Its free plan covers 1,000 GB a month; a match uses roughly 0.1 to 0.2 GB per hour for each friend who goes through the relay.
+2. Its dashboard shows a server (such as `free.expressturn.com:3478`), a username and a password.
+3. Open [`relay.json`](relay.json) here on GitHub, press the pencil, paste the three between the empty quotes and commit:
+
+   ```json
+   "server": "free.expressturn.com:3478",
+   "username": "the username it gave you",
+   "password": "the password it gave you"
+   ```
+
+4. Wait two minutes, open the game and press **Test my connection**. The relay should say Working.
+
+This file is public, like everything on this page. So use only the username and password that the relay service made up for you, never one of your own. If a stranger uses up your allowance, ask the service for new ones and paste them in.
+
+Any other TURN service works too. `server` can be a list, `turns:` addresses are fine, and `{ "list": "https://…" }` fetches the relays from a web address that returns them. Several relays go in `{ "relays": [ … ] }`. Add `?relay=only` to the link to force a match through the relay.
 
 ## Files
 

@@ -3,10 +3,10 @@
 // anti-air guns, rockets that burst near a plane, and the forts to hide in. Then the sides change places, and the better raid wins.
 // The host keeps the clock and says what is still standing; whoever drops a bomb says where it landed.
 import * as THREE from 'three';
-import { $ } from './hud.js?v=37';
-import { MOST } from './match.js?v=37';
-import { Sides, SIDES } from './sides.js?v=37';
-import { SITES, GUNPITS, DECK, RaidKit, Target, Pit, Runway, Solids } from './raidkit.js?v=37';
+import { $ } from './hud.js?v=38';
+import { MOST } from './match.js?v=38';
+import { Sides, SIDES } from './sides.js?v=38';
+import { SITES, GUNPITS, DECK, RaidKit, Target, Pit, Runway, Solids } from './raidkit.js?v=38';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0);
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _n = new V3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), M = 0.096 / 1.94, turn = d => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2, isV = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), cap = t => t[0].toUpperCase() + t.slice(1), clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, set = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } };
@@ -176,7 +176,7 @@ export class Raid extends Sides {
   hear(L) {
     if (!Array.isArray(L) || L.length !== 26 || !L.every(Number.isFinite)) return; const A = this.A, ph = ['brief', 'raid', 'break'][L[2]] || 'raid'; if (this.fresh) { this.round = L[0]; this.air = L[1] === 2 ? 2 : 1; } if (L[0] !== this.round) return; if (ph !== this.phase) { if (ph === 'break') for (const p of this.G.planes.values()) p.inv = BREAK + 1; this.phase = ph; this.clock = L[3]; } else if (Math.abs(this.clock - L[3]) > 0.35) this.clock = L[3];
     this.T.forEach((t, i) => { const h = L[4 + i]; if (h < t.hp - 1 && h > 0) t.hurt(t.hp - h); if (h > 0) t.hp = h; else if (!t.dead && this.fresh) { t.gut(true); this.solids.build(); this.bar(); } }); for (let i = 1; i < 3; i++) { const a = 13 + 0 + (i - 1) * 3 + 4; this.res[i] = L[a] < 0 ? null : { n: L[a], t: L[a + 1], d: L[a + 2] }; } this.tally = { n: L[23], t: L[24], d: L[25] };
-    this.P.forEach((p, i) => { const m = L[9 + i] ? A.men[L[9 + i] - 1] : null, o = L[13 + i]; if (o > 0 && !(p.out > 0)) { p.out = o; if (!this.fresh) this.knocked(p); } p.out = o; if (m === p.man) return; if (m === A.me || p.man === A.me) { if (this.t - (this.askT ?? -9) < 0.7) return; /* the answer is on its way */ if (p.man === A.me) { this.leave(A.me); return; } if (!A.me.alive) return; } if (p.man) { p.man.post = -1; p.man = null; } if (m && m.alive) this.man(m, p); }); this.fresh = false;
+    this.P.forEach((p, i) => { const m = (L[9 + i] && A.men[L[9 + i] - 1]) || null, o = L[13 + i]; if (o > 0 && !(p.out > 0)) { p.out = o; if (!this.fresh) this.knocked(p); } p.out = o; if (m === p.man || !A.men.length) return; /* somebody who is only just joining hears this before he knows the soldiers: the next message seats them */ if (m === A.me || p.man === A.me) { if (this.t - (this.askT ?? -9) < 0.7) return; /* the answer is on its way */ if (p.man === A.me) { this.leave(A.me); return; } if (!A.me.alive) return; } if (p.man) { p.man.post = -1; p.man = null; } if (m && m.alive) this.man(m, p); }); this.fresh = false;
   }
 
   // ---------- every frame ----------

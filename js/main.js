@@ -1,22 +1,22 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=37';
-import { Renderer } from './render.js?v=37';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=37';
-import { FX } from './fx.js?v=37';
-import { Props } from './props.js?v=37';
-import { Nav } from './nav.js?v=37';
-import { HUD, $ } from './hud.js?v=37';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=37';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=37';
-import { Net, makeCode, cleanCode } from './net.js?v=37';
-import { Sound } from './sound.js?v=37';
-import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=37'; import { Army } from './army.js?v=37'; import { Pace } from './pace.js?v=37';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=37';
-import { Replay } from './replay.js?v=37';
-import { Cat, loadCat } from './cat.js?v=37';
-import { LOAD } from './raid.js?v=37';
-import { lit } from './shaders.js?v=37';
+import { buildWorld } from './world.js?v=38';
+import { Renderer } from './render.js?v=38';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=38';
+import { FX } from './fx.js?v=38';
+import { Props } from './props.js?v=38';
+import { Nav } from './nav.js?v=38';
+import { HUD, $ } from './hud.js?v=38';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=38';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=38';
+import { Net, makeCode, cleanCode } from './net.js?v=38';
+import { Sound } from './sound.js?v=38';
+import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=38'; import { Army } from './army.js?v=38'; import { Pace } from './pace.js?v=38';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=38';
+import { Replay } from './replay.js?v=38';
+import { Cat, loadCat } from './cat.js?v=38';
+import { LOAD } from './raid.js?v=38';
+import { lit } from './shaders.js?v=38';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -46,7 +46,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=37'), fetch('assets/house/floor.json?v=37').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=38'), fetch('assets/house/floor.json?v=38').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -456,7 +456,7 @@ function updateCamera(dt) {
 
 // ---------- board and feed ----------
 function feed(m) { const v = planes.get(m.id), k = m.by && planes.get(m.by); if (!v) return; if (m.by === 'cat') { hud.feed('Marmalade swatted ' + v.name, '#f09a4a'); return; } hud.feed(k && k !== v ? `${k.name} shot down ${v.name}` : `${v.name} crashed`, k ? k.color : v.color); }
-function setStatus(t) { $('status').textContent = t; }
+function setStatus(t) { const e = $('status'); e.textContent = t; if (t && !$('menu').classList.contains('hidden')) setTimeout(() => e.scrollIntoView({ block: 'nearest' }), 30); } // on a phone the line sits below the edge of the screen
 function updateBoard() {
   if (army.on) { army.board(); return; }
   match.checkLead(); const rows = [...planes.values()].filter(p => !p.raider).sort((a, b) => (match.teams ? match.team[b.team] - match.team[a.team] || a.team - b.team : 0) || b.kills - a.kills || a.deaths - b.deaths), body = $('board-body'); body.textContent = '';
@@ -578,7 +578,7 @@ function initMenu() {
   const room = cleanCode(params.get('room')); if (room) { $('join-code').textContent = room; toggle('join-box', true); toggle('main-buttons', false); if (store.get('name', null)) setTimeout(() => startJoin(room), 300); } // returning pilots go straight in from the link; first-timers can set a name and tap Join
   $('code-form').addEventListener('submit', e => { e.preventDefault(); const c = cleanCode($('code-input').value); if (c.length === 5) startJoin(c); else setStatus('Room codes have 5 letters and numbers.'); }); $('code-input').addEventListener('input', e => { e.target.value = cleanCode(e.target.value).toUpperCase(); });
   $('btn-share').onclick = async () => { const url = inviteLink(); if (navigator.share) { try { await navigator.share({ title: 'Toy Aces', text: 'Join my Toy Aces dogfight! Room ' + net.code.toUpperCase(), url }); return; } catch (e) { if (e.name === 'AbortError') return; } } $('btn-copy').click(); };
-  $('btn-host').onclick = () => startHost(); $('btn-solo').onclick = () => startSolo(); $('btn-join').onclick = () => startJoin(room); $('btn-resume').onclick = () => toggle('menu', false); $('btn-leave').onclick = () => { net.close(); location.href = location.pathname; };
+  $('btn-host').onclick = () => startHost(); $('btn-net').onclick = () => testConnection(); $('btn-solo').onclick = () => startSolo(); $('btn-join').onclick = () => startJoin(room); $('btn-resume').onclick = () => toggle('menu', false); $('btn-leave').onclick = () => { net.close(); location.href = location.pathname; };
   $('btn-menu').onclick = () => { document.exitPointerLock?.(); touch.reset?.(); $('pause-line').textContent = mode === 'solo' ? 'Paused' : 'Room ' + net.code.toUpperCase() + '. The match keeps going.'; toggle('btn-invite2', mode !== 'solo'); toggle('menu', true); toggle('resume-box', true); toggle('join-box', false); toggle('main-buttons', false); buildChoices(); }; $('btn-board').onclick = () => toggle('board', $('board').classList.contains('hidden')); $('btn-view').onclick = () => { camMode ^= 1; };
   $('btn-fs').onclick = () => toggle('ios-tip', true); $('btn-board2').onclick = () => $('btn-board').onclick(); $('btn-invite2').onclick = () => showInvite(); $('btn-invite').onclick = () => showInvite();
   const again = () => { if (mode === 'client') return; if (army.on) { army.begin(); army.shown = false; } else match.begin(); }; $('btn-reset').onclick = () => { toggle('board', false); again(); }; $('btn-again').onclick = again; for (const b of [$('btn-change'), $('btn-quit')]) b.onclick = () => $('btn-leave').onclick();
@@ -599,6 +599,12 @@ function enterGame(m) {
   if (m === 'client') { respawn(me); updateBoard(); } else if (onFoot(settings.mode)) army.start(me); else match.begin({ mode: settings.mode, level: settings.level }); tagRoom(); pace?.fresh(); if (!army.on) { const L = []; if (m !== 'client' && match.alone) L.push(m === 'host' ? 'The house is yours until your friends arrive' : 'No bots: you have the house to yourself'); if (!isTouch) L.push('Click to steer with the mouse'); if (L.length) hud.center(L.join('.\n'), L.length > 1 ? 5 : 3); }
 }
 function makeMe(id) { me = addPlane(id, settings.name, settings.color, { type: settings.type }); cockpit = new Cockpit(overlay); }
+async function testConnection() {
+  const b = $('btn-net'), rows = $('net-rows'); b.disabled = true; b.textContent = 'Testing…'; rows.textContent = ''; $('net-verdict').textContent = ''; toggle('net-report', true);
+  const row = (name, state, text) => { let dt = [...rows.children].find(x => x.tagName === 'DT' && x.textContent === name); if (!dt) { dt = document.createElement('dt'); dt.textContent = name; rows.append(dt, document.createElement('dd')); } dt.className = state; dt.nextSibling.textContent = text; };
+  try { const { checkConnection } = await import('./netcheck.js?v=38'); $('net-verdict').textContent = await checkConnection(row); } catch (e) { console.error(e); $('net-verdict').textContent = 'The test could not run. Check your internet and try again.'; }
+  b.disabled = false; b.textContent = 'Test again';
+}
 function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join', 'btn-join-code']) $(id).disabled = b; setStatus(text || ''); $('status').classList.toggle('busy', b); }
 async function startSolo(bots = null) { if (mode) return; if (bots !== null) settings.bots = { ...settings.bots, ffa: bots, army: bots }; if (onFoot(settings.mode)) { busy(true, 'Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); busy(false, 'The army men could not load. Check your connection and try again.'); return; } busy(false); if (mode) return; } makeMe('me'); enterGame('solo'); }
 // a sheet over the picture while something is being fetched; '' takes it away
@@ -613,7 +619,7 @@ async function startJoin(code) {
   code = cleanCode(code); if (!code || mode) return; busy(true, 'Connecting to room ' + code.toUpperCase() + '…'); net.on('progress', t => setStatus(t));
   for (let attempt = 0; attempt < 2; attempt++) {
     try { await net.join(code); makeMe(net.myId); cover('Joining the match…'); enterGame('client'); net.send('host', { t: 'hello', name: settings.name, color: settings.color, ty: settings.type }); busy(false); try { history.replaceState(null, '', inviteLink()); } catch (e) { } return; }
-    catch (e) { net.close(); if (attempt === 0 && !/No match is running/.test(e.message)) { setStatus('Trying again…'); await new Promise(r => setTimeout(r, 800)); continue; } busy(false, e.message); toggle('join-box', false); toggle('main-buttons', true); $('code-input').value = code.toUpperCase(); return; }
+    catch (e) { net.close(); if (attempt === 0 && e.kind !== 'empty' && e.kind !== 'blocked') { setStatus('Trying again…'); await new Promise(r => setTimeout(r, 800)); continue; } busy(false, e.message); toggle('join-box', false); toggle('main-buttons', true); $('code-input').value = code.toUpperCase(); return; }
   }
 }
 
