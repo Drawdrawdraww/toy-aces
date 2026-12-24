@@ -1,9 +1,9 @@
 // Everything small that a firefight throws about: spent cases, chips of plastic, helmets, dropped guns and empty magazines.
 // It bounces, comes to rest and stays for a while.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=30';
-import { PAINT } from './kit.js?v=30';
-import { K } from './troops.js?v=30';
+import { lit } from './shaders.js?v=33';
+import { PAINT } from './kit.js?v=33';
+import { K } from './troops.js?v=33';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, rnd = (a, b) => a + Math.random() * (b - a), _a = new V3(), _b = new V3(), _q = new Q4(), _m = new THREE.Matrix4(), _s = new V3(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), GRAV = 2.6;
 // a splinter: a squashed, uneven crystal
 function shard(seed) { let s = seed; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, M = new Map(); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(); if (!M.has(k)) M.set(k, 0.55 + r() * 0.75); const f = M.get(k); p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.34, p.getZ(i) * f * 0.72); } g.computeVertexNormals(); return g; }
@@ -33,6 +33,7 @@ export class Debris {
     for (const [kind, S] of Object.entries(this.sets)) { let ch = false; for (let i = 0; i < S.n; i++) { const b = S.L[i]; if (!b.on) continue; const live = !b.still; this.move(b, dt, kind); if (b.t > 26 || !b.on) { b.on = false; S.m.setMatrixAt(i, HIDE); ch = true; } else if (live) { S.m.setMatrixAt(i, _m.compose(b.p, b.q, b.s)); ch = true; } } if (ch) S.m.instanceMatrix.needsUpdate = true; }
     for (const b of this.big) { this.move(b, dt, 'big'); if (b.still && b.to) { b.q.slerp(b.to, Math.min(1, dt * 14)); } if (b.t > b.life) { b.m.position.y -= dt * 0.03; if (b.t > b.life + 1.2) { b.gone = true; b.m.removeFromParent(); } } } this.big = this.big.filter(b => !b.gone);
   }
+  sweep() { for (const S of Object.values(this.sets)) { for (let i = 0; i < S.n; i++) if (S.L[i].gone) { S.L[i].gone = 0; S.m.setMatrixAt(i, HIDE); } S.m.instanceMatrix.needsUpdate = true; } }
   clear() { for (const S of Object.values(this.sets)) { for (let i = 0; i < S.n; i++) { S.L[i].on = false; S.m.setMatrixAt(i, HIDE); } S.m.instanceMatrix.needsUpdate = true; } for (const b of this.big) b.m.removeFromParent(); this.big = []; }
   show(on) { for (const S of Object.values(this.sets)) S.m.visible = on; }
 }

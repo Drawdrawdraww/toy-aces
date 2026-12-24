@@ -1,8 +1,8 @@
 // Kill replay: every device keeps the last few seconds of the fight, and can play them back from behind the plane that won it.
 // The real match carries on underneath; only the pictures change.
 import * as THREE from 'three';
-import { FX } from './fx.js?v=30';
-import { $ } from './hud.js?v=30';
+import { FX } from './fx.js?v=33';
+import { $ } from './hud.js?v=33';
 
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new V3(), _q = new THREE.Quaternion(), UP = new V3(0, 1, 0), clamp = THREE.MathUtils.clamp;
 const KEEP = 6, STEP = 1 / 40, BEFORE = 2.7, AFTER = 0.75;
@@ -27,7 +27,7 @@ export class Replay {
   skip() { if (this.on && this.clock - this.from > 0.25) this.stop(); }
   start(q) {
     const G = this.G; Object.assign(this, { by: q.by, victim: q.victim, kill: q.at, label: q.label, isMine: !!q.mine, isFinal: !!q.final }); this.frames = this.F.filter(f => f.t > q.at - BEFORE - 0.1 && f.t < q.at + AFTER + 0.1).map(f => ({ t: f.t, P: new Map([...f.P].map(([k, v]) => [k, { ...v, p: v.p.clone(), q: v.q.clone(), v: v.v.clone() }])), R: f.R.map(r => ({ ...r })), C: f.C })); this.shots = this.S.filter(s => s.t > q.at - BEFORE && s.t <= q.at + 0.05).slice();
-    if (this.frames.length < 8) return; this.from = this.clock = this.frames[0].t; this.on = true; this.blown = false; this.i = 0; this.cam.set(0, 0, 0); this.fresh = true; $('replay').classList.remove('hidden'); $('replay-name').textContent = q.label; $('replay-skip').textContent = this.isMine ? (G.isTouch ? 'Tap to skip' : 'Space or click to skip') : ''; document.body.classList.add('replaying'); G.sound.dim(0.3);
+    if (this.frames.length < 8) return; this.from = this.clock = this.frames[0].t; this.on = true; this.blown = false; this.i = 0; this.cam.set(0, 0, 0); this.fresh = true; $('replay').classList.remove('hidden'); $('replay-name').textContent = q.label; $('replay-who').textContent = ''; $('replay-skip').textContent = this.isMine ? (G.isTouch ? 'Tap to skip' : 'Space or click to skip') : ''; document.body.classList.add('replaying'); G.sound.dim(0.3);
   }
   stop() { this.queue = null; if (!this.on) return; const G = this.G; this.on = false; $('replay').classList.add('hidden'); document.body.classList.remove('replaying'); for (const r of this.pool) r.visible = false; this.fx.clear(); this.fx.mesh.visible = this.fx.tMesh.visible = false; G.fx.mesh.visible = true; for (const o of this.hid || []) o.visible = true; this.hid = null; G.sound.dim(1); G.cat?.restore(); this.onEnd?.(this.isMine); }
   // ---------- playing ----------

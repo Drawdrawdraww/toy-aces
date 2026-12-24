@@ -1,12 +1,12 @@
 // The match itself: modes, bot levels, who is winning, the waves in Survival, and how it all ends.
 // The host (or your own device, against bots) keeps the score; everyone else follows its messages.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=30';
-import { TYPES } from './plane.js?v=30';
-import { $ } from './hud.js?v=30';
+import { lit } from './shaders.js?v=33';
+import { TYPES } from './plane.js?v=33';
+import { $ } from './hud.js?v=33';
 
 const V3 = THREE.Vector3, _a = new V3(), clamp = THREE.MathUtils.clamp, pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a);
-export const MODES = { ffa: { name: 'Free-for-all', goal: 15, line: 'Everyone for themselves. First to 15 kills wins.' }, teams: { name: 'Teams', goal: 25, line: 'Red against blue. First team to 25 kills wins.' }, army: { name: 'Army men', goal: 0, line: 'New: on foot, on the playroom floor. Every kill gives you a better gun, then wings.' }, survival: { name: 'Survival', goal: 0, line: 'Waves of raiders, and a boss every fifth. How long can you last?' } };
+export const MODES = { ffa: { name: 'Free-for-all', goal: 15, line: 'Everyone for themselves. First to 15 kills wins.' }, teams: { name: 'Teams', goal: 25, line: 'Red against blue. First team to 25 kills wins.' }, army: { name: 'Army men', goal: 0, line: 'On foot, on the playroom floor, against bots or with friends. Every kill gives you a better gun, then wings.' }, survival: { name: 'Survival', goal: 0, line: 'Waves of raiders, and a boss every fifth. How long can you last?' } };
 export const TEAMS = [null, { name: 'Red', color: '#e2412f' }, { name: 'Blue', color: '#2f7fd6' }];
 // skill: how hard it turns. err: how far its aim wanders. cone, range: when it shoots. burst: seconds firing, seconds resting.
 // dmg: share of full damage. rocket: how often it uses rockets (0 never). dodge: chance to react to one. react: seconds before it opens fire. crowd: how much it avoids ganging up.

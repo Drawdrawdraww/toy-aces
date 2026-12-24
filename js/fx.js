@@ -1,7 +1,7 @@
 // Effects: smoke, fire, sparks and dust as one batch of billboards, plus tracers, trails, scorch marks and flashes.
 import * as THREE from 'three';
-import { U } from './shaders.js?v=30';
-import { loadTex } from './world.js?v=30';
+import { U } from './shaders.js?v=33';
+import { loadTex } from './world.js?v=33';
 
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new THREE.Color(), rnd = (a, b) => a + Math.random() * (b - a), zero = new V3();
 // particle kinds: 0 smoke, 1 explosion film strip, 2 glow, 3 spark streak, 4 ring, 5 tongue of flame
@@ -13,11 +13,11 @@ export class FX {
     this.aP = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.aC = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.aX = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.aV = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); for (const [n, a] of [['iP', this.aP], ['iC', this.aC], ['iX', this.aX], ['iV', this.aV]]) { a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); }
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { tS: { value: null }, tB: { value: null }, tP0: U.tP0, tP1: U.tP1, tP2: U.tP2, tP3: U.tP3, pA: U.pA, pB: U.pB, tFar: U.tFar, farM: U.farM, sunC: { value: new V3(4, 3.3, 2.5) }, flP: { value: new THREE.Vector4() }, flC: { value: new V3() }, pull: { value: 0 } },
-      vertexShader: `precision highp sampler3D; attribute vec4 iP, iC, iX; attribute vec3 iV; varying vec2 vUv; varying vec4 vC; varying vec4 vX; varying vec3 vL, vT, vR; uniform sampler3D tP0, tP2; uniform vec3 pA, pB, sunC, flC; uniform float pull; uniform vec4 flP; uniform sampler2D tFar; uniform mat4 farM;
+      uniforms: { tS: { value: null }, tB: { value: null }, tP0: U.tP0, tP1: U.tP1, tP2: U.tP2, tP3: U.tP3, pA: U.pA, pB: U.pB, tFar: U.tFar, farM: U.farM, sunC: { value: new V3(4, 3.3, 2.5) }, flP: { value: new THREE.Vector4() }, flC: { value: new V3() }, pull: { value: 0 }, slow: { value: 1 } },
+      vertexShader: `precision highp sampler3D; attribute vec4 iP, iC, iX; attribute vec3 iV; varying vec2 vUv; varying vec4 vC; varying vec4 vX; varying vec3 vL, vT, vR; uniform sampler3D tP0, tP2; uniform vec3 pA, pB, sunC, flC; uniform float pull, slow; uniform vec4 flP; uniform sampler2D tFar; uniform mat4 farM;
         #include <packing>
         void main(){ vUv = position.xy*.5 + .5; vC = iC; vX = iX; vec4 mv = viewMatrix*vec4(iP.xyz, 1.); vec2 q = position.xy*iP.w; float c = cos(iX.y), s = sin(iX.y);
-          if (iX.x > 2.5 && iX.x < 3.5) { vec3 v = (viewMatrix*vec4(iV, 0.)).xyz; vec2 d = length(v.xy) > 1e-4 ? normalize(v.xy) : vec2(1., 0.); float L = iP.w + length(v)*.022; mv.xyz += vec3(d*position.x*L + vec2(-d.y, d.x)*position.y*iP.w, 0.); }
+          if (iX.x > 2.5 && iX.x < 3.5) { vec3 v = (viewMatrix*vec4(iV, 0.)).xyz; vec2 d = length(v.xy) > 1e-4 ? normalize(v.xy) : vec2(1., 0.); float L = iP.w + length(v)*.022*slow; mv.xyz += vec3(d*position.x*L + vec2(-d.y, d.x)*position.y*iP.w, 0.); }
           else if (iX.x > 4.5) { vec2 v = (viewMatrix*vec4(iV, 0.)).xy; float l = length(v); vec2 d = normalize(v + vec2(sin(iX.z*40.)*.02, .02)); d = normalize(d + vec2(-d.y, d.x)*sin(iX.z*71.)*.35); float L = iP.w*(1.15 + min(l*1.1, 1.5)); mv.xyz += vec3(d*position.x*L + vec2(-d.y, d.x)*position.y*iP.w, 0.); mv.xyz *= 1. - min(.35, iP.w*1.1/max(length(mv.xyz), .001)); }
           else { mv.xy += vec2(q.x*c - q.y*s, q.x*s + q.y*c); if (pull > 0. && iX.x < 1.5) mv.xyz *= 1. - min(.30, iP.w*.8/max(length(mv.xyz), .001)); }
           vL = vec3(1.); if (iX.x < 1.5) { vec3 u = iP.xyz*pA + pB; vec3 m = texture(tP0, u).rgb, y = texture(tP2, u).rgb; vL = max(m + y*.6, 0.)*3.14159; vec4 f = farM*vec4(iP.xyz, 1.); vL += sunC*step(f.z - .002, unpackRGBAToDepth(textureLod(tFar, f.xy, 0.))); vec3 dl = flP.xyz - iP.xyz; vL += flC*flP.w/(1. + dot(dl, dl)*9.); }

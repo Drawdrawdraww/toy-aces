@@ -2,8 +2,8 @@
 // Her body is one skinned mesh under a few layers of fur; every pose is worked out here, legs included.
 // The host's cat decides what to do; everyone else is told and plays the same moves.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=30';
-import { lighter } from './lod.js?v=30';
+import { lit } from './shaders.js?v=33';
+import { lighter } from './lod.js?v=33';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, X = new V3(1, 0, 0), Y = new V3(0, 1, 0), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const sm = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, rnd = (a, b) => a + Math.random() * (b - a);
