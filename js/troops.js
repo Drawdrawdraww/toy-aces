@@ -1,10 +1,10 @@
 // The plastic army men: how they run, aim, reload and flinch, and how they come apart.
 // Sizes in this file are a real soldier's metres; K shrinks them to 6 cm. The shapes come from tools/army.py.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=33';
-import { loadKit, PAINT, HASH } from './kit.js?v=33';
-import { Ragdoll, BREAK } from './ragdoll.js?v=33';
-import { loadTex } from './world.js?v=33';
+import { lit } from './shaders.js?v=34';
+import { loadKit, PAINT, HASH } from './kit.js?v=34';
+import { Ragdoll, BREAK } from './ragdoll.js?v=34';
+import { loadTex } from './world.js?v=34';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, PI = Math.PI;
 const sm = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _q = new Q4(), _q2 = new Q4(), _q3 = new Q4(), _m = new THREE.Matrix4();
@@ -48,7 +48,7 @@ const FROM = { head: 'chest', waist: 'spine', armL: 'chest', armR: 'chest', fore
 const BEYOND = { armL: ['foreL'], armR: ['foreR'], legL: ['footL'], legR: ['footR'], waist: ['legL', 'legR', 'footL', 'footR'] };
 
 export class Barracks {
-  static async load(G) { const T = n => loadTex('army/' + n, { srgb: false, flip: false, repeat: false }), [kit, ...M] = await Promise.all([loadKit('assets/army/kit.bin?v=33'), ...['man_n', 'man_d', 'hand_n', 'hand_d'].map(T)]); kit.maps = { man: M.slice(0, 2), hand: M.slice(2) }; return new Barracks(G, kit); }
+  static async load(G) { const T = n => loadTex('army/' + n, { srgb: false, flip: false, repeat: false }), [kit, ...M] = await Promise.all([loadKit('assets/army/kit.bin?v=34'), ...['man_n', 'man_d', 'hand_n', 'hand_d'].map(T)]); kit.maps = { man: M.slice(0, 2), hand: M.slice(2) }; return new Barracks(G, kit); }
   constructor(G, kit) {
     this.G = G; Object.assign(this, kit); const J = kit.extra.soldier; this.J = J; this.rest = {}; J.bones.forEach(([n, , x, y, z]) => { this.rest[n] = new V3(x, y, z); }); this.cuts = J.cuts.map(c => c[0]); this.groups = kit.info.man.groups;
     const R = this.rest, dir = (a, b) => new V3().subVectors(R[b], R[a]), AD = new V3(0.62, -0.785, 0).normalize(); this.len = { th: dir('thL', 'shL').length(), sh: dir('shL', 'ftL').length(), ua: dir('uaL', 'faL').length(), fa: dir('faL', 'haL').length() }; this.inv = {}; // rest direction of each limb, so a new direction gives its turn

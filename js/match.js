@@ -1,9 +1,9 @@
 // The match itself: modes, bot levels, who is winning, the waves in Survival, and how it all ends.
 // The host (or your own device, against bots) keeps the score; everyone else follows its messages.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=33';
-import { TYPES } from './plane.js?v=33';
-import { $ } from './hud.js?v=33';
+import { lit } from './shaders.js?v=34';
+import { TYPES } from './plane.js?v=34';
+import { $ } from './hud.js?v=34';
 
 const V3 = THREE.Vector3, _a = new V3(), clamp = THREE.MathUtils.clamp, pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a);
 export const MODES = { ffa: { name: 'Free-for-all', goal: 15, line: 'Everyone for themselves. First to 15 kills wins.' }, teams: { name: 'Teams', goal: 25, line: 'Red against blue. First team to 25 kills wins.' }, army: { name: 'Army men', goal: 0, line: 'On foot, on the playroom floor, against bots or with friends. Every kill gives you a better gun, then wings.' }, survival: { name: 'Survival', goal: 0, line: 'Waves of raiders, and a boss every fifth. How long can you last?' } };
@@ -14,6 +14,10 @@ const LV = [
   { skill: 0.60, err: 0.20, cone: 0.24, range: 3.8, on: 0.5, off: 1.5, dmg: 0.5, rocket: 0, dodge: 0.1, react: 1.0, thr: 0.72, crowd: 5 },
   { skill: 0.80, err: 0.085, cone: 0.32, range: 5, on: 0.9, off: 0.7, dmg: 0.8, rocket: 0.6, dodge: 0.55, react: 0.45, thr: 0.88, crowd: 2.5 },
   { skill: 0.95, err: 0, cone: 0.4, range: 6, on: 9, off: 0, dmg: 1, rocket: 1, dodge: 1, react: 0, thr: 1, crowd: 0 }];
+// bots: how many the host asked for. On your own that is exactly how many you meet; online they make way for friends, or friends come on top (settings.friends).
+// In red vs blue the host is always red: red counts the bots flying with him, blue the ones against him. Twelve toys at most, everybody counted.
+export const MOST = 12, BOTS = { ffa: 5, army: 7, red: 2, blue: 3 }, BOTMAX = { ffa: 11, army: 11, red: 5, blue: 6 };
+export function botsFrom(o) { const r = {}; for (const k in BOTS) r[k] = Number.isInteger(o?.[k]) ? clamp(o[k], 0, BOTMAX[k]) : BOTS[k]; return r; }
 export const LEVELS = { easy: { name: 'Easy', x: 0 }, normal: { name: 'Normal', x: 1 }, ace: { name: 'Ace', x: 2 } };
 export function levelAt(x) { x = clamp(x, 0, 2); const i = Math.min(1, Math.floor(x)), k = x - i, o = {}; for (const q in LV[0]) o[q] = LV[i][q] + (LV[i + 1][q] - LV[i][q]) * k; return o; }
 
@@ -45,28 +49,36 @@ export class Match {
   setRules(r) { const m = MODES[r?.mode] ? r.mode : 'ffa'; this.rules = { mode: m, level: LEVELS[r?.level] ? r.level : 'normal', goal: MODES[m].goal }; }
   // host or solo: a fresh round for everyone
   begin(rules) {
-    const G = this.G; if (rules) this.setRules(rules); this.clear(); for (const p of this.bots()) if (p.raider || this.survival || (G.mode === 'host' && !this.teams)) G.dropPlane(p.id);
-    for (const p of this.humans()) { p.team = 0; } if (this.teams) { for (const p of this.bots()) p.team = 0; for (const p of this.humans()) p.team = this.smaller(); this.fillTeams(); }
+    const G = this.G; if (rules) this.setRules(rules); this.clear(); for (const p of this.bots()) if (p.raider || this.survival) G.dropPlane(p.id); for (const p of G.planes.values()) p.team = 0;
+    if (this.teams) { G.me.team = 1; for (const p of this.humans()) if (!p.team) p.team = this.smaller(); }
     else if (this.survival) { for (const p of this.humans()) p.team = 1; this.lives = 3 + (this.humans().length - 1); this.phase = 'break'; this.phaseT = 3.5; }
-    else if (G.mode === 'solo') while (this.bots().length < 5) G.addBot();
-    for (const p of G.planes.values()) { this.dress(p); p.lv = p.bot ? levelAt(LEVELS[this.rules.level].x) : null; }
+    this.fill(); for (const p of G.planes.values()) { this.dress(p); p.lv = p.bot ? levelAt(LEVELS[this.rules.level].x) : null; }
     G.broadcast(this.hello('go')); G.respawnAll(); G.updateBoard(); this.announce();
   }
   hello(t) { const tm = {}; for (const p of this.G.planes.values()) tm[p.id] = p.team; return { t, rules: this.rules, tm, team: this.team, wv: this.survival ? this.waveMsg() : null, over: this.over ? 1 : 0 }; }
   // a client hears about the round
   follow(m, fresh) { const G = this.G; this.setRules(m.rules); if (fresh) this.clear(); if (Array.isArray(m.team)) this.team = m.team.map(Number); for (const [id, t] of Object.entries(m.tm || {})) { const p = G.planes.get(id); if (p) { p.team = +t || 0; this.dress(p); } } if (m.wv) this.followWave(m.wv, true); if (fresh) { G.respawnAll(); this.announce(); } else { this.quiet = true; if (m.over && !this.over) { this.over = this.shown = true; this.won = {}; this.endT = 0; G.hud.center('The next match starts in a moment', 25); } } G.updateBoard(); this.quiet = false; }
   clear() { const G = this.G; this.over = false; this.team = [0, 0, 0]; this.leader = null; this.leadT = 0; this.pointed = null; this.stats.clear(); this.out.clear(); this.wave = 0; this.left = 0; this.queue = []; this.phase = ''; this.boss = null; this.endT = 0; for (const p of G.planes.values()) { p.kills = p.deaths = 0; p.botStreak = 0; } G.powers.reset(); G.resetMine(); G.props.restore(); $('results').classList.add('hidden'); document.body.classList.remove('at-results'); G.hud.papers = []; }
-  announce() { const M = MODES[this.rules.mode]; this.G.hud.center('', 0); this.G.hud.medal(this.survival ? 'Survival' : this.teams ? 'Red vs Blue' : 'First to ' + M.goal); }
+  announce() { const M = MODES[this.rules.mode]; this.G.hud.center('', 0); if (this.alone) { this.G.hud.medal('Free flight'); return; } this.G.hud.medal(this.survival ? 'Survival' : this.teams ? 'Red vs Blue' : 'First to ' + M.goal); }
   // paint: teams wear red and blue, raiders are dark, everyone else keeps their own colour
   dress(p) { const c = p.raider ? (p.boss ? BOSS : RAIDER) : this.teams && p.team ? TEAMS[p.team].color : p.own || p.color; p.own ||= p.color; p.tag = p.raider ? RAIDER_TAG : null; if (p.color !== c) p.setColor(c); }
-  smaller() { const n = [0, 0, 0]; for (const p of this.humans()) n[p.team]++; return n[1] === n[2] ? (this.team[1] <= this.team[2] ? 1 : 2) : n[1] < n[2] ? 1 : 2; }
-  // bots take the empty seats, three a side or as many as the bigger team has
-  fillTeams() {
-    if (!this.teams || !this.auth) return; const G = this.G, seats = Math.max(3, ...[1, 2].map(t => this.humans().filter(p => p.team === t).length)); const spare = this.bots().filter(p => !p.team);
-    for (const t of [1, 2]) { const mates = () => [...G.planes.values()].filter(p => p.team === t); while (mates().length > seats && mates().some(p => p.bot)) G.dropPlane(mates().find(p => p.bot).id); while (mates().length < seats) { const b = spare.pop(); if (b) { b.team = t; this.dress(b); } else G.addBot({ team: t }); } } for (const b of spare) G.dropPlane(b.id);
+  // nobody to fight: no bots, and no friends yet
+  get alone() { return !this.survival && !!this.G.me && ![...this.G.planes.values()].some(p => p !== this.G.me && this.G.foe(p, this.G.me)); }
+  // bots per side (free-for-all: all in the first), after friends have taken their places
+  want() {
+    const B = this.G.settings.bots, add = this.G.settings.friends === 'add', H = this.humans(), room = MOST - H.length; if (!this.teams) return [clamp(add ? B.ffa : B.ffa - (H.length - 1), 0, room)];
+    const h = [1, 2].map(t => H.filter(p => p.team === t).length); let r, b; if (add) { r = B.red; b = B.blue; } else { const even = B.blue > 0 && B.red + 1 === B.blue, n = Math.max(B.blue, ...h); r = (even ? n : B.red + 1) - h[0]; b = (even ? n : B.blue) - h[1]; } r = Math.max(0, r); b = Math.max(0, b); while (r + b > Math.max(0, room)) if (r > b) r--; else b--; return [r, b];
   }
-  joined(p) { if (this.teams) { p.team = 0; p.team = this.smaller(); this.dress(p); this.fillTeams(); } else if (this.survival) { p.team = 1; this.lives++; this.sendWave(); } }
-  left_(p) { this.stats.delete(p.id); this.out.delete(p.id); if (this.teams) this.fillTeams(); else if (this.survival) this.checkLost(); if (this.leader === p.id) this.leader = null; }
+  // which side a newcomer joins: the one with fewer toys on it, bots included, then the one with fewer people, then the one that is behind
+  smaller() { const B = this.G.settings.bots, add = this.G.settings.friends === 'add', n = [0, 0, 0]; for (const p of this.humans()) n[p.team]++; const z = t => { const seats = t === 1 ? B.red + 1 : B.blue; return add ? n[t] + (t === 1 ? B.red : B.blue) : Math.max(seats, n[t]); }, a = z(1), b = z(2); return a !== b ? (a < b ? 1 : 2) : n[1] === n[2] ? (this.team[1] <= this.team[2] ? 1 : 2) : n[1] < n[2] ? 1 : 2; }
+  // bring the bots in line with what the host asked for; the ones with the fewest kills leave first
+  fill() {
+    if (!this.auth || this.over || this.survival) return; const G = this.G, W = this.want(), last = L => L.reduce((a, b) => (b.kills <= a.kills ? b : a));
+    if (!this.teams) { let L; while ((L = this.bots()).length > W[0]) G.dropPlane(last(L).id); for (let n = W[0] - this.bots().length; n > 0; n--) G.addBot(); G.updateBoard(); return; }
+    const spare = this.bots().filter(p => !p.team); for (const t of [1, 2]) { const mates = () => this.bots().filter(p => p.team === t); while (mates().length > W[t - 1]) G.dropPlane(last(mates()).id); while (mates().length < W[t - 1]) { const b = spare.pop(); if (b) { b.team = t; this.dress(b); } else G.addBot({ team: t }); } } for (const b of spare) G.dropPlane(b.id); G.updateBoard();
+  }
+  joined(p) { if (this.teams) { p.team = 0; p.team = this.smaller(); this.dress(p); } else if (this.survival) { p.team = 1; this.lives++; this.sendWave(); } this.fill(); }
+  left_(p) { this.stats.delete(p.id); this.out.delete(p.id); if (this.survival) this.checkLost(); else this.fill(); if (this.leader === p.id) this.leader = null; }
 
   // ---------- scoring (host or solo) ----------
   onDeath(m) {
@@ -150,6 +162,7 @@ export class Match {
   // ---------- the strip at the top of the screen ----------
   strip() {
     const G = this.G, me = G.me; if (!me) return null; if (this.survival) return { k: 'w', a: this.wave ? (this.phase === 'break' ? `Wave ${this.wave + 1} in ${Math.max(1, Math.ceil(this.phaseT))}` : `Wave ${this.wave}`) : `First wave in ${Math.max(1, Math.ceil(this.phaseT))}`, b: this.phase === 'fight' ? `${this.left} left` : '', lives: this.lives };
+    if (this.alone && !this.over) return { k: 'f', n: 'Free flight', v: '', c: null, y: null, g: 0, crown: false };
     if (this.teams) return { k: 't', r: this.team[1], b: this.team[2], g: this.rules.goal, me: me.team }; const l = G.planes.get(this.leader); return { k: 'f', n: l ? (l === me ? 'You lead' : l.name) : 'First to ' + this.rules.goal, v: l ? l.kills : '', c: l?.color, y: l && l !== me ? me.kills : null, g: this.rules.goal, crown: !!l };
   }
 }

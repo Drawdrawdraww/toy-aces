@@ -1,21 +1,21 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=33';
-import { Renderer } from './render.js?v=33';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=33';
-import { FX } from './fx.js?v=33';
-import { Props } from './props.js?v=33';
-import { Nav } from './nav.js?v=33';
-import { HUD, $ } from './hud.js?v=33';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=33';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=33';
-import { Net, makeCode, cleanCode } from './net.js?v=33';
-import { Sound } from './sound.js?v=33';
-import { Match, MODES, LEVELS, levelAt } from './match.js?v=33'; import { Army } from './army.js?v=33';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=33';
-import { Replay } from './replay.js?v=33';
-import { Cat, loadCat } from './cat.js?v=33';
-import { lit } from './shaders.js?v=33';
+import { buildWorld } from './world.js?v=34';
+import { Renderer } from './render.js?v=34';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=34';
+import { FX } from './fx.js?v=34';
+import { Props } from './props.js?v=34';
+import { Nav } from './nav.js?v=34';
+import { HUD, $ } from './hud.js?v=34';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=34';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=34';
+import { Net, makeCode, cleanCode } from './net.js?v=34';
+import { Sound } from './sound.js?v=34';
+import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=34'; import { Army } from './army.js?v=34';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=34';
+import { Replay } from './replay.js?v=34';
+import { Cat, loadCat } from './cat.js?v=34';
+import { lit } from './shaders.js?v=34';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -33,6 +33,7 @@ const settings = {
   quality: params.get('q') || store.get('quality', isTouch || weakGPU() ? 'medium' : 'high'),
   assist: store.get('assist', true), autolock: store.get('autolock', true), invert: store.get('invert', false), sound: store.get('sound', true), music: store.get('music', true), fullscreen: store.get('fullscreen', true),
   replay: store.get('replay', true), mode: store.get('mode', 'ffa'), level: store.get('level', 'normal'), type: store.get('type', 'fighter'),
+  bots: botsFrom(store.get('bots', null)), friends: store.get('friends', 'take') === 'add' ? 'add' : 'take', // how many bots, and whether friends take their places or come on top
 };
 if (!MODES[settings.mode]) settings.mode = 'ffa'; if (!LEVELS[settings.level]) settings.level = 'normal'; if (!TYPES[settings.type]) settings.type = 'fighter';
 const Q = ['high', 'medium', 'low'].includes(settings.quality) ? settings.quality : 'high';
@@ -44,7 +45,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=33'), fetch('assets/house/floor.json?v=33').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=34'), fetch('assets/house/floor.json?v=34').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -61,7 +62,7 @@ const planes = new Map(); // id -> Plane
 let me = null, mode = null; // 'solo' | 'host' | 'client'
 let camMode = 0, now = 0, inGame = false, hurt = 0, shake = 0, shock = 0, flash = 0;
 const BULLET_SPEED = 10, DMG = 7, FIRE_INTERVAL = 0.085;
-const BOT_NAMES = ['Biscuit', 'Pickles', 'Noodle', 'Waffles', 'Sprout', 'Toffee', 'Pepper'];
+const BOT_NAMES = ['Biscuit', 'Pickles', 'Noodle', 'Waffles', 'Sprout', 'Toffee', 'Pepper', 'Crumpet', 'Dumpling', 'Gherkin', 'Marzipan', 'Radish'], BOT_COLORS = [...COLORS, '#e07a26', '#9fb0c0', '#a3c23a', '#8a5a34'];
 let botCount = 0;
 const simulates = p => p === me || (p.bot && (mode === 'host' || mode === 'solo')), ownsPlane = simulates;
 const tell = m => { if (mode === 'client') net.send('host', m); else if (mode === 'host') net.broadcast(m); };
@@ -71,7 +72,7 @@ function* everyone() { yield* planes.values(); if (army.on) yield* army.targets(
 // what the other modules may use
 const G = {
   planes, world, fx, props, sound, hud, net, scene, nav, Q, settings, store, addDyn, camera, isTouch, tell, foe, simulates, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, get camMode() { return camMode; }, get rockets() { return rockets; }, get cat() { return cat; },
-  broadcast: m => { if (mode === 'host') net.broadcast(m); }, tellOne: (id, m) => { if (mode === 'host') net.send(id, m); }, applyDamage: (...a) => applyDamage(...a), registerHit: (...a) => registerHit(...a), shootCat: id => { if (mode === 'client') net.send('host', { t: 'cs' }); else cat?.shotBy(id); }, shatterAround: (...a) => shatterAround(...a), jar: (...a) => jar(...a), rocketMesh: () => rocketMesh(), updateBoard: () => updateBoard(), addBot: o => addBot(o),
+  broadcast: m => { if (mode === 'host') net.broadcast(m); }, tellOne: (id, m) => { if (mode === 'host') net.send(id, m); }, applyDamage: (...a) => applyDamage(...a), registerHit: (...a) => registerHit(...a), shootCat: id => { if (mode === 'client') net.send('host', { t: 'cs' }); else cat?.shotBy(id); }, shatterAround: (...a) => shatterAround(...a), jar: (...a) => jar(...a), rocketMesh: () => rocketMesh(), updateBoard: () => updateBoard(), boardHost: () => boardHost(), addBot: o => addBot(o),
   dropPlane: id => { removePlane(id); if (mode === 'host') net.broadcast({ t: 'leave', id }); }, respawnAll: () => { for (const p of planes.values()) if (simulates(p)) respawn(p); else if (p !== me) p.alive = false; }, resetMine: () => { streak = 0; myRockets = 0; multi = 0; firstBlood = true; lastKill = -99; for (const r of rockets) { r.dead = true; r.mesh.removeFromParent(); } rockets.length = 0; },
   who, R, overlay, levelAt, get keys() { return keys; }, get mouse() { return mouse; }, get touch() { return touch; }, respawn: p => respawn(p), breakProp: (...a) => breakProp(...a), setHurt: v => { hurt = Math.min(1, hurt + v); }, dropMat: m => { R.dynMats.delete(m); m.dispose(); },
   prey: () => army.on ? everyone() : planes.values(), swat: (p, v) => p.army ? army.swat(p, v) : swat(p, v), catMad: id => { const m = { t: 'cm', id }; tell(m); catMad(m); },
@@ -119,7 +120,7 @@ function edgeTurn(dt) { if (!mouse.free || !army.foot || !mouse.edge || !grabbed
 document.addEventListener('pointerlockchange', () => { mouse.locked = document.pointerLockElement === canvas; if (mouse.locked) mouse.had = true; if (mouse.locked && army.foot) { army.locked = true; hud.center('', 0); } mouse.x = mouse.y = 0; mouse.down = mouse.boost = false; });
 document.addEventListener('mousemove', e => { if (!grabbed()) return; if (mouse.free) { const u = e.clientX / innerWidth * 2 - 1; mouse.edge = Math.abs(u) > 0.8 ? (u - Math.sign(u) * 0.8) * 5 : 0; mouse.edgeT = 1e9; } if (army.foot) { army.look(e.movementX, e.movementY); return; } mouse.x = clamp(mouse.x + e.movementX / 450, -1, 1); mouse.y = clamp(mouse.y + e.movementY / 450, -1, 1); });
 // mouse wheel: scroll up for more throttle, down for less
-addEventListener('wheel', e => { if (!inGame || !me || !me.alive || e.target.closest?.('.panel, #menu')) return; e.preventDefault(); me.throttle = clamp(me.throttle + clamp(-e.deltaY * (e.deltaMode === 1 ? 0.03 : 0.0012), -0.08, 0.08), 0, 1); throttleFlash = 1; }, { passive: false });
+addEventListener('wheel', e => { if (inGame && army.foot && army.alone && !e.target.closest?.('.panel, #menu')) { e.preventDefault(); if (Math.abs(e.deltaY) > 3) army.pickGun(Math.sign(e.deltaY)); return; } if (!inGame || !me || !me.alive || e.target.closest?.('.panel, #menu')) return; e.preventDefault(); me.throttle = clamp(me.throttle + clamp(-e.deltaY * (e.deltaMode === 1 ? 0.03 : 0.0012), -0.08, 0.08), 0, 1); throttleFlash = 1; }, { passive: false });
 let throttleFlash = 0;
 document.addEventListener('mousedown', e => { if (army.play?.on) { army.play.skip(); return; } if (!grabbed() || mouse.free && e.target.closest?.('button, a, input, .panel')) return; if (e.button === 0) { mouse.down = true; skipReplay(); } if (e.button === 1 && me) { e.preventDefault(); powers.use(me); } if (e.button === 2) mouse.boost = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.boost = false; });
@@ -185,11 +186,10 @@ function botThink(p, dt) {
   return { pitch: danger ? pitch : pitch * skill, roll, yaw: 0, throttle, assist: true, fire, boost: danger < 0.05 && ((t && dist > 5 && aim < 0.4) || (chaser && ai.dodge) || (tail && p.hp < p.hpMax * 0.5)) };
 }
 function addBot(o = {}) {
-  botCount++; const id = 'bot-' + botCount + '-' + Math.floor(Math.random() * 1e4), used = new Set([...planes.values()].map(p => p.color)), names = new Set([...planes.values()].map(p => p.name)), color = COLORS.find(c => !used.has(c)) || COLORS[botCount % COLORS.length], kinds = Object.keys(TYPES);
+  botCount++; const id = 'bot-' + botCount + '-' + Math.floor(Math.random() * 1e4), used = new Set([...planes.values()].map(p => p.color)), names = new Set([...planes.values()].map(p => p.name)), color = BOT_COLORS.find(c => !used.has(c)) || BOT_COLORS[botCount % BOT_COLORS.length], kinds = Object.keys(TYPES);
   const p = addPlane(id, o.name || BOT_NAMES.find(n => !names.has(n)) || BOT_NAMES[botCount % BOT_NAMES.length], color, { bot: true, type: kinds[Math.random() < 0.5 ? 1 : Math.random() < 0.6 ? 0 : 2], ...o }); p.lv = o.lv || levelAt(LEVELS[match.rules.level].x); p.rocketCd = 10 + Math.random() * 10; p.botRockets = 1; match.dress(p); respawn(p); if (o.raider) p.inv = 1.2;
   if (mode === 'host') net.broadcast({ t: 'join', id, ...describe(p) }); updateBoard(); return p;
 }
-function removeBot() { const b = [...planes.values()].reverse().find(p => p.bot && !p.raider); if (!b) return; G.dropPlane(b.id); updateBoard(); }
 
 // ---------- touching the house ----------
 // With flight assist the plane bounces off and loses some hull; without it, it crashes.
@@ -451,7 +451,7 @@ function updateBoard() {
   match.checkLead(); const rows = [...planes.values()].filter(p => !p.raider).sort((a, b) => (match.teams ? match.team[b.team] - match.team[a.team] || a.team - b.team : 0) || b.kills - a.kills || a.deaths - b.deaths), body = $('board-body'); body.textContent = '';
   for (const p of rows) { const tr = document.createElement('tr'); for (const [v, c] of [[(match.leader === p.id ? '♛ ' : '') + p.name + (p === me ? ' (you)' : p.bot ? ' (bot)' : ''), p.color], [p.kills], [p.deaths]]) { const td = document.createElement('td'); td.textContent = v; if (c) td.style.color = c; tr.appendChild(td); } body.appendChild(tr); }
   const mini = $('score-mini'); mini.textContent = ''; for (const p of rows.slice(0, 5)) { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = (match.leader === p.id ? '♛ ' : '') + p.name; a.style.color = p.color; b.textContent = p.kills; d.append(a, b); mini.appendChild(d); }
-  toggle('board-host', mode === 'host' || mode === 'solo'); $('btn-addbot').classList.toggle('hidden', mode !== 'solo' || match.rules.mode !== 'ffa'); $('btn-rmbot').classList.toggle('hidden', mode !== 'solo' || match.rules.mode !== 'ffa'); $('board-line').textContent = MODES[match.rules.mode].line;
+  boardHost(); $('board-line').textContent = MODES[match.rules.mode].line;
 }
 
 // ---------- main loop ----------
@@ -527,11 +527,30 @@ function toggle(id, on) { $(id).classList.toggle('hidden', !on); if (id === 'men
 function buildColors() { const box = $('colors'); box.textContent = ''; COLORS.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', ['Red', 'Blue', 'Yellow', 'Green', 'Purple', 'Pink', 'Teal', 'Cream'][i]); if (c === settings.color) b.classList.add('on'); b.onclick = () => { settings.color = c; store.set('color', c); sound.ui1('click', 0.4); buildColors(); }; box.appendChild(b); }); }
 // one row of buttons where exactly one is on
 function choices(id, list, get, set) { const box = $(id); box.textContent = ''; for (const [k, name] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', k === get()); b.classList.toggle('on', k === get()); b.onclick = () => { set(k); sound.ui1('click', 0.4); buildChoices(); }; box.appendChild(b); } }
+// which kind of match is on screen: the one being played, or the one being chosen
+const kind = () => !inGame ? settings.mode : army.on ? 'army' : match.rules.mode;
+// - 5 +, the number of bots. In red vs blue there are two of them: the ones with you and the ones against you
+const PARTS = { ffa: [['ffa', '', 'Bots']], army: [['army', '', 'Bots']], teams: [['red', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['blue', 'Against you', 'Bots against you']], survival: [] };
+function buildBots(id) {
+  const box = $(id), m = kind(), P = PARTS[m]; if (box._m !== m) { box._m = m; box.textContent = ''; for (const e of [box, box.closest('.lvl')]) e.classList.toggle('two', P.length > 1); for (const [k, text, say] of P) { const g = document.createElement('div'), n = document.createElement('b'); g.className = 'steps'; g.dataset.k = k; g.setAttribute('role', 'group'); g.setAttribute('aria-label', say); if (text) { const t = document.createElement('span'); t.textContent = text; box.appendChild(t); } n.setAttribute('aria-live', 'polite'); const mk = (t, d, name) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', name); b.onclick = () => setBots(k, settings.bots[k] + d); return b; }; g.append(mk('−', -1, 'One bot less'), n, mk('+', 1, 'One bot more')); box.appendChild(g); } }
+  for (const g of box.querySelectorAll('.steps')) { const k = g.dataset.k, v = settings.bots[k], [a, n, b] = g.children; n.textContent = v || (P.length > 1 ? '0' : 'Off'); a.disabled = v <= 0; b.disabled = v >= BOTMAX[k]; } toggle(id, P.length > 0);
+}
+const botCountOf = m => PARTS[m].reduce((n, [k]) => n + settings.bots[k], 0);
+function setBots(k, v) { settings.bots[k] = clamp(v, 0, BOTMAX[k]); store.set('bots', settings.bots); sound.ui1('click', 0.4); recrew(); }
+// a change in the middle of a match counts at once
+function recrew() { buildChoices(); if (inGame && mode !== 'client') { if (army.on) army.crew(); else match.fill(); tagRoom(); } }
+function tagRoom() { $('room-tag').textContent = mode === 'solo' ? ((army.on ? army.alone : match.alone) ? 'On your own' : 'Against bots') : 'Room ' + net.code.toUpperCase() + (mode === 'host' ? ', you are hosting' : ''); }
+// the part of the scores panel, the pause menu and the invitation that belongs to whoever runs the match
+function boardHost() {
+  const run = mode === 'host' || mode === 'solo', m = kind(); toggle('board-host', run && m !== 'survival'); $('btn-board2').textContent = run && m !== 'survival' ? 'Scores and bots' : 'Scores'; toggle('btn-reset', run); for (const id of ['board-bots', 'resume-bots']) { toggle(id + '-row', run && m !== 'survival'); if (run) buildBots(id); }
+  const ask = mode === 'host' && m !== 'survival' && botCountOf(m) > 0; for (const id of ['board-friends', 'invite-friends']) { toggle(id + '-row', ask); if (ask) choices(id, [['take', 'Take a bot’s place'], ['add', 'Join as extras']], () => settings.friends, v => { settings.friends = v; store.set('friends', v); recrew(); }); }
+  const f = army.on ? army.link?.guests.size || 0 : match.humans().length - 1, n = army.on ? army.men.filter(q => q.bot && !q.gone).length : match.bots().length, e = $('board-note'), t = ask && f > 0 ? `Now: ${n} ${n === 1 ? 'bot' : 'bots'} and ${f + 1} players` : ''; e.textContent = t; toggle('board-note', !!t);
+}
 function buildChoices() {
   const keep = k => v => { settings[k] = v; store.set(k, v); };
   choices('pick-mode', Object.entries(MODES).map(([k, m]) => [k, m.name]), () => settings.mode, keep('mode')); choices('pick-level', Object.entries(LEVELS).map(([k, m]) => [k, m.name]), () => settings.level, keep('level'));
   const best = store.get('best.' + settings.level, 0); $('mode-line').textContent = MODES[settings.mode].line + (settings.mode === 'survival' && best ? ` Your record: ${best} wave${best > 1 ? 's' : ''}.` : '');
-  { const a = settings.mode === 'army'; $('btn-solo').textContent = a ? 'Storm the playroom' : 'Fly against bots'; $('btn-host').classList.remove('faint'); }
+  { const a = settings.mode === 'army', none = settings.mode !== 'survival' && !botCountOf(settings.mode); $('btn-solo').textContent = none ? (a ? 'Try the guns on your own' : 'Fly on your own') : a ? 'Storm the playroom' : 'Fly against bots'; if (!inGame) { $('bots-label').textContent = settings.mode === 'survival' ? 'Raiders' : 'Bots'; buildBots('pick-bots'); $('main-buttons').classList.toggle('two', settings.mode === 'teams'); $('pick-level').classList.toggle('faint', none); } boardHost(); }
   choices('pick-type', Object.entries(TYPES).map(([k, t]) => [k, t.name]), () => settings.type, v => { keep('type')(v); if (!inGame) showPlane(); else if (me && v !== me.type) $('type-line').dataset.next = 1; }); const T = TYPES[settings.type]; $('type-line').textContent = (settings.mode === 'army' && !inGame ? 'Yours when you earn your wings. ' : '') + T.line + (inGame && me && settings.type !== me.type ? '. Yours from your next take-off' : '');
   const st = $('type-stats'); st.textContent = ''; ['Speed', 'Turning', 'Hull', 'Guns'].forEach((n, i) => { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('i'); a.textContent = n; b.style.setProperty('--v', T.stars[i] / 5); d.append(a, b); st.appendChild(d); });
 }
@@ -545,12 +564,12 @@ function initMenu() {
   $('btn-share').onclick = async () => { const url = inviteLink(); if (navigator.share) { try { await navigator.share({ title: 'Toy Aces', text: 'Join my Toy Aces dogfight! Room ' + net.code.toUpperCase(), url }); return; } catch (e) { if (e.name === 'AbortError') return; } } $('btn-copy').click(); };
   $('btn-host').onclick = () => startHost(); $('btn-solo').onclick = () => startSolo(); $('btn-join').onclick = () => startJoin(room); $('btn-resume').onclick = () => toggle('menu', false); $('btn-leave').onclick = () => { net.close(); location.href = location.pathname; };
   $('btn-menu').onclick = () => { document.exitPointerLock?.(); touch.reset?.(); $('pause-line').textContent = mode === 'solo' ? 'Paused' : 'Room ' + net.code.toUpperCase() + '. The match keeps going.'; toggle('btn-invite2', mode !== 'solo'); toggle('menu', true); toggle('resume-box', true); toggle('join-box', false); toggle('main-buttons', false); buildChoices(); }; $('btn-board').onclick = () => toggle('board', $('board').classList.contains('hidden')); $('btn-view').onclick = () => { camMode ^= 1; };
-  $('btn-fs').onclick = () => toggle('ios-tip', true); $('btn-board2').onclick = () => $('btn-board').onclick(); $('btn-invite2').onclick = () => showInvite(); $('btn-invite').onclick = () => showInvite(); $('btn-addbot').onclick = () => addBot(); $('btn-rmbot').onclick = () => removeBot();
+  $('btn-fs').onclick = () => toggle('ios-tip', true); $('btn-board2').onclick = () => $('btn-board').onclick(); $('btn-invite2').onclick = () => showInvite(); $('btn-invite').onclick = () => showInvite();
   const again = () => { if (mode === 'client') return; if (army.on) { army.begin(); army.shown = false; } else match.begin(); }; $('btn-reset').onclick = () => { toggle('board', false); again(); }; $('btn-again').onclick = again; for (const b of [$('btn-change'), $('btn-quit')]) b.onclick = () => $('btn-leave').onclick();
   $('btn-copy').onclick = async () => { const i = $('invite-link'); try { await navigator.clipboard.writeText(i.value); $('btn-copy').textContent = 'Copied'; } catch (e) { i.select(); $('btn-copy').textContent = 'Select and copy'; } setTimeout(() => $('btn-copy').textContent = 'Copy link', 2000); }; for (const b of document.querySelectorAll('.panel .close')) b.onclick = () => b.closest('.panel').classList.add('hidden');
 }
 function inviteLink() { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', net.code); const sig = params.get('signal'); if (sig) u.searchParams.set('signal', sig); return u.toString(); }
-function showInvite() { if (mode !== 'host' && mode !== 'client') { hud.center('This match is just you and the bots.\nHost a match to play with friends.', 3); return; } $('invite-link').value = inviteLink(); $('invite-code').textContent = net.code.toUpperCase(); { const b = $('invite').querySelector('.close'); if (b && army.on) b.textContent = 'Start fighting'; } toggle('invite', true); }
+function showInvite() { if (mode !== 'host' && mode !== 'client') { hud.center('This match is just you and the bots.\nHost a match to play with friends.', 3); return; } $('invite-link').value = inviteLink(); $('invite-code').textContent = net.code.toUpperCase(); { const b = $('invite').querySelector('.close'); if (b && army.on) b.textContent = 'Start fighting'; } boardHost(); toggle('invite', true); }
 // phones: full screen from the first tap. iPhones can't, so they get a button that explains the home screen way.
 if (isTouch) {
   stayFullscreen(() => settings.fullscreen); toggle('btn-fs', !canFullscreen() && !isFullscreen()); toggle('fullscreen-row', canFullscreen());
@@ -561,11 +580,11 @@ function checkRotate() { toggle('rotate', isTouch && inGame && innerHeight > inn
 addEventListener('resize', () => checkRotate()); addEventListener('orientationchange', () => setTimeout(checkRotate, 200));
 function enterGame(m) {
   if (isTouch && settings.fullscreen) goFullscreen(); mode = m; inGame = true; sound.unlock(); document.body.classList.add('playing'); checkRotate(); toggle('menu', false); toggle('hud', true); touch.reset?.(); $('btn-invite').classList.toggle('hidden', m === 'solo');
-  $('room-tag').textContent = m === 'solo' ? 'Against bots' : 'Room ' + net.code.toUpperCase() + (m === 'host' ? ', you are hosting' : ''); if (m === 'client') { respawn(me); updateBoard(); } else if (settings.mode === 'army') army.start(me); else match.begin({ mode: settings.mode, level: settings.level }); if (!isTouch && !army.on) hud.center('Click to steer with the mouse', 3);
+  if (m === 'client') { respawn(me); updateBoard(); } else if (settings.mode === 'army') army.start(me); else match.begin({ mode: settings.mode, level: settings.level }); tagRoom(); if (!army.on) { const L = []; if (m !== 'client' && match.alone) L.push(m === 'host' ? 'The house is yours until your friends arrive' : 'No bots: you have the house to yourself'); if (!isTouch) L.push('Click to steer with the mouse'); if (L.length) hud.center(L.join('.\n'), L.length > 1 ? 5 : 3); }
 }
 function makeMe(id) { me = addPlane(id, settings.name, settings.color, { type: settings.type }); cockpit = new Cockpit(overlay); }
 function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join', 'btn-join-code']) $(id).disabled = b; setStatus(text || ''); $('status').classList.toggle('busy', b); }
-async function startSolo(bots = null) { if (mode) return; if (settings.mode === 'army') { busy(true, 'Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); busy(false, 'The army men could not load. Check your connection and try again.'); return; } busy(false); if (mode) return; } makeMe('me'); enterGame('solo'); if (bots !== null) { while (match.bots().length > bots) removeBot(); while (match.bots().length < bots) addBot(); } }
+async function startSolo(bots = null) { if (mode) return; if (bots !== null) settings.bots = { ...settings.bots, ffa: bots, army: bots }; if (settings.mode === 'army') { busy(true, 'Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); busy(false, 'The army men could not load. Check your connection and try again.'); return; } busy(false); if (mode) return; } makeMe('me'); enterGame('solo'); }
 // a sheet over the picture while something is being fetched; '' takes it away
 function cover(text) { toggle('cover', !!text); $('cover-text').textContent = text || ''; }
 // the friend's match is on foot: fetch the soldiers, then ask for a place
@@ -583,7 +602,7 @@ async function startJoin(code) {
 }
 
 // a small handle for automated tests
-window.__toyaces = { touch, world, planes, camera, R, fx, props, nav, sound, hud, net, lock, rockets, input, keys, settings, pickups, step, render, startHost, startJoin, startSolo, addBot, killPlane, botRocket, fireRocket, steerRocket, ROCKET_SPEED, ROCKET_LIFE, onMyKill, applyDamage, army, match, powers, replay, cat, addPlane, G, swat, onDeath, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, set myRockets(v) { myRockets = v; }, get myRockets() { return myRockets; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: Math.round(p.hp), k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)), room: world.roomAt(p.pos).name })) };
+window.__toyaces = { touch, world, planes, camera, R, fx, props, nav, sound, hud, net, lock, rockets, input, keys, settings, pickups, step, render, startHost, startJoin, startSolo, setBots, recrew, addBot, killPlane, botRocket, fireRocket, steerRocket, ROCKET_SPEED, ROCKET_LIFE, onMyKill, applyDamage, army, match, powers, replay, cat, addPlane, G, swat, onDeath, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, set myRockets(v) { myRockets = v; }, get myRockets() { return myRockets; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: Math.round(p.hp), k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)), room: world.roomAt(p.pos).name })) };
 
 initMenu(); addEventListener('pagehide', () => net.close());
 frame(true); tune(); last = performance.now(); $('loading').classList.add('gone'); setTimeout(() => $('loading').remove(), 800); toggle('menu', true); requestAnimationFrame(loop);
