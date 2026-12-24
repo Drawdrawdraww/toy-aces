@@ -35,13 +35,14 @@ async function relay(list) {
 // row(name, state, text) is called as answers come in; state is 'wait', 'good', 'fair' or 'bad'. Returns the verdict in one sentence.
 export async function checkConnection(row) {
   if (!window.RTCPeerConnection) { row('Browser', 'bad', 'Cannot connect to other players'); return 'This browser cannot play online. Try Chrome, Edge, Firefox or Safari.'; }
-  row('Matchmaking', 'wait', 'Asking…'); row('Direct link', 'wait', 'Asking…'); row('Relay', 'wait', 'Asking…');
+  const own = await findRelays(true), some = own.state !== 'empty'; // most copies of the game have no relay, and then there is nothing to say about one
+  row('Matchmaking', 'wait', 'Asking…'); row('Direct link', 'wait', 'Asking…'); if (some) row('Relay', 'wait', 'Asking…');
   const [mm, road, rel] = await Promise.all([
     matchmaking().then(ok => { row('Matchmaking', ok ? 'good' : 'bad', ok ? 'Working' : 'No answer'); return ok; }),
-    direct().then(k => { row('Direct link', k === 'easy' ? 'good' : 'fair', { easy: 'Your network allows it', strict: 'Strict network, needs the relay', shut: 'Blocked here, needs the relay' }[k]); return k; }),
-    findRelays(true).then(async r => { if (r.state === 'empty') { row('Relay', 'bad', 'Not set up yet'); return { ok: false, why: 'empty' }; } if (r.state === 'broken') { row('Relay', 'bad', 'The relay settings are incomplete'); return { ok: false, why: 'broken' }; } const x = await relay(r.list); row('Relay', x.ok ? 'good' : 'bad', x.ok ? 'Working' + (x.ms ? ', ' + x.ms + ' ms' : '') : x.why === 'refused' ? 'Wrong username or password' : 'No answer'); return x; })]);
+    direct().then(k => { row('Direct link', k === 'easy' ? 'good' : 'fair', { easy: 'Your network allows it', strict: 'Only on the same Wi-Fi', shut: 'Only on the same Wi-Fi' }[k]); return k; }),
+    (async r => { if (!some) return { ok: false, why: 'empty' }; if (r.state === 'broken') { row('Relay', 'bad', 'The relay settings are incomplete'); return { ok: false, why: 'broken' }; } const x = await relay(r.list); row('Relay', x.ok ? 'good' : 'bad', x.ok ? 'Working' + (x.ms ? ', ' + x.ms + ' ms' : '') : x.why === 'refused' ? 'Wrong username or password' : 'No answer'); return x; })(own)]);
   if (!mm) return 'Online play cannot start from here right now. Check your internet, or try again in a minute.';
   if (rel.ok) return 'All set. Friends can join from any network.';
-  if (road === 'easy') return 'Friends on your Wi-Fi can join. Friends elsewhere can join only if their network is easy-going too, because the relay is not working.';
-  return 'Only friends on the same Wi-Fi can join, because the relay is not working.';
+  if (road === 'easy') return 'Friends on your Wi-Fi can join. Friends elsewhere can join only if their network allows it too.';
+  return 'Only friends on the same Wi-Fi can join from here.';
 }

@@ -1,5 +1,5 @@
 {
-  "help": "Lets friends on different networks play together. Paste the server, username and password of your free relay account between the quotes. See 'Friends on other networks' in README.md.",
+  "help": "Lets friends on different networks play together. Paste the server, username and password of your free relay account between the quotes. Optional: the game works without it. See the README.",
   "server": "",
   "username": "",
   "password": ""

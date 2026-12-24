@@ -137,14 +137,14 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 
 - Players connect straight to the host's browser over WebRTC, using [PeerJS](https://peerjs.com/).
 - PeerJS's free public server only introduces the browsers to each other. If that server is down, nobody can join until it is back.
-- Many networks (mobile networks, shared Wi-Fi, schools, offices) refuse direct connections. The match then goes through a relay, if you have set one up: see below. Without one, only friends on the same Wi-Fi, or on easy-going networks, can join.
-- **Test my connection** in the menu says whether matchmaking, the direct link and the relay work from where you are.
+- Many networks (mobile networks, shared Wi-Fi, schools, offices) refuse direct connections. So play on the same Wi-Fi: that always works best. Friends elsewhere can join only if both networks allow it.
+- **Test my connection** in the menu says whether friends on other networks have a chance of joining you.
 - Works best with 2 to 6 players. Everyone's data goes through the host, so the host needs a decent connection.
 - You can run your own PeerJS server and add `?signal=yourhost:443` to the link.
 
-### Friends on other networks
+### Optional: a relay for friends on other networks
 
-PeerJS used to include two free relays, but they no longer exist, so the game needs one of its own. It takes five minutes, once:
+The game works without this. A relay lets friends join from any network, but it needs a free account with a relay service:
 
 1. Make a free account at [expressturn.com](https://www.expressturn.com/). Its free plan covers 1,000 GB a month; a match uses roughly 0.1 to 0.2 GB per hour for each friend who goes through the relay.
 2. Its dashboard shows a server (such as `free.expressturn.com:3478`), a username and a password.
