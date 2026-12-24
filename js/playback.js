@@ -1,9 +1,9 @@
 // The winning shot, once more: every device keeps the last seconds of the floor war (bodies, shots, flying blocks, smoke, noise)
 // and plays them back from better places, slowed right down when it matters. Built for the army men; the planes have replay.js.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=32';
-import { K } from './troops.js?v=32';
-import { $ } from './hud.js?v=32';
+import { lit } from './shaders.js?v=33';
+import { K } from './troops.js?v=33';
+import { $ } from './hud.js?v=33';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = new V3(0, 1, 0), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _q = new Q4(), _r = new Q4(), _M = new THREE.Matrix4(), _S = new V3();
 const KEEP = 7.5, GAP = 1 / 72, MEN = 18, AFTER = 1.5; // seconds kept, time between pictures, bodies in one, and how long to watch him fall
@@ -38,14 +38,15 @@ export class Playback {
 
   // ---------- choosing the shots ----------
   start() {
-    const A = this.A, G = this.G, f = this.fin, F = this.F; this.want = null; if (!f || F.length < 30) return false; this.rec = false; const mine = this.shots.filter(s => s.o === f.by && s.t1 !== undefined && s.t1 <= f.t + 1e-4 && f.t - s.t1 < 2.5), h = this.hero = f.bash || f.fire ? null : mine[mine.length - 1] || null; if (h && !h.g.boom) { for (const s of mine) if (s.t0 === h.t0 && s !== h && s.t1 === h.t1) (this.swarm ||= []).push(s); }
-    this.Ts = h ? h.t0 : f.t - 0.35; this.Ti = h ? h.ti : f.t; this.boom = !!h?.g.boom; this.T0 = Math.max(F[1].t, this.Ts - 1.75); this.T1 = Math.min(F[F.length - 1].t, Math.max(this.Ti, f.t) + AFTER); this.T = this.T0; if (this.T1 - this.T0 < 0.4) { this.rec = true; return false; }
+    const A = this.A, G = this.G, f = this.fin, F = this.F; this.want = null; if (!f || F.length < 30) return false; this.rec = false; const late = s => Math.abs(s.t1 - f.t) + (s.t1 > f.t + 1e-4 ? 0.02 : 0), mine = this.shots.filter(s => s.o === f.by && s.t1 !== undefined && s.t0 <= f.t + 0.12 && s.t1 <= f.t + 0.35 && f.t - s.t1 < 2.5).sort((a, b) => late(b) - late(a) || a.t0 - b.t0), h = this.hero = f.bash || f.fire ? null : mine[mine.length - 1] || null; /* online, the news of the kill may come a moment before the shot does */ if (h && !h.g.boom) { for (const s of mine) if (s.t0 === h.t0 && s !== h && s.t1 === h.t1) (this.swarm ||= []).push(s); }
+    this.Ts = h ? h.t0 : f.t - 0.35; this.Ti = h ? h.ti : f.t; this.boom = !!h?.g.boom; this.hitT = h ? Math.min(h.t1, f.t) : f.t; if (h && !this.boom) { this.Ti = this.hitT; this.Ts = Math.min(this.Ts, this.hitT); } this.T0 = Math.max(F[1].t, this.Ts - 1.75); this.T1 = Math.min(F[F.length - 1].t, Math.max(this.Ti, f.t) + AFTER); this.T = this.T0; if (this.T1 - this.T0 < 0.4) { this.rec = true; return false; }
     this.V = f.plane ? { plane: f.plane } : { troop: f.troop }; this.K = { troop: f.kt }; this.on = true; this.phase = 'A'; this.u = 0; this.s = 0; this.i = 0; this.rate = 1; this.cut = true;
     // wind everything back to where it was
-    const now = this.t, T0 = this.T0; G.fx.clear(); for (const l of G.fx.lights) l.intensity = 0; this.at = this.L.findIndex(e => e.t >= T0); if (this.at < 0) this.at = this.L.length; this.gate = h ? this.L.findIndex(e => e.gate === h) : -1; for (const s of this.swarm || []) { const j = this.L.findIndex(e => e.gate === s); if (j >= 0) this.gate = Math.min(this.gate, j); } for (const e of this.L) if (e.t >= T0 && e.n === 'decal' && e.i !== undefined && !G.fx.pinned?.has(e.i)) G.fx.hideDecal(e.i);
+    const now = this.t, T0 = this.T0; G.fx.clear(); for (const l of G.fx.lights) l.intensity = 0; this.at = this.L.findIndex(e => e.t >= T0); if (this.at < 0) this.at = this.L.length; this.gate = h ? this.L.findIndex(e => e.gate === h) : -1; for (const s of this.swarm || []) { const j = this.L.findIndex(e => e.gate === s); if (j >= 0) this.gate = Math.min(this.gate, j); } if (h && this.gate >= 0 && h.t1 > this.hitT) { const j = this.L.findIndex(e => e.t >= this.hitT); if (j >= 0) this.gate = Math.min(this.gate, j); } for (const e of this.L) if (e.t >= T0 && e.n === 'decal' && e.i !== undefined && !G.fx.pinned?.has(e.i)) G.fx.hideDecal(e.i);
     for (const d of A.goo.D) d.on = 0; A.goo.hideDrops(); for (const s of A.goo.S) if (s.on && s.born >= T0) A.goo.wipe(s); for (const S of Object.values(A.debris.sets)) for (const b of S.L) if (b.on && b.born >= T0) { b.on = false; b.gone = 1; } A.debris.sweep(); for (const b of A.debris.big) if (b.born >= T0) { b.gone = true; b.m.removeFromParent(); } A.debris.big = A.debris.big.filter(b => !b.gone); A.tread?.back(T0); for (const s of A.shots) s.mesh?.removeFromParent(); A.shots = []; A.blaze.L.length = 0; A.blaze.pools.length = 0;
     const B = this.B = new Map(); for (const e of this.P) { if (e.t < T0) continue; let q = B.get(e.i); if (!q) B.set(e.i, q = { L: [], k: -1 }); q.L.push(e); } const D = A.field.forts.D; for (const [i, q] of B) D.set(q.L[0].a, (i + 1) * 12); A.field.forts.tex.needsUpdate = true;
     this.cast = new Set(); for (const f of F) if (f.t >= T0 - 0.1) for (const t of f.T) this.cast.add(t); for (const t of this.cast) { if (t.root.parent !== G.scene) G.scene.add(t.root); t.root.visible = false; } for (const m of A.men) m.troop.root.visible = false; for (const b of A.bodies) b.troop.root.visible = false; for (const r of G.rockets) r.mesh.visible = false;
+    if (h && !this.boom) { const v = this.where(this.V, this.hitT, new V3()); if (h.at.distanceTo(v) > 0.12) h.at = v; }
     if (h) { this.shell = this.boom ? A.shell(h.g) : this.slug(); this.shell.visible = false; } this.film(); const S = $('replay'); S.classList.remove('hidden'); S.classList.add('army'); $('replay-name').textContent = f.bash ? 'The winning blow' : 'The winning shot'; const w = $('replay-who'); if (w) { w.textContent = f.line; w.style.color = new THREE.Color(f.color).lerp(new THREE.Color('#ffffff'), 0.35).getStyle(); } $('replay-skip').textContent = G.isTouch ? 'Tap to skip' : 'Space or click to skip'; document.body.classList.add('replaying'); G.camera.near = 0.003; G.sound.play('slowmo', { vol: 0.5, wet: 0 }); return true;
   }
   // a bullet worth looking at
@@ -74,13 +75,13 @@ export class Playback {
     if (this.phase === 'C') { const late = this.fin.t - this.Ti > 0.15 && T < this.fin.t - 0.04, u = late ? 0 : (this.uc = (this.uc || 0) + raw); this.rate = late ? 0.42 : u < 0.28 ? 0.06 : u < 0.7 ? lerp(0.06, 0.17, (u - 0.28) / 0.42) : u < 2.1 ? 0.17 : u < 2.8 ? lerp(0.17, 0.60, (u - 2.1) / 0.7) : lerp(0.60, 1, Math.min(1, (u - 2.8) / 0.5)); if (u > 4.0 || T >= this.T1 - 1e-4) { this.stop(); return raw; } }
     return raw * this.rate;
   }
-  next(p) { this.phase = p; this.u = 0; this.uc = 0; if (p === 'C') { this.open = true; if (this.shell && !this.boom) this.shell.visible = false; } this.cut = p === 'B' || !this.hero || (this.chase && !this.lated); if (p === 'B') this.G.sound.play('whoosh', { vol: 0.5, rate: 0.5, wet: 0 }); }
+  next(p) { this.phase = p; this.u = 0; this.uc = 0; if (p === 'C') { this.open = true; if (this.hero && this.hero.t1 > this.hitT) this.T = this.hitT; if (this.shell && !this.boom) this.shell.visible = false; } this.cut = p === 'B' || !this.hero || (this.chase && !this.lated); if (p === 'B') this.G.sound.play('whoosh', { vol: 0.5, rate: 0.5, wet: 0 }); }
   step(dt) {
     const A = this.A, G = this.G; this.T = Math.min(this.T1, this.T + dt); if (!this.open && this.phase !== 'C' && this.hero) this.T = Math.min(this.T, this.boom ? this.Ti : Math.max(this.Ti, this.Ts)); const T = this.T;
     G.fx.mat.uniforms.slow.value = clamp(this.rate * 1.6, 0.10, 1); /* what flies slowly draws no streaks */
     // what went off, goes off again
     const L = this.L, k = clamp(Math.pow(this.rate, 0.34), 0.42, 1); while (this.at < L.length && L[this.at].t <= T && (this.open || this.gate < 0 || this.at < this.gate)) { const e = L[this.at++]; if (e.gate) continue; if (this.phase === 'B' && this.boom && e.n === 'part' && e.a[0] === 2 && e.a[5]?.k === 7) continue; /* the rocket burns more modestly up close */ if (e.n === 'play') { const o = { ...e.a[1] }; if (!o.pos) o.pos = this.where(this.K, T, new V3()); o.rate = (o.rate || 1) * k; e.f.call(e.o, e.a[0], o); } else if (e.n === 'tracer') { e.f.call(e.o, e.a[0], e.a[1], null, false, 0); } else e.f.apply(e.o, e.a); }
-    A.goo.step(dt); A.debris.update(dt); A.flash.update(dt); const Tb = this.open || !this.hero ? T : Math.min(T, this.hero.t1 - 1e-5); this.bodies(Tb); this.blocks(Tb); this.tracers(T);
+    A.goo.step(dt); A.debris.update(dt); A.flash.update(dt); const Tb = this.open || !this.hero ? T : Math.min(T, this.hitT - 1e-5); this.bodies(Tb); this.blocks(Tb); this.tracers(T);
     for (const s of this.shots) if (!s.shown && s.t0 <= T && s.t0 >= this.T0 && (s !== this.hero || this.phase !== 'A')) { s.shown = 1; const t = this.gunOf(s); if (t) A.flash.at(t.muzzle(new V3()), _a.copy(s.v).normalize().clone(), 0.0205 * (s.g.boom ? 0.95 : 0.7), 6); }
   }
   gunOf(s) { const m = this.A.men.find(q => q.id === s.o); if (!m) return null; const t = s.o === this.fin.by ? this.K.troop : m.troop; if (!t.root.visible) return null; t.root.updateMatrixWorld(true); return t; }

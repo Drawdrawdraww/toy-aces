@@ -2,19 +2,19 @@
 // come back as a plane that hunts the rest. The match ends when a third soldier earns his wings.
 // Alone against bots, or with friends in the bots' places (squad.js).
 import * as THREE from 'three';
-import { Field } from './field.js?v=32';
-import { Barracks, TALL, K } from './troops.js?v=32';
-import { segSeg } from './ragdoll.js?v=32';
-import { Hands } from './viewmodel.js?v=32';
-import { GUNS, RL, GLOW, RAD as DEG } from './guns.js?v=32';
-import { Debris, Flash, glass } from './debris.js?v=32';
-import { Fire } from './fire.js?v=32';
-import { Goo } from './goo.js?v=32';
-import { Playback } from './playback.js?v=32';
-import { Squad } from './squad.js?v=32';
-import { $ } from './hud.js?v=32';
-import { LEVELS } from './match.js?v=32';
-import { U } from './shaders.js?v=32';
+import { Field } from './field.js?v=33';
+import { Barracks, TALL, K } from './troops.js?v=33';
+import { segSeg } from './ragdoll.js?v=33';
+import { Hands } from './viewmodel.js?v=33';
+import { GUNS, RL, GLOW, RAD as DEG } from './guns.js?v=33';
+import { Debris, Flash, glass } from './debris.js?v=33';
+import { Fire } from './fire.js?v=33';
+import { Goo } from './goo.js?v=33';
+import { Playback } from './playback.js?v=33';
+import { Squad } from './squad.js?v=33';
+import { $ } from './hud.js?v=33';
+import { LEVELS } from './match.js?v=33';
+import { U } from './shaders.js?v=33';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0);
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _g = new V3(), _dir = new V3(), _p0 = new V3();
@@ -95,7 +95,7 @@ export class Army {
       const push = wx * wx + wz * wz > m.vel.x * m.vel.x + m.vel.z * m.vel.z - 0.004, k = Math.min(1, (m.ground ? (m === this.me ? (push ? 8.6 : 11.5) : 12) : 2.4) * t); m.vel.x += (wx - m.vel.x) * k; m.vel.z += (wz - m.vel.z) * k; m.vel.y -= GRAV * t; const p0 = _a.copy(m.feet); _p0.copy(m.feet); const was = m.ground, dx = m.vel.x * t, dz = m.vel.z * t, L = Math.hypot(dx, dz); m.feet.x += dx; m.feet.y += m.vel.y * t; m.feet.z += dz; const up = F.capsule(m.feet, RAD, h, _b); m.ground = false;
       if (up > 0.55 && m.vel.y <= 0.02) { m.ground = true; m.vel.y = 0; } else if (_b.y < -1e-5 && m.vel.y > 0) m.vel.y = 0;
       if (L > 1e-6) { const got = ((m.feet.x - p0.x) * dx + (m.feet.z - p0.z) * dz) / L; if (got < L * 0.55) { // something low in the way: try stepping onto it
-        const q = _c.copy(p0); q.y += STEP; if (was || m.vel.y > 0) { F.capsule(q, RAD, h, _d); const qx = q.x, qz = q.z; q.x += dx * 1.5 + dx / L * 0.004; q.z += dz * 1.5 + dz / L * 0.004; F.capsule(q, RAD, h, _d); const g2 = ((q.x - p0.x) * dx + (q.z - p0.z) * dz) / L; if (g2 > got + L * 0.3 && q.y - p0.y < STEP * 1.5) { const d = F.hit(_d.set(q.x, q.y + 0.02, q.z), _e.set(q.x, q.y - STEP * 1.2, q.z)); if (d && d.normal.y > 0.6 && d.point.y > p0.y - 0.002) { m.feet.set(q.x, d.point.y + 0.0005, q.z); m.ground = true; m.vel.y = Math.min(m.vel.y, 0); } } void qx; void qz; }
+        for (const up_ of F.loose && was && this.rubble(p0, dx / L, dz / L) ? [STEP, 0.046, 0.064] : [STEP]) { const q = _c.copy(p0); q.y += up_; if (was || m.vel.y > 0) { F.capsule(q, RAD, h, _d); const qx = q.x, qz = q.z; q.x += dx * 1.5 + dx / L * 0.004; q.z += dz * 1.5 + dz / L * 0.004; F.capsule(q, RAD, h, _d); const g2 = ((q.x - p0.x) * dx + (q.z - p0.z) * dz) / L; if (g2 > got + L * 0.3 && q.y - p0.y < up_ * 1.5) { const d = F.hit(_d.set(q.x, q.y + 0.02, q.z), _e.set(q.x, q.y - up_ * 1.2, q.z)); if (d && d.normal.y > (up_ > STEP ? 0.35 : 0.6) && d.point.y > p0.y - 0.002) { m.feet.set(q.x, d.point.y + 0.0005, q.z); m.ground = true; m.vel.y = Math.min(m.vel.y, 0); if (up_ > STEP) { m.vel.x *= 0.72; m.vel.z *= 0.72; } break; } } void qx; void qz; } }
         if (got < L * 0.2 && !m.ground) { m.vel.x *= 0.9; m.vel.z *= 0.9; } } }
       if (was && !m.ground && !(m.jumped > 0) && m.vel.y <= 0) { const q = _c.copy(m.feet); q.y -= 0.018; const u = F.capsule(q, RAD, h, _d); if (u > 0.55) { m.feet.copy(q); m.ground = true; m.vel.y = 0; } } // stay on slopes going down
       if (m.feet.y < 0) { m.feet.y = 0; m.ground = true; m.vel.y = Math.max(0, m.vel.y); }
@@ -103,6 +103,9 @@ export class Army {
     }
     if (!Number.isFinite(m.feet.x + m.feet.y + m.feet.z)) this.spawn(m); m.pos.copy(m.feet); m.pos.y += h * 0.55;
   }
+
+  // is it fallen blocks that bar the way? He scrambles over those, higher than he would step otherwise
+  rubble(p, x, z) { for (const y of [0.012, 0.034]) { const h = this.field.hit(_d.set(p.x, p.y + y, p.z), _e.set(p.x + x * 0.034, p.y + y, p.z + z * 0.034)); if (h && h.pc >= 0 && this.field.forts.P[h.pc].st === 2) return true; } return false; }
 
   // ---------- shooting ----------
   // how far a shot can stray from where the gun points, in radians
@@ -408,6 +411,8 @@ export class Army {
   hud(dt) {
     const G = this.G, H = G.hud, m = this.me, g = m.gun, W = innerWidth, alive = m.alive && !this.over, set = (id, t) => { const e = $(id); if (e._t !== t) { e._t = t; e.textContent = t; } }; H.basics(dt, G.camera, alive); const sp = this.spread(m), px = Math.max(5, sp / Math.tan(G.camera.fov * Math.PI / 360) * innerHeight / 2), x = $('cross'); x.style.setProperty('--s', px.toFixed(1) + 'px'); x.style.opacity = !alive || this.scope || this.sprint ? 0 : this.ads > 0.55 || m.rel ? 0 : 1; $('scope').classList.toggle('hidden', !(alive && this.scope));
     set('gun-name', this.rested && alive ? g.name + ', braced' : g.name); set('gun-ammo', m.rel && !m.rel.stage ? 'Reloading' : String(m.ammo)); set('gun-mag', m.rel && !m.rel.stage ? '' : '/ ' + g.mag); $('gun-ammo').classList.toggle('low', m.ammo <= g.mag * 0.25 && !m.rel); const hp = Math.max(0, m.hp).toFixed(0) + '%', b = $('man-hp'); if (b._w !== hp) { b._w = hp; b.style.width = hp; b.parentElement.classList.toggle('low', m.hp < 35); } $('kitbox').style.visibility = alive ? '' : 'hidden';
+    // online: whose head is that in your sights?
+    if (this.link && (this.whoT = (this.whoT || 0) - dt) <= 0) { this.whoT = 0.08; let b = null, bd = 1; if (alive && !this.sprint) { const e = m.look(_e).clone(), f = m.forward(new V3()); for (const o of this.men) { if (o === m || !o.alive || o.plane) continue; _a.subVectors(_b.copy(o.feet).setY(o.feet.y + o.eye * 0.68), e); const l = _a.length(); if (l > 4.5) continue; const q = _a.divideScalar(l).angleTo(f) / (0.030 + 0.030 / l); if (q < bd && this.field.clear(e, _b)) { bd = q; b = o; } } } const n = $('aim-name'), t = b ? b.name : ''; if (n._t !== t) { n._t = t; if (t) { n.textContent = t; n.style.color = new THREE.Color(b.color).lerp(new THREE.Color('#ffffff'), 0.4).getStyle(); } n.classList.toggle('on', !!t); } }
     // when somebody is flying: how well hidden are you?
     const fly = [...G.planes.values()].filter(p => p.alive && this.foe(p, m)), s = $('sky'); s.classList.toggle('hidden', !fly.length || !alive); if (fly.length && alive && (this.skT = (this.skT || 0) - dt) <= 0) { this.skT = 0.2; const e = m.look(new V3()), seen = fly.some(p => p.pos.distanceTo(m.pos) < 6 && this.field.clear(e, p.pos) && this.G.world.clear(e, p.pos)), k = this.field.node(m.feet), o = k >= 0 ? this.field.sky(k) : 1; s.className = seen ? 'seen' : o < 0.3 ? 'safe' : 'open'; set('sky-text', seen ? 'A plane can see you' : o < 0.3 ? 'Well hidden' : 'In the open'); }
     if (this.paused && $('menu').classList.contains('hidden')) H.center('Paused.\nClick to go on', 0.0002); else if (alive && this.link && this.locked && !G.isTouch && !G.mouse.locked && !G.mouse.free && $('menu').classList.contains('hidden')) H.center('Click to look around', 0.2); else if (!m.alive && !this.over && !m.place) H.center(`${m.how}\nBack on your feet in ${Math.max(0, Math.ceil(m.back - this.t))}`, 0.2); if (G.isTouch) { const pb = $('power-btn'); pb.classList.toggle('empty', m.ammo >= g.mag); if (pb._r !== 1) { pb._r = 1; $('power-name').textContent = 'Reload'; $('power-n').textContent = ''; } $('rocket-btn').classList.toggle('on', this.aimHold); } void W;
