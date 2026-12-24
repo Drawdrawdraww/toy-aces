@@ -51,7 +51,7 @@ A match on foot: you and seven bots, or as many as you like up to 11, or you and
 - **With friends:** the host presses Host a match for friends and sends the link or the code. You can join in the middle of a match: you take over the bot who is furthest behind, with his gun, or start level with him if friends come on top. If somebody leaves, a bot carries on for him. Point your gun at a soldier to read his name. The host starts the next match.
 - With no bots and nobody else there you can try every gun: turn the mouse wheel, or tap the name of your gun on a phone.
 - When a plane is up, a sign at the top says whether you are well hidden, in the open or seen. Get under a book, a bridge or the furniture.
-- The toy train doesn't stop, and Marmalade goes for soldiers who move.
+- The toy train never stops for a soldier, and Marmalade goes for soldiers who move.
 - **Keyboard and mouse:** W A S D move, Shift runs, Space jumps, C crouches (while running: slides), Q and E lean, left click fires, right click aims, R reloads, V hits, F looks at your gun. Hold Shift to steady the sniper's scope.
 - **Phone:** left thumb moves (push right up to run), right thumb looks. Fire, Jump, Aim, Reload and Hit are round buttons.
 
@@ -84,15 +84,18 @@ One side flies, the other defends the toy town. Then they change places, and the
 
 One to four plastic soldiers against Marmalade. She can't be hurt, only fooled, and the whole house is open to you, not just the playroom.
 
-- **Two missions so far.** *Lights out:* she sleeps in the playroom. Find the key, the wheel and the steering wheel of a tin truck, fit them, wind it up, crash through the cardboard at the door and drive down the hall to headquarters, a mouse hole in the hall. *The basket:* she keeps prisoners in her basket by the fire. Lure her away, untie them, and bring them home on foot or in the back of the truck.
+- **Mission 1, Lights out.** She sleeps in the playroom, lightly and never for long. A tin truck needs three parts. The key lies under her paw, and every few seconds she lifts it. A wheel hangs on the last wagon of the toy train, which stops beside her bed now and then. The steering wheel is up on the little table, and the orange track leads there. Fit them, wind the spring all the way up, crash through the cardboard at the door, and shake her off before you drive home: she won't let go while she can see you.
+- **Mission 2, The basket.** She keeps prisoners in her basket by the fire, and her favourite between her paws. Somewhere in the room lies a clockwork mouse, and nothing interests her more: wind it up, let it go away from the basket, and untie them while she is busy. She counts them, so she will come looking. A prisoner she takes back is not tied up again. Headquarters only opens when she isn't behind you.
 - **Story** plays the missions one after the other and remembers how far you got. You can also pick a single mission. Online the host chooses. If a mission fails, you start that one again.
-- Where she sleeps, where the truck stands and where the parts lie changes every time.
-- **Her ears:** she hears running and engines from far off, walking when you are near, and shots everywhere. Crouching is almost silent.
-- **Her eyes:** she sees what moves. When she looks your way, stand still. The eye at the top of the screen shows her mood, and the bar next to it fills as she begins to notice you.
+- Where she sleeps, where the truck stands and where the smaller things lie changes every time. Each mission opens with a few shots that show you what is waiting. Any key or a tap skips them.
+- **Her ears:** she hears running and engines from far off, walking when you are near, and shots everywhere. Crouching is almost silent. Round her bed lie squeaky mice, toffee wrappers and balls with a bell in them: go round them. The little waves next to the eye show how loud you are.
+- **Her eyes:** she sees what moves. When she looks your way, stand still, but don't count on it: out in the open the same trick only works once or twice. The eye at the top of the screen shows her mood, and the bar next to it fills as she begins to notice you.
+- **Her leap:** she gathers herself first. Jump aside at the last moment.
 - **Toys:** a ball of wool or a treat keeps her busy for a while, and the red light on your pistol for as long as she can chase it. There is more wool and treats at headquarters.
+- **The truck** is seen from behind. Boost makes it faster but eats the spring, and when that has run down somebody has to wind it up again at the back. She can't follow you deep under low furniture, though her paw reaches in a little way. Wool and treats drop behind you.
 - **If she catches you,** she carries you to her basket and tangles you in wool. A friend can untie you, or you can wriggle free slowly. The mission fails when everybody is in the basket, or, when you play alone, when she has caught you too often: 5 times on Easy, 3 on Normal, 2 on Ace.
-- **Medals:** up to three stars, for not being caught and for being quick.
-- **Keyboard and mouse:** hold F to pick up, fit, wind, untie and climb in, 1 throws wool, 2 throws a treat, hold the right button for the light. In the truck, W A S D drives, Space sounds the horn, F gets out. **Phone:** the same things are round buttons.
+- **Medals:** up to three stars, for not being caught and for being quick (10 minutes for the first mission, 9 for the second).
+- **Keyboard and mouse:** hold F to pick up, fit, wind, untie and climb in, 1 throws wool, 2 throws a treat, hold the right button for the light. In the truck, W A S D drives, Shift is boost, the right button looks back, 1 and 2 drop toys behind you, H sounds the horn, C switches to the view from the seat, F gets out. **Phone:** the same things are round buttons.
 
 ## Planes
 

@@ -1,9 +1,9 @@
 // The winning shot, once more: every device keeps the last seconds of the floor war (bodies, shots, flying blocks, smoke, noise)
 // and plays them back from better places, slowed right down when it matters. Built for the army men; the planes have replay.js.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=39';
-import { K } from './troops.js?v=39';
-import { $ } from './hud.js?v=39';
+import { lit } from './shaders.js?v=40';
+import { K } from './troops.js?v=40';
+import { $ } from './hud.js?v=40';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = new V3(0, 1, 0), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _q = new Q4(), _r = new Q4(), _M = new THREE.Matrix4(), _S = new V3();
 const KEEP = 7.5, GAP = 1 / 72, MEN = 18, AFTER = 1.5; // seconds kept, time between pictures, bodies in one, and how long to watch him fall

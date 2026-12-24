@@ -27,7 +27,7 @@ C.envmap_physical_pars_fragment += /* glsl */`
   #ifdef USE_LIGHTMAP
     uniform sampler2D tShade; uniform vec4 shadeM; uniform float shadeOn;
   #endif
-  vec3 taProbe(vec3 p, vec3 n) { vec3 u = p * pA + pB; return max(texture(tP0, u).rgb + n.x * texture(tP1, u).rgb + n.y * texture(tP2, u).rgb + n.z * texture(tP3, u).rgb, vec3(0.)); }
+  vec3 taProbe(vec3 p, vec3 n) { vec3 u = p * pA + pB, a = max(texture(tP0, u).rgb, vec3(1e-4)), x = 1. + (n.x * texture(tP1, u).rgb + n.y * texture(tP2, u).rgb + n.z * texture(tP3, u).rgb) / a; return a * .5 * (x + sqrt(x * x + .30)); } // no colour ever drops to nothing on the far side: between window and fire that made a rainbow
   float taLum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
   #ifdef TA_VL
     centroid varying vec3 vIrr; uniform float vlR;

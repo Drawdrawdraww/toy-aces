@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=39';
-import { lodReady, lighter } from './lod.js?v=39';
+import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=40';
+import { lodReady, lighter } from './lod.js?v=40';
 
-const A = 'assets/', VER = '?v=39', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const A = 'assets/', VER = '?v=40', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const loadGLB = url => gltf.loadAsync(A + url + VER);
 export const loadJSON = async url => (await fetch(A + url + VER)).json();
 const texCache = new Map(); let maxAniso = 4, texScale = 1, near = false;
@@ -162,14 +162,14 @@ export async function buildWorld(scene, renderer, Q, progress, roomy = false) {
     for (let i = 0; i < 5; i++) { const a = new THREE.Group(); a.rotation.y = i * Math.PI * 0.4; const g = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.003, bevelSegments: 1 }); g.scale(S, S, S); g.rotateX(-Math.PI / 2 + 0.2); const bl = new THREE.Mesh(g, wood); bl.position.x = 0.17 * S; bl.castShadow = true; const ar = new THREE.Mesh(new THREE.BoxGeometry(0.16 * S, 0.012 * S, 0.03 * S), brass); ar.position.x = 0.14 * S; a.add(bl, ar); fanG.add(a); }
     anim.push((dt, t) => { fanG.rotation.y = -t * 4.2; }); }
   // toy train on its track
-  const TR = J.fix.train.map(v => v * S), train = []; { const red = dyn({ color: '#b4261d', roughness: 0.3 }), blk = dyn({ color: '#1b1c1f', roughness: 0.4, metalness: 0.4 }), br = dyn({ color: '#d0a354', metalness: 1, roughness: 0.25 }), grn = dyn({ color: '#23614a', roughness: 0.3 }), cr = dyn({ color: '#e8dcc2', roughness: 0.4 });
+  const TR = J.fix.train.map(v => v * S), train = [], rail = { lag: 0, t: 0, still: false }; /* a mission can make it wait at a stop */ { const red = dyn({ color: '#b4261d', roughness: 0.3 }), blk = dyn({ color: '#1b1c1f', roughness: 0.4, metalness: 0.4 }), br = dyn({ color: '#d0a354', metalness: 1, roughness: 0.25 }), grn = dyn({ color: '#23614a', roughness: 0.3 }), cr = dyn({ color: '#e8dcc2', roughness: 0.4 });
     const add = (g, geo, m, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x * S, y * S, z * S); q.rotation.set(rx, 0, rz); q.scale.setScalar(S); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
     for (let c = 0; c < 4; c++) { const g = new THREE.Group(); moving.add(g); train.push(g);
       for (const z of [-0.05, 0, 0.05]) for (const x of [-0.05, 0.05]) add(g, new THREE.CylinderGeometry(0.02, 0.02, 0.01, 16), c ? blk : br, x, 0.045, z, 0, Math.PI / 2);
       add(g, new THREE.BoxGeometry(0.09, 0.02, 0.2), blk, 0, 0.062, 0);
       if (!c) { add(g, new THREE.CylinderGeometry(0.036, 0.036, 0.12, 24), red, 0, 0.11, -0.035, Math.PI / 2); add(g, new THREE.CylinderGeometry(0.038, 0.038, 0.008, 24), br, 0, 0.11, -0.096, Math.PI / 2); add(g, new THREE.BoxGeometry(0.085, 0.1, 0.07), red, 0, 0.12, 0.06); add(g, new THREE.BoxGeometry(0.1, 0.012, 0.09), blk, 0, 0.176, 0.06); add(g, new THREE.CylinderGeometry(0.018, 0.011, 0.05, 16), blk, 0, 0.165, -0.065); add(g, new THREE.SphereGeometry(0.016, 16, 10), br, 0, 0.146, -0.015); }
       else { add(g, new THREE.BoxGeometry(0.085, 0.075, 0.18), [grn, cr, red][c - 1], 0, 0.11, 0); add(g, new THREE.BoxGeometry(0.095, 0.01, 0.19), blk, 0, 0.152, 0); for (const x of [-0.0432, 0.0432]) for (const z of [-0.05, 0, 0.05]) add(g, new THREE.BoxGeometry(0.002, 0.03, 0.032), br, x, 0.118, z); } }
-    anim.push((dt, t) => { train.forEach((g, i) => { const a = -t * 0.32 + i * 0.112; g.position.set(TR[0] + Math.cos(a) * TR[2], 0.03 * S, TR[1] + Math.sin(a) * TR[3]); g.rotation.y = Math.atan2(Math.sin(a) * TR[2], -Math.cos(a) * TR[3]) + Math.PI; }); }); }
+    anim.push((dt, t) => { rail.t = t; train.forEach((g, i) => { const a = -(t - rail.lag) * 0.32 + i * 0.112; g.position.set(TR[0] + Math.cos(a) * TR[2], 0.03 * S, TR[1] + Math.sin(a) * TR[3]); g.rotation.y = Math.atan2(Math.sin(a) * TR[2], -Math.cos(a) * TR[3]) + Math.PI; }); }); }
 
   const spawns = J.spawn.map(V), lamps = J.lamps.map(l => ({ p: V(l), on: true }));
   let lampN = 0; function killLamp(p) { for (const l of lamps) if (l.on && l.p.distanceTo(p) < 0.42) { l.on = false; U.dead.value[lampN++ % 8].set(l.p.x, l.p.y, l.p.z, U.time.value); return l.p; } return null; }
@@ -194,6 +194,6 @@ export async function buildWorld(scene, renderer, Q, progress, roomy = false) {
   function mirrorLod(on) { for (const [m] of camRoom.solid || []) if (m.userData.lod) m.geometry.index = m.userData.lod[on || Q === 'low' ? 1 : 0]; }
   function setDynRoom(r) { dynRoom.rMin.value.copy(r.rMin.value); dynRoom.rMax.value.copy(r.rMax.value); dynRoom.rC.value.copy(r.rC.value); dynRoom.avg.value = r.avg.value; }
 
-  return { J, S, V, scene, rooms, roomList, doors, floors, casters, probes, sun, sunDir, garden, gardenMat, spawns, lamps, killLamp, hit, clear, free, collide, contact, inside, roomAt, see, mirrorLod, setDynRoom, get camRoom() { return camRoom; }, dynMats, dyn, moving, train, fan, bounds: B, fire: V(J.fix.fire), center: new THREE.Vector3(0, 1.6 * S, 0), update(dt, t) { U.time.value = t; for (const f of anim) f(dt, t); }, picks: J.pick.map(([k, p]) => ({ k, p: V(p) })), collision: cp, material, setToys: t => { toys = t; }, navNodes: J.nodes.map(V), props: J.props, tris: cp.length / 9 };
+  return { J, S, V, scene, rooms, roomList, doors, floors, casters, probes, sun, sunDir, garden, gardenMat, spawns, lamps, killLamp, hit, clear, free, collide, contact, inside, roomAt, see, mirrorLod, setDynRoom, get camRoom() { return camRoom; }, dynMats, dyn, moving, train, rail, fan, bounds: B, fire: V(J.fix.fire), center: new THREE.Vector3(0, 1.6 * S, 0), update(dt, t) { U.time.value = t; for (const f of anim) f(dt, t); }, picks: J.pick.map(([k, p]) => ({ k, p: V(p) })), collision: cp, material, setToys: t => { toys = t; }, navNodes: J.nodes.map(V), props: J.props, tris: cp.length / 9 };
 }
 const _v = new THREE.Vector3(), _e1 = new THREE.Vector3(), _e2 = new THREE.Vector3();

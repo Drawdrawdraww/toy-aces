@@ -1,8 +1,8 @@
 // Two sides of plastic soldiers, red and blue: who is on which, the two guns each man carries, and the part of the screen that goes with them.
 // Hold the Fort (hold.js) and Air Raid (raid.js) are both built on this.
 import * as THREE from 'three';
-import { GUNS } from './guns.js?v=39';
-import { $ } from './hud.js?v=39';
+import { GUNS } from './guns.js?v=40';
+import { $ } from './hud.js?v=40';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, _a = new V3(), _k = new THREE.Color(), write = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } };
 export const SIDES = [null, { name: 'Red', hex: '#e2412f', ink: '#ff7566', plastic: [0.008, 0.95, 0.42] }, { name: 'Blue', hex: '#2f7fd6', ink: '#74b4ff', plastic: [0.600, 0.86, 0.43] }];
@@ -45,7 +45,7 @@ export class Sides {
   cards() { const L = $('kits').querySelectorAll('.row button'); L.forEach((b, i) => { b.classList.toggle('on', i === this.kit); b.setAttribute('aria-pressed', i === this.kit); }); }
   // your own side, wherever they are
   friends(on) {
-    const A = this.A, m = A.me, me = m.team, cam = this.G.camera, W = innerWidth, H = innerHeight; let n = 0; if (on) for (const o of A.men) { if (o === m || o.team !== me || !o.alive) continue; const p = _a.copy(o.feet).setY(o.feet.y + 0.112), d = p.distanceTo(cam.position); p.project(cam); if (p.z > 1 || Math.abs(p.x) > 1.02 || Math.abs(p.y) > 1.02) continue; const e = this.mates[n] ||= $('mates').appendChild(document.createElement('div')); n++; e.style.display = ''; e.style.transform = `translate(${((p.x * 0.5 + 0.5) * W).toFixed(1)}px,${((0.5 - p.y * 0.5) * H).toFixed(1)}px) scale(${clamp(1.15 - d * 0.10, 0.62, 1.05).toFixed(2)})`; e.style.setProperty('--c', SIDES[me].ink); write(e, d < 3.2 ? o.name : ''); } for (let i = n; i < this.mates.length; i++) this.mates[i].style.display = 'none';
+    const A = this.A, m = A.me, me = m.team, cam = this.G.camera, W = innerWidth, H = innerHeight; let n = 0; if (on) for (const o of A.men) { if (o === m || o.team !== me || !o.alive || (A.op && o.bot)) continue; const p = _a.copy(o.feet).setY(o.feet.y + 0.112), d = p.distanceTo(cam.position); p.project(cam); if (p.z > 1 || Math.abs(p.x) > 1.02 || Math.abs(p.y) > 1.02) continue; const e = this.mates[n] ||= $('mates').appendChild(document.createElement('div')); n++; e.style.display = ''; e.style.transform = `translate(${((p.x * 0.5 + 0.5) * W).toFixed(1)}px,${((0.5 - p.y * 0.5) * H).toFixed(1)}px) scale(${clamp(1.15 - d * 0.10, 0.62, 1.05).toFixed(2)})`; e.style.setProperty('--c', SIDES[me].ink); write(e, d < 3.2 ? o.name : ''); } for (let i = n; i < this.mates.length; i++) this.mates[i].style.display = 'none';
   }
   // kits: before you go in, for the first moments, or when you ask. And the gun that is not in your hands
   cardsUp(can = true) {
