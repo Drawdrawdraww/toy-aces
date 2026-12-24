@@ -485,3 +485,6 @@ body.touch.op.on-foot #op-toys{position:absolute;right:calc(var(--sr) + var(--u)
 body.op-bare :is(#cross,.gunline){visibility:hidden}body.touch.op-bare :is(#fire,#rocket-btn,#power-btn){display:none!important}
 body.op.op-ride.on-foot:not(.touch) #op-tip.show{top:auto;bottom:calc(var(--sb) + 30px);left:calc(50% + 192px);transform:none;font-size:17px;padding:6px 14px 8px}
 body.op-film :is(#mates,#room-tag,#btn-board,#btn-menu){visibility:hidden}
+/* driving on a phone: the toys move to where the fire button was, and nothing covers the truck */
+body.touch.op.op-ride.on-foot #op-toys{right:calc(var(--sr) + 14px);width:calc(var(--u)*144);flex-wrap:wrap-reverse;justify-content:flex-end;gap:calc(var(--u)*12)}
+body.touch.op-ride #op-spring{top:auto;bottom:calc(var(--sb) + 10px)}
