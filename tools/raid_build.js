@@ -165,4 +165,4 @@ export function shade(K, groups, rays = 40, far = 0.075) {
     for (const k of names) { const q = K.P[k], o = off?.[k] || [0, 0, 0]; if (q.ao) continue; q.ao = []; for (let i = 0; i < q.p.length; i += 3) { n.fromArray(q.n, i); t.set(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize(); b.crossVectors(n, t); ray.origin.fromArray(q.p, i).add(V(...o)).addScaledVector(n, 0.00035); let s = 0; for (const d of D) { ray.direction.set(0, 0, 0).addScaledVector(t, d.x).addScaledVector(n, d.y).addScaledVector(b, d.z); const h = B.raycastFirst(ray, THREE.DoubleSide, 0, far); s += h ? Math.pow(h.distance / far, 0.7) * 0.75 : 1; } q.ao.push(Math.max(0.10, s / rays)); } }
   }
 }
-export { THREE };
+export { THREE, T, MAT, SHEET, V, PI, TAU, rnd, crease, lathe, cyl, tor, tube, rbox, extr, disc, hexPrism, faceUV, plane };

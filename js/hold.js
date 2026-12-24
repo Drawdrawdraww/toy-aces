@@ -3,10 +3,10 @@
 // is more hole than wall, the flag moves to another. Everybody picks a kit of two guns before he goes in.
 // The host works out who is inside and who scores; friends are told, and show the same flag.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=38';
-import { $ } from './hud.js?v=38';
-import { seats, side } from './match.js?v=38';
-import { Sides, SIDES } from './sides.js?v=38';
+import { lit } from './shaders.js?v=39';
+import { $ } from './hud.js?v=39';
+import { seats, side } from './match.js?v=39';
+import { Sides, SIDES } from './sides.js?v=39';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)];
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), M = 0.096 / 1.94; // a soldier's metre

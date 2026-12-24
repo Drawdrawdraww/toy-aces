@@ -1,22 +1,23 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=38';
-import { Renderer } from './render.js?v=38';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=38';
-import { FX } from './fx.js?v=38';
-import { Props } from './props.js?v=38';
-import { Nav } from './nav.js?v=38';
-import { HUD, $ } from './hud.js?v=38';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=38';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=38';
-import { Net, makeCode, cleanCode } from './net.js?v=38';
-import { Sound } from './sound.js?v=38';
-import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=38'; import { Army } from './army.js?v=38'; import { Pace } from './pace.js?v=38';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=38';
-import { Replay } from './replay.js?v=38';
-import { Cat, loadCat } from './cat.js?v=38';
-import { LOAD } from './raid.js?v=38';
-import { lit } from './shaders.js?v=38';
+import { buildWorld } from './world.js?v=39';
+import { Renderer } from './render.js?v=39';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=39';
+import { FX } from './fx.js?v=39';
+import { Props } from './props.js?v=39';
+import { Nav } from './nav.js?v=39';
+import { HUD, $ } from './hud.js?v=39';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=39';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=39';
+import { Net, makeCode, cleanCode } from './net.js?v=39';
+import { Sound } from './sound.js?v=39';
+import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=39'; import { Army } from './army.js?v=39'; import { Pace } from './pace.js?v=39';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=39';
+import { Replay } from './replay.js?v=39';
+import { Cat, loadCat } from './cat.js?v=39';
+import { LOAD } from './raid.js?v=39';
+import { MISSIONS } from './op.js?v=39';
+import { lit } from './shaders.js?v=39';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -34,6 +35,7 @@ const settings = {
   quality: params.get('q') || store.get('quality', isTouch || weakGPU() ? 'medium' : 'high'),
   assist: store.get('assist', true), autolock: store.get('autolock', true), invert: store.get('invert', false), sound: store.get('sound', true), music: store.get('music', true), fullscreen: store.get('fullscreen', true),
   replay: store.get('replay', true), mode: store.get('mode', 'ffa'), level: store.get('level', 'normal'), type: store.get('type', 'fighter'),
+  op: ['story', '1', '2'].includes(String(store.get('op', 'story'))) ? String(store.get('op', 'story')) : 'story', // Operation Marmalade: the whole story, or one mission
   bots: botsFrom(store.get('bots', null)), friends: store.get('friends', 'take') === 'add' ? 'add' : 'take', // how many bots, and whether friends take their places or come on top
 };
 if (!MODES[settings.mode]) settings.mode = 'ffa'; if (!LEVELS[settings.level]) settings.level = 'normal'; if (!TYPES[settings.type]) settings.type = 'fighter';
@@ -46,7 +48,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=38'), fetch('assets/house/floor.json?v=38').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=39'), fetch('assets/house/floor.json?v=39').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -544,9 +546,9 @@ function buildColors() { const box = $('colors'); box.textContent = ''; COLORS.f
 // one row of buttons where exactly one is on
 function choices(id, list, get, set) { const box = $(id); box.textContent = ''; for (const [k, name] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', k === get()); b.classList.toggle('on', k === get()); b.onclick = () => { set(k); sound.ui1('click', 0.4); buildChoices(); }; box.appendChild(b); } }
 // which kind of match is on screen: the one being played, or the one being chosen
-const onFoot = m => m === 'army' || m === 'hold' || m === 'raid', kind = () => !inGame ? settings.mode : army.on ? (army.hold ? army.hold.key : 'army') : match.rules.mode;
+const onFoot = m => m === 'army' || m === 'hold' || m === 'raid' || m === 'op', solid = m => m === 'survival' || m === 'op' /* no bots to choose */, kind = () => !inGame ? settings.mode : army.on ? (army.hold ? army.hold.key : 'army') : match.rules.mode;
 // - 5 +, the number of bots. In red vs blue there are two of them: the ones with you and the ones against you
-const PARTS = { ffa: [['ffa', '', 'Bots']], army: [['army', '', 'Bots']], teams: [['red', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['blue', 'Against you', 'Bots against you']], hold: [['fr', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['fb', 'Against you', 'Bots against you']], raid: [['rp', 'Planes', 'Planes in the raid'], ['rs', 'Soldiers', 'Soldiers on the ground']], survival: [] };
+const PARTS = { ffa: [['ffa', '', 'Bots']], army: [['army', '', 'Bots']], teams: [['red', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['blue', 'Against you', 'Bots against you']], hold: [['fr', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['fb', 'Against you', 'Bots against you']], raid: [['rp', 'Planes', 'Planes in the raid'], ['rs', 'Soldiers', 'Soldiers on the ground']], op: [], survival: [] };
 function buildBots(id) {
   const box = $(id), m = kind(), P = PARTS[m]; if (box._m !== m) { box._m = m; box.textContent = ''; for (const e of [box, box.closest('.lvl')]) e.classList.toggle('two', P.length > 1); for (const [k, text, say] of P) { const g = document.createElement('div'), n = document.createElement('b'); g.className = 'steps'; g.dataset.k = k; g.setAttribute('role', 'group'); g.setAttribute('aria-label', say); if (text) { const t = document.createElement('span'); t.textContent = text; box.appendChild(t); } n.setAttribute('aria-live', 'polite'); const mk = (t, d, name) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', name); b.onclick = () => setBots(k, settings.bots[k] + d); return b; }; g.append(mk('−', -1, 'One less'), n, mk('+', 1, 'One more')); box.appendChild(g); } }
   for (const g of box.querySelectorAll('.steps')) { const k = g.dataset.k, v = settings.bots[k], [a, n, b] = g.children; n.textContent = v || (P.length > 1 ? '0' : 'Off'); a.disabled = v <= 0; b.disabled = v >= BOTMAX[k]; } toggle(id, P.length > 0);
@@ -555,19 +557,20 @@ const botCountOf = m => PARTS[m].reduce((n, [k]) => n + settings.bots[k], 0);
 function setBots(k, v) { settings.bots[k] = clamp(v, 0, BOTMAX[k]); store.set('bots', settings.bots); sound.ui1('click', 0.4); recrew(); }
 // a change in the middle of a match counts at once
 function recrew() { buildChoices(); if (inGame && mode !== 'client') { if (army.on) army.crew(); else match.fill(); tagRoom(); } }
-function tagRoom() { $('room-tag').textContent = mode === 'solo' ? ((army.on ? army.alone : match.alone) ? 'On your own' : 'Against bots') : 'Room ' + net.code.toUpperCase() + (mode === 'host' ? ', you are hosting' : ''); }
+function tagRoom() { $('room-tag').textContent = mode === 'solo' ? ((army.on ? army.alone || army.op : match.alone) ? 'On your own' : 'Against bots') : 'Room ' + net.code.toUpperCase() + (mode === 'host' ? ', you are hosting' : ''); }
 // the part of the scores panel, the pause menu and the invitation that belongs to whoever runs the match
 function boardHost() {
-  const run = mode === 'host' || mode === 'solo', m = kind(); toggle('board-host', run && m !== 'survival'); $('btn-board2').textContent = run && m !== 'survival' ? 'Scores and bots' : 'Scores'; toggle('btn-reset', run); for (const id of ['board-bots', 'resume-bots']) { toggle(id + '-row', run && m !== 'survival'); if (run) buildBots(id); }
-  const ask = mode === 'host' && m !== 'survival' && botCountOf(m) > 0; for (const id of ['board-friends', 'invite-friends']) { toggle(id + '-row', ask); if (ask && $(id)._k !== settings.friends) $(id)._k = settings.friends, choices(id, [['take', 'Take a bot’s place'], ['add', 'Join as extras']], () => settings.friends, v => { settings.friends = v; store.set('friends', v); recrew(); }); }
+  const run = mode === 'host' || mode === 'solo', m = kind(); toggle('board-host', run && !solid(m)); $('btn-board2').textContent = run && !solid(m) ? 'Scores and bots' : 'Scores'; toggle('btn-reset', run); for (const id of ['board-bots', 'resume-bots']) { toggle(id + '-row', run && !solid(m)); if (run) buildBots(id); }
+  const ask = mode === 'host' && !solid(m) && botCountOf(m) > 0; for (const id of ['board-friends', 'invite-friends']) { toggle(id + '-row', ask); if (ask && $(id)._k !== settings.friends) $(id)._k = settings.friends, choices(id, [['take', 'Take a bot’s place'], ['add', 'Join as extras']], () => settings.friends, v => { settings.friends = v; store.set('friends', v); recrew(); }); }
   const f = army.on ? army.link?.guests.size || 0 : match.humans().length - 1, n = army.on ? army.men.filter(q => q.bot && !q.gone).length : match.bots().length, e = $('board-note'), t = ask && f > 0 ? `Now: ${n} ${n === 1 ? 'bot' : 'bots'} and ${f + 1} players` : ''; e.textContent = t; toggle('board-note', !!t);
 }
 function buildChoices() {
   const keep = k => v => { settings[k] = v; store.set(k, v); };
   choices('pick-mode', Object.entries(MODES).map(([k, m]) => [k, m.name]), () => settings.mode, keep('mode')); choices('pick-level', Object.entries(LEVELS).map(([k, m]) => [k, m.name]), () => settings.level, keep('level'));
-  const best = store.get('best.' + settings.level, 0); $('mode-line').textContent = MODES[settings.mode].line + (settings.mode === 'survival' && best ? ` Your record: ${best} wave${best > 1 ? 's' : ''}.` : '');
-  { const a = onFoot(settings.mode), none = settings.mode !== 'survival' && !botCountOf(settings.mode); $('btn-solo').textContent = none ? (settings.mode === 'raid' ? 'Raid the empty town' : settings.mode === 'hold' ? 'Look round on your own' : a ? 'Try the guns on your own' : 'Fly on your own') : settings.mode === 'raid' ? 'Start the engines' : settings.mode === 'hold' ? 'March on the fort' : a ? 'Storm the playroom' : 'Fly against bots'; if (!inGame) { $('bots-label').textContent = settings.mode === 'survival' ? 'Raiders' : settings.mode === 'raid' ? 'Toys' : 'Bots'; buildBots('pick-bots'); $('main-buttons').classList.toggle('two', PARTS[settings.mode].length > 1); $('pick-level').classList.toggle('faint', none); } boardHost(); }
-  choices('pick-type', Object.entries(TYPES).map(([k, t]) => [k, t.name]), () => settings.type, v => { keep('type')(v); if (!inGame) showPlane(); else if (me && v !== me.type) $('type-line').dataset.next = 1; }); const T = TYPES[settings.type]; $('type-line').textContent = (settings.mode === 'hold' && !inGame ? 'No planes in this one: it stays on the shelf. ' : settings.mode === 'army' && !inGame ? 'Yours when you earn your wings. ' : '') + (kind() === 'raid' && settings.type === 'bomber' ? 'Slow and tough' : T.line) + (kind() === 'raid' ? `. Carries ${LOAD[settings.type]} bombs` : '') + (inGame && me && settings.type !== me.type ? '. Yours from your next take-off' : '');
+  const best = store.get('best.' + settings.level, 0); { const op = settings.mode === 'op', L = [['story', 'Story'], ['1', 'Mission 1'], ['2', 'Mission 2']]; toggle('pick-op', op); if (op) choices('pick-op', L, () => settings.op, keep('op')); } const next = settings.op === 'story' ? store.get('op.next', 1) : +settings.op, rec = store.get('op.best.' + next, 0);
+  $('mode-line').textContent = settings.mode === 'op' ? `${settings.op === 'story' ? `For 1 to 4 soldiers. ${next > 1 ? 'You are up to mission 2: ' : ''}` : ''}${MISSIONS[next].line}${rec ? ` Your best time: ${Math.floor(rec / 60)}:${String(rec % 60).padStart(2, '0')}.` : ''}` : MODES[settings.mode].line + (settings.mode === 'survival' && best ? ` Your record: ${best} wave${best > 1 ? 's' : ''}.` : '');
+  { const a = onFoot(settings.mode), none = !solid(settings.mode) && !botCountOf(settings.mode); $('btn-solo').textContent = settings.mode === 'op' ? 'Go in alone' : none ? (settings.mode === 'raid' ? 'Raid the empty town' : settings.mode === 'hold' ? 'Look round on your own' : a ? 'Try the guns on your own' : 'Fly on your own') : settings.mode === 'raid' ? 'Start the engines' : settings.mode === 'hold' ? 'March on the fort' : a ? 'Storm the playroom' : 'Fly against bots'; if (!inGame) { $('bots-label').textContent = settings.mode === 'survival' ? 'Raiders' : settings.mode === 'op' ? 'Her senses' : settings.mode === 'raid' ? 'Toys' : 'Bots'; buildBots('pick-bots'); $('main-buttons').classList.toggle('two', PARTS[settings.mode].length > 1 || settings.mode === 'op'); $('pick-level').classList.toggle('faint', none); } boardHost(); }
+  choices('pick-type', Object.entries(TYPES).map(([k, t]) => [k, t.name]), () => settings.type, v => { keep('type')(v); if (!inGame) showPlane(); else if (me && v !== me.type) $('type-line').dataset.next = 1; }); const T = TYPES[settings.type]; $('type-line').textContent = ((settings.mode === 'hold' || settings.mode === 'op') && !inGame ? 'No planes in this one: it stays on the shelf. ' : settings.mode === 'army' && !inGame ? 'Yours when you earn your wings. ' : '') + (kind() === 'raid' && settings.type === 'bomber' ? 'Slow and tough' : T.line) + (kind() === 'raid' ? `. Carries ${LOAD[settings.type]} bombs` : '') + (inGame && me && settings.type !== me.type ? '. Yours from your next take-off' : '');
   const st = $('type-stats'); st.textContent = ''; ['Speed', 'Turning', 'Hull', 'Guns'].forEach((n, i) => { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('i'); a.textContent = n; b.style.setProperty('--v', T.stars[i] / 5); d.append(a, b); st.appendChild(d); });
 }
 function initMenu() {
@@ -602,7 +605,7 @@ function makeMe(id) { me = addPlane(id, settings.name, settings.color, { type: s
 async function testConnection() {
   const b = $('btn-net'), rows = $('net-rows'); b.disabled = true; b.textContent = 'Testing…'; rows.textContent = ''; $('net-verdict').textContent = ''; toggle('net-report', true);
   const row = (name, state, text) => { let dt = [...rows.children].find(x => x.tagName === 'DT' && x.textContent === name); if (!dt) { dt = document.createElement('dt'); dt.textContent = name; rows.append(dt, document.createElement('dd')); } dt.className = state; dt.nextSibling.textContent = text; };
-  try { const { checkConnection } = await import('./netcheck.js?v=38'); $('net-verdict').textContent = await checkConnection(row); } catch (e) { console.error(e); $('net-verdict').textContent = 'The test could not run. Check your internet and try again.'; }
+  try { const { checkConnection } = await import('./netcheck.js?v=39'); $('net-verdict').textContent = await checkConnection(row); } catch (e) { console.error(e); $('net-verdict').textContent = 'The test could not run. Check your internet and try again.'; }
   b.disabled = false; b.textContent = 'Test again';
 }
 function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join', 'btn-join-code']) $(id).disabled = b; setStatus(text || ''); $('status').classList.toggle('busy', b); }
@@ -611,8 +614,8 @@ async function startSolo(bots = null) { if (mode) return; if (bots !== null) set
 function cover(text) { toggle('cover', !!text); $('cover-text').textContent = text || ''; }
 // the friend's match is on foot: fetch the soldiers, then ask for a place
 async function joinArmy(game) {
-  me.alive = false; me.mesh.visible = false; me.respawnAt = Infinity; cover('Unpacking the toy box…'); try { await army.load(game === 'raid'); } catch (e) { console.error(e); cover('The army men could not load.\nCheck your connection and try again'); setTimeout(() => { location.href = location.pathname; }, 3500); return; }
-  const L = army.open(false); L.onStart = st => { army.start(me, st); cover(''); }; L.onWait = () => cover('This match is nearly over.\nYou are in the next one'); net.send('host', { t: 'Ar' });
+  me.alive = false; me.mesh.visible = false; me.respawnAt = Infinity; cover('Unpacking the toy box…'); try { await army.load(String(game || 'army')); } catch (e) { console.error(e); cover('The army men could not load.\nCheck your connection and try again'); setTimeout(() => { location.href = location.pathname; }, 3500); return; }
+  const L = army.open(false); L.onStart = st => { army.start(me, st); cover(''); }; L.onWait = () => cover('This match is nearly over.\nYou are in the next one'); L.onFull = () => { cover('This mission is full.\nFour soldiers at most'); setTimeout(() => { location.href = location.pathname; }, 3500); }; net.send('host', { t: 'Ar' });
 }
 async function startHost() { const a = onFoot(settings.mode); if (a) { busy(true, 'Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); busy(false, 'The army men could not load. Check your connection and try again.'); return; } } busy(true, 'Opening a room…'); try { const code = makeCode(); await net.host(code); makeMe(net.myId); if (a) army.open(true); enterGame('host'); showInvite(); busy(false); } catch (e) { busy(false, e.message + (/claude|usercontent/.test(location.hostname) ? ' Online play does not work in this preview, but playing against bots does.' : '')); net.close(); } }
 async function startJoin(code) {

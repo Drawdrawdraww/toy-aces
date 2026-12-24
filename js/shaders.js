@@ -77,6 +77,10 @@ C.lights_fragment_maps = /* glsl */`
       float a = taLum(taProbe(q, g)), b = taLum(taProbe(q, taN)); taE *= clamp((b + .01) / (a + .01), .45, 1.7);
     }
   #endif
+  #if defined(TA_VL) || defined(USE_LIGHTMAP)
+    // the underside of a skirting board or a cupboard, right on the floor: a dark crease, not daylight from below
+    taE *= 1. - .92 * smoothstep(.02, .30, -taN.y) * (1. - smoothstep(.03, .07, vWP.y));
+  #endif
   irradiance += taE * PI;
   #ifdef TA_SOFT
     { // plastic is a little see-through: light comes in from behind and glows along the edges

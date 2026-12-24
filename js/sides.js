@@ -1,8 +1,8 @@
 // Two sides of plastic soldiers, red and blue: who is on which, the two guns each man carries, and the part of the screen that goes with them.
 // Hold the Fort (hold.js) and Air Raid (raid.js) are both built on this.
 import * as THREE from 'three';
-import { GUNS } from './guns.js?v=38';
-import { $ } from './hud.js?v=38';
+import { GUNS } from './guns.js?v=39';
+import { $ } from './hud.js?v=39';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, _a = new V3(), _k = new THREE.Color(), write = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } };
 export const SIDES = [null, { name: 'Red', hex: '#e2412f', ink: '#ff7566', plastic: [0.008, 0.95, 0.42] }, { name: 'Blue', hex: '#2f7fd6', ink: '#74b4ff', plastic: [0.600, 0.86, 0.43] }];

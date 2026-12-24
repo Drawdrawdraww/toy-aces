@@ -6,7 +6,7 @@
 // (mobile networks and shared Wi-Fi nearly always do). The browsers then need
 // a relay to pass the messages on. PeerJS used to include two free ones, but
 // they no longer exist, so the game reads its own from relay.json.
-const PREFIX = 'toyaces-v7-'; // goes up whenever the messages change, so that an old copy of the game never joins a new one
+const PREFIX = 'toyaces-v8-'; // goes up whenever the messages change, so that an old copy of the game never joins a new one
 
 export function loadPeerJS() {
   if (window.Peer) return Promise.resolve();
