@@ -2,9 +2,9 @@
 // soldier and judges his own shots, so what you see in your sights is what you hit. Thirty times a second everybody says where they are
 // and what happened; the others show it a blink later, smoothly and in the right order.
 import * as THREE from 'three';
-import { GUNS } from './guns.js?v=38';
-import { MOST } from './match.js?v=38';
-import { FLAK } from './raid.js?v=38';
+import { GUNS } from './guns.js?v=39';
+import { MOST } from './match.js?v=39';
+import { FLAK } from './raid.js?v=39';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = new V3(0, 1, 0), RATE = 1 / 30, PLACES = MOST;
 const BONES = ['chest', 'head', 'spine', 'pelvis', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR', 'ftL', 'ftR', 'haL', 'haR'], F = { alive: 1, ground: 2, crouch: 4, dash: 8, inv: 16, flow: 32, ready: 64, slide: 128, plane: 256 };
 const clock = () => performance.now() / 1000, I = (v, k) => Math.round(v * k), turn = d => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2, num = a => Array.isArray(a) && a.every(v => typeof v !== 'number' || Number.isFinite(v));
@@ -71,17 +71,18 @@ export class Squad {
   // ---------- hearing it ----------
   data(from, m) {
     const A = this.A, G = this.G; if (this.host) {
-      if (m.t === 'Ar') { const p = G.planes.get(from); if (!p || this.guests.has(from)) return; this.guests.set(from, { name: p.name, color: p.own || p.color }); this.stream(from); if (A.over) { G.net.send(from, { t: 'Aw' }); return; } if (!this.enlist(from)) G.net.send(from, this.whole(false)); }
+      if (m.t === 'Ar') { const p = G.planes.get(from); if (!p || this.guests.has(from)) return; if (A.op && A.op.crew.length >= 4) { G.net.send(from, { t: 'Aw', full: 1 }); return; } this.guests.set(from, { name: p.name, color: p.own || p.color }); this.stream(from); if (A.over) { G.net.send(from, { t: 'Aw' }); return; } if (!this.enlist(from)) G.net.send(from, this.whole(false)); }
       else if (m.t === 'Am' && Number.isFinite(m.T)) { const k = A.get(from), s = this.stream(from), p = G.planes.get(from); if (p) p.lastSeen = G.now; if (!k || !k.pup) return; s.heard(m.T); if (Array.isArray(m.s)) this.hear(k, m.T, m.s); for (const e of Array.isArray(m.e) ? m.e.slice(0, 200) : []) if (num(e)) s.add(m.T + (+e[1] || 0) / 1e3, () => this.told(k, e)); }
       return;
     }
+    if (m.t === 'Aw' && m.full) { this.onFull?.(); return; }
     if (m.t === 'Ag' && Array.isArray(m.men)) { const s = this.stream('host'); s.Q = []; this.E = []; if (A.on) { A.begin(m); A.shown = false; } else this.onStart?.(m); }
     else if (m.t === 'Aw') { if (!A.on) this.onWait?.(); }
     else if (m.t === 'As' && A.on && Number.isFinite(m.T)) { const s = this.stream('host'); s.heard(m.T); if (Number.isFinite(m.n)) { const d = m.n - G.now; A.shift = Math.abs(d - (A.shift || 0)) > 0.4 ? d : A.shift + (d - A.shift) * 0.05; } if (A.hold && m.h) s.add(m.T, () => A.hold.hear(m.h)); const L = Array.isArray(m.m) ? m.m : []; for (const e of Array.isArray(m.e) ? m.e.slice(0, 900) : []) { if (!Array.isArray(e)) continue; const T = m.T + (+e[1] || 0) / 1e3, me = this.idx(A.me), now = (e[0] === 'h' && e[2] === me) || (e[0] === 'd' && e[3] === me); if (now) this.learn(e); else s.add(T, () => this.learn(e)); } L.forEach((q, i) => { const k = A.men[i]; if (!k || !Array.isArray(q)) return; if (k !== A.me) this.hear(k, m.T, q); else if ((q[12] | 0) === (k.lf || 0) && k.alive) { k.hp = q[6]; k.burn = q[10] / 100; } }); }
   }
   // the host: what a friend says he did
   told(m, e) {
-    const A = this.A, G = this.G; if (A.over) return; if (e[0] === 'f') { if (!m.alive) return; this.shoot(m, e, 3); }
+    const A = this.A, G = this.G; if (A.over) return; if (e[0] === 'o') { A.op?.told(m, e); return; } if (e[0] === 'f') { if (!m.alive) return; this.shoot(m, e, 3); }
     else if (e[0] === 'h') { const v = A.men[e[2]], d = clamp(e[3] / 10, 0, 400); if (!v || v === m && !(e[14] === 1)) return; const how = this.unhow(v, e, 4); if (how.fire) { if (v.alive && !(v.inv > 0) && !v.plane) A.blaze.touch(v, m.id, d, how.dir, clamp(e[20] / 100, 0, 1)); return; } if (v.inv > 0) return; how.all = how.boom || how.n < 2 ? null : Array.from({ length: Math.min(6, how.n) }, () => [how.at.clone().add(_v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.016)), how.bone]); A.hurt(v, d, m.id, how); }
     else if (e[0] === 't') { const R = A.raid, t = R?.T[e[2]]; if (t && !t.dead && R.phase === 'raid') R.hurt(t, clamp(e[3] / 10, 0, 6), m); }
     else if (e[0] === 'm') { const R = A.raid, p = R?.P[(e[3] | 0) - 1]; if (!R) return; if (p) R.man(m, p); else R.leave(m); }
@@ -93,6 +94,7 @@ export class Squad {
     const A = this.A, G = this.G, k = e[0], m = A.men[e[2]]; if (k === 'f') { if (m && m !== A.me && m.alive && m.troop) this.shoot(m, e, 3); return; }
     if (k === 'k') { A.field.forts.told(e[2], vec(e, 3, 1e4), new Q4(e[6], e[7], e[8], e[9]).normalize(), vec(e, 10, 1e3), vec(e, 13, 1e2), e[16] / 100); return; } if (k === 'z') { A.field.forts.lay(e[2], vec(e, 3, 1e4), new Q4(e[6], e[7], e[8], e[9]).normalize()); return; }
     if (k === 'l') { if (A.men[e[2]] !== A.me) A.blaze.pools.push({ p: vec(e, 3, 1e4), r: e[6] / 1e4, t: e[7] / 10, o: this.back(e[2]) }); return; }
+    if (k === 'O') { A.op?.news(String(e[2]), e[3] | 0, e[4] | 0); return; } if (k === 'S') { G.sound.play(String(e[2]), { pos: new V3(e[3] / 1e3, e[4] / 1e3, e[5] / 1e3), vol: clamp(e[6] / 100, 0, 1.5), rate: clamp(e[7] / 100, 0.3, 2.5), ref: 0.8 }); return; }
     if (k === 'R') { if (A.raid) A.raid.turn(e[2] | 0, e[3] === 2 ? 2 : 1); return; } if (k === 'T') { const R = A.raid, t = R?.T[e[2]]; if (t && !t.dead) { t.hp = 0; R.down(t, A.men[e[3]] || null); } return; }
     if (k === 'x') { if (A.hold) A.hold.win = e[2] === 2 ? 2 : 1; A.end(); return; }
     if (k === 'b') { const L = e[2]; if (e[3]) A.need = clamp(e[3] | 0, 1, 3); let mine = false; L.forEach((r, i) => { const q = A.men[i]; if (!q) return; const was = q.step; q.step = r[0]; q.kills = r[1]; q.deaths = r[2]; q.run = r[3]; q.best = r[4]; q.flagT = r[7] | 0; q.tg = r[8] | 0; q.downs = r[9] | 0; q.dmg = r[10] | 0; if (r[6]) q.pid = r[6]; if (q === A.me && was !== q.step) { mine = true; if (q.alive && q.step < GUNS.length) q.swap = q.step > was ? 0.27 : 0.4; if (q.step === GUNS.length - 1 && was < q.step) G.hud.medal('Last gun'); } else if (q.step === GUNS.length - 1 && was < q.step) G.hud.feed(`${q.name} is on the last gun`, q.color); }); void mine; A.checkLead(); A.board(); return; }
@@ -108,6 +110,7 @@ export class Squad {
   // a newcomer gets the place of the bot who is furthest behind, or one of his own. True: everybody starts afresh
   enlist(id) {
     const A = this.A, G = this.G, g = this.guests.get(id), say = () => G.hud.feed(`${g.name} joins the floor war`, g.color); if (A.idle) { A.begin(); A.shown = false; say(); return true; } /* the host was only trying guns: now it counts */
+    if (A.op) { const m = A.slot(); if (!m) return false; G.hud.feed(`${g.name} joins the mission`, g.color); A.settle(m, id, g.name, g.color, false, 0, 0, 0, 1); this.seat(m); A.spawn(m); A.board(); return false; }
     if (A.hold) { const H = A.hold, t = H.sideFor(), B = H.bots(t).sort((a, b) => a.kills - b.kills), m = (B.length > H.want(t)[t - 1] ? B[0] : null) || A.slot() || B[0] || H.bots(3 - t)[0]; if (!m) return false; say(); A.settle(m, id, g.name, H.paint(t, this.idx(m)), false, 0, 0, 0, t); this.seat(m); A.spawn(m); A.sides(); return false; }
     const B = A.men.filter(m => m.bot && !m.gone), L = B.filter(m => !m.place).sort((a, b) => a.step - b.step); let m = B.length > A.want() ? L[0] : null; const step = m ? m.step : A.lowest(); m ||= A.slot() || L[0]; if (!m) return false;
     say(); A.settle(m, id, g.name, g.color, false, m === L[0] ? m.step : step, 0, 0); this.seat(m); A.spawn(m); A.recount(); A.board(); return false;
@@ -117,7 +120,7 @@ export class Squad {
   away(m) { if (this.host) this.say('g', this.idx(m)); }
   // a friend has gone: a bot carries on in his boots, unless there are enough bots already
   left(id) {
-    const A = this.A; if (!this.guests.delete(id)) return; this.streams.delete(id); const m = A.get(id); if (!m) return; m.plane = null; m.bot = true; const full = A.hold ? A.hold.bots(m.team).length > A.hold.want()[m.team - 1] : A.men.filter(q => q.bot && !q.gone).length > A.want(); m.bot = false; if (!A.over && full) { A.bench(m); A.recount(); A.board(); if (A.alone) A.practice(); return; }
+    const A = this.A; if (!this.guests.delete(id)) return; this.streams.delete(id); const m = A.get(id); if (!m) return; m.plane = null; m.bot = true; const full = A.hold ? A.hold.bots(m.team).length > A.hold.want()[m.team - 1] : A.men.filter(q => q.bot && !q.gone).length > A.want(); m.bot = false; if (A.op) { A.op.gone(m); A.bench(m); A.board(); return; } if (!A.over && full) { A.bench(m); A.recount(); A.board(); if (A.alone) A.practice(); return; }
     const name = A.nameFor(), pl = m.place; A.settle(m, 'man' + (A.nb = (A.nb || 40) + 1), name, m.color, true, m.step, m.kills, m.deaths, m.team || 0); m.lv = A.botLevel(); this.seat(m); if (pl && !A.over) { m.plane = A.wingman(m); this.winged(m); } else if (!A.over) A.spawn(m); A.board();
   }
 }

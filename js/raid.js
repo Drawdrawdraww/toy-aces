@@ -3,10 +3,10 @@
 // anti-air guns, rockets that burst near a plane, and the forts to hide in. Then the sides change places, and the better raid wins.
 // The host keeps the clock and says what is still standing; whoever drops a bomb says where it landed.
 import * as THREE from 'three';
-import { $ } from './hud.js?v=38';
-import { MOST } from './match.js?v=38';
-import { Sides, SIDES } from './sides.js?v=38';
-import { SITES, GUNPITS, DECK, RaidKit, Target, Pit, Runway, Solids } from './raidkit.js?v=38';
+import { $ } from './hud.js?v=39';
+import { MOST } from './match.js?v=39';
+import { Sides, SIDES } from './sides.js?v=39';
+import { SITES, GUNPITS, DECK, RaidKit, Target, Pit, Runway, Solids } from './raidkit.js?v=39';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0);
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _n = new V3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), M = 0.096 / 1.94, turn = d => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2, isV = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), cap = t => t[0].toUpperCase() + t.slice(1), clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, set = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } };

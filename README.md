@@ -25,6 +25,7 @@ Open the link above, then:
 - **Army men (against bots or with friends):** see below.
 - **Hold the Fort (against bots or with friends):** red army men against blue, see below.
 - **Air Raid (against bots or with friends):** planes against army men, see below.
+- **Operation Marmalade (alone or with up to three friends):** toy soldiers against the cat, see below.
 - **How many bots:** from none to 11, twelve players in all. When friends join, they take the bots' places or come on top; the host chooses. With no bots and no friends you have the house to yourself.
 - **Bots:** Easy, Normal or Ace. Aces lead their shots, dodge rockets and use power-ups well.
 - **Results:** kills, deaths, best run and things smashed, plus a few awards. Online, the next match starts by itself after 25 seconds.
@@ -78,6 +79,20 @@ One side flies, the other defends the toy town. Then they change places, and the
 - Soldiers pick a kit: **Machine gunner**, **Rifleman**, **Sharpshooter** or **Rocketeer**, whose rockets burst near a plane.
 - You choose how many planes and how many soldiers there are, people included: bots fill the places nobody takes. Set both to 0 to raid the empty town on your own.
 - **Keyboard and mouse:** Shift drops a bomb. On foot, F gets you on and off a gun. **Phone:** the Bomb button, and a Man gun button that appears next to a gun.
+
+## Operation Marmalade
+
+One to four plastic soldiers against Marmalade. She can't be hurt, only fooled, and the whole house is open to you, not just the playroom.
+
+- **Two missions so far.** *Lights out:* she sleeps in the playroom. Find the key, the wheel and the steering wheel of a tin truck, fit them, wind it up, crash through the cardboard at the door and drive down the hall to headquarters, a mouse hole in the hall. *The basket:* she keeps prisoners in her basket by the fire. Lure her away, untie them, and bring them home on foot or in the back of the truck.
+- **Story** plays the missions one after the other and remembers how far you got. You can also pick a single mission. Online the host chooses. If a mission fails, you start that one again.
+- Where she sleeps, where the truck stands and where the parts lie changes every time.
+- **Her ears:** she hears running and engines from far off, walking when you are near, and shots everywhere. Crouching is almost silent.
+- **Her eyes:** she sees what moves. When she looks your way, stand still. The eye at the top of the screen shows her mood, and the bar next to it fills as she begins to notice you.
+- **Toys:** a ball of wool or a treat keeps her busy for a while, and the red light on your pistol for as long as she can chase it. There is more wool and treats at headquarters.
+- **If she catches you,** she carries you to her basket and tangles you in wool. A friend can untie you, or you can wriggle free slowly. The mission fails when everybody is in the basket, or, when you play alone, when she has caught you too often: 5 times on Easy, 3 on Normal, 2 on Ace.
+- **Medals:** up to three stars, for not being caught and for being quick.
+- **Keyboard and mouse:** hold F to pick up, fit, wind, untie and climb in, 1 throws wool, 2 throws a treat, hold the right button for the light. In the truck, W A S D drives, Space sounds the horn, F gets out. **Phone:** the same things are round buttons.
 
 ## Planes
 
@@ -181,6 +196,9 @@ Any other TURN service works too. `server` can be a list, `turns:` addresses are
 - `js/sides.js`: red against blue: teams, kits and the part of the screen that goes with them
 - `js/hold.js`: Hold the Fort
 - `js/raid.js`, `js/raidkit.js`: Air Raid: the rules, bombs, anti-air guns and bots; and the targets, guns and runway themselves
+- `js/op.js`: Operation Marmalade: the missions, what you can do in them, and the screen that goes with them
+- `js/opkit.js`: the truck, the basket, the cardboard gates and the mouse hole
+- `js/prowl.js`: what Marmalade hears, sees and does about it
 - `js/guns.js`: the sixteen guns: damage, recoil, how they are held, drawn and reloaded
 - `js/fire.js`: the flamethrower's stream, fires on the floor, burning and melting
 - `js/goo.js`: molten plastic: spray, splashes, runs and pools

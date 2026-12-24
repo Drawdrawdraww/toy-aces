@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="style.css?v=39">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/jsm/" } }
 </script>
@@ -65,9 +65,12 @@
   <div id="raid-marks" aria-hidden="true"></div>
   <i id="lead" style="display:none"></i>
   <div id="use-tip" aria-live="polite"></div>
+  <div id="opbar"><div class="t"><b id="op-name"></b><span id="op-line"></span></div><div class="moggy"><svg viewBox="0 0 40 24" aria-hidden="true"><path class="lid" d="M2 12C8 3 32 3 38 12 32 21 8 21 2 12z"/><ellipse class="pup" cx="20" cy="12" rx="3" ry="7.5"/></svg><i><u></u></i><span id="op-mood"></span><em id="op-lives"></em></div></div>
+  <div id="op-marks" aria-hidden="true"></div>
+  <div id="op-tip"><span></span><i></i></div>
   <div id="mates"></div>
   <div id="kits" class="hidden"><p></p><div class="row"></div></div>
-  <div id="kitbox"><div id="other-gun"><i></i><span></span></div><div class="gunline"><span id="gun-name"></span><b id="gun-ammo"></b><em id="gun-mag"></em></div><i id="heat"></i><div class="hull"><i id="man-hp"></i></div></div>
+  <div id="kitbox"><div id="op-toys"><button type="button" data-k="0" aria-label="Throw wool"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 .01 0M5 9c5-2 10-1 14 3M5 14c4-3 9-3 13 1M8 18.500c2-3 3-8 2-14M14 19.500c2-4 2-10-1-15"/></svg><b>2</b><kbd>1</kbd></button><button type="button" data-k="1" aria-label="Throw a treat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12c3-6 9-6 12 0-3 6-9 6-12 0zM16 12l4-4v8zM7.500 11h.01"/></svg><b>3</b><kbd>2</kbd></button></div><div id="other-gun"><i></i><span></span></div><div class="gunline"><span id="gun-name"></span><b id="gun-ammo"></b><em id="gun-mag"></em></div><i id="heat"></i><div class="hull"><i id="man-hp"></i></div></div>
   <div id="ladder" aria-hidden="true"></div>
   <div id="keys" class="hidden"></div>
   <div id="touch" class="hidden">
@@ -128,6 +131,7 @@
     <div id="main-buttons">
       <div id="pick-mode" class="seg" role="group" aria-label="Match"></div>
       <p id="mode-line" class="small"></p>
+      <div id="pick-op" class="seg hidden" role="group" aria-label="Mission"></div>
       <div class="lvl"><span id="bots-label">Bots</span><div class="botline"><div id="pick-bots" class="bots"></div><div id="pick-level" class="seg" role="group" aria-label="Bot level"></div></div></div>
       <button id="btn-solo" class="btn primary big">Fly against bots</button>
       <button id="btn-host" class="btn big">Host a match<span> for friends</span></button>
@@ -182,8 +186,9 @@
         <p class="touch-only"><b>Rocket.</b> Lights up when you have one. Lock on first, then tap.</p>
         <p><b>Army men.</b> <span class="desk-only">Move with W A S D, Shift runs, Space jumps, C crouches, or slides if you are running, Q and E lean. Left click fires, right click aims, R reloads, V hits with the gun, F turns it over in your hands.</span><span class="touch-only">Left thumb moves, right thumb looks. Push the stick all the way forward to run.</span> Each kill gives you the next of sixteen guns, and after the last one you fly. Knock somebody out with a blow and they drop back one gun. Three winners end the match, fewer when only a few play. When planes are up, get under something.</p>
         <p><b>Bots.</b> Choose how many before the match, or change it while you play <span class="desk-only">in the menu</span><span class="touch-only">under Scores</span>. Off means nobody but you and your friends.</p>
-        <p><b>Hold the Fort (new).</b> Red army men against blue. Be in the fort without the other side and your flag goes up, then scores every second. First to 150 wins. Shoot the walls to pieces and the flag moves to another house. You carry two guns: <span class="desk-only">1, 2 or the wheel changes between them, and B picks a kit for your next life.</span><span class="touch-only">Swap changes between them, and you pick a kit each time you go down.</span></p>
-        <p><b>Air Raid (new).</b> One side flies, the other defends, then they change places and the better raid wins. <b>In a plane:</b> you have three minutes for five targets. <span class="desk-only">Shift</span><span class="touch-only">The Bomb button</span> drops a bomb where the ring on the floor is, and the lower you fly, the surer it falls. When you run out, or your plane is full of holes, fly low along the runway on top of the toy shelf. <b>On foot:</b> <span class="desk-only">press F</span><span class="touch-only">tap Man gun</span> at a ring of sandbags to get behind an anti-air gun, and aim at the little ring that runs ahead of the plane. Rockets burst when they come near one.</p>
+        <p><b>Hold the Fort.</b> Red army men against blue. Be in the fort without the other side and your flag goes up, then scores every second. First to 150 wins. Shoot the walls to pieces and the flag moves to another house. You carry two guns: <span class="desk-only">1, 2 or the wheel changes between them, and B picks a kit for your next life.</span><span class="touch-only">Swap changes between them, and you pick a kit each time you go down.</span></p>
+        <p><b>Air Raid.</b> One side flies, the other defends, then they change places and the better raid wins. <b>In a plane:</b> you have three minutes for five targets. <span class="desk-only">Shift</span><span class="touch-only">The Bomb button</span> drops a bomb where the ring on the floor is, and the lower you fly, the surer it falls. When you run out, or your plane is full of holes, fly low along the runway on top of the toy shelf. <b>On foot:</b> <span class="desk-only">press F</span><span class="touch-only">tap Man gun</span> at a ring of sandbags to get behind an anti-air gun, and aim at the little ring that runs ahead of the plane. Rockets burst when they come near one.</p>
+        <p><b>Operation Marmalade (new).</b> One to four soldiers against the cat. She can't be beaten, only fooled. She hears running and shots, and she sees what moves, so <span class="desk-only">creep with C</span><span class="touch-only">crouch</span> near her and stand still when she looks at you. The eye at the top shows her mood. <span class="desk-only">Hold F to pick up, fit, wind, untie and climb in. 1 throws a ball of wool, 2 a treat, and holding the right button shines a red light she can't resist.</span><span class="touch-only">Hold the round button that appears to pick up, fit, wind, untie and climb in. Wool and Treat throw something she likes, and holding Aim shines a red light she can't resist.</span> If she carries you off to her basket, a friend can untie you, or you can wriggle free slowly.</p>
         <p><b>Lock on.</b> Keep a plane inside the big circle for a moment and your guns track it.</p>
         <p><b>Parcels.</b> The teal parcels hold a power-up: flares fool a rocket, mines wait behind you, a shield stops everything for 5 seconds, and the shrink ray makes you tiny.</p>
         <p><b>Other pickups.</b> The red cross repairs, the canister refills boost, the rocket crate gives one rocket. Three kills in a row also earns rockets.</p>
@@ -205,6 +210,6 @@
 <div id="rotate" class="screen hidden"><div><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="26" y="12" width="28" height="56" rx="5"/><path d="M36 61h8"/></svg><h2>Turn your phone sideways</h2><p>If nothing happens, switch off rotation lock.</p></div></div>
 <div id="loading" class="screen"><div class="load"><h1><span>Toy</span> <span>Aces</span></h1><div class="loadbar"><i id="load-bar"></i></div><p id="load-msg">Opening the curtains</p></div></div>
 
-<script type="module" src="js/main.js?v=38"></script>
+<script type="module" src="js/main.js?v=39"></script>
 </body>
 </html>

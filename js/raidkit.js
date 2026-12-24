@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit } from './shaders.js?v=38';
-import { loadTex } from './world.js?v=38';
-import { unpack } from './field.js?v=38';
-import { lodReady, lighter } from './lod.js?v=38';
-import { HASH } from './kit.js?v=38';
+import { lit } from './shaders.js?v=39';
+import { loadTex } from './world.js?v=39';
+import { unpack } from './field.js?v=39';
+import { lodReady, lighter } from './lod.js?v=39';
+import { HASH } from './kit.js?v=39';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0), _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _q = new Q4(), _m = new THREE.Matrix4(), _k = new THREE.Color();
 const RUG = 0.0125; // metres. Everything here is in metres until it is multiplied by S
@@ -28,16 +28,17 @@ const SOLID = {
 const WRECK = { radio: 0.030, tower: 0.012, ammo: 0.018, fuel: 0.022, radar: 0.030 }; // what is left standing, how high
 
 export class RaidKit {
-  static async load(G) { const [f, tex] = await Promise.all([unpack('assets/army/raid.bin'), loadTex('army/raid', { flip: false, repeat: false }), MeshoptDecoder.ready, lodReady]); return new RaidKit(G, f, tex); }
-  constructor(G, f, tex) {
+  static async load(G) { return new RaidKit(G, ...await RaidKit.fetch('raid')); }
+  static async fetch(n) { return (await Promise.all([unpack(`assets/army/${n}.bin`), loadTex('army/' + n, { flip: false, repeat: false }), MeshoptDecoder.ready, lodReady])).slice(0, 2); }
+  constructor(G, f, tex, whole = [['radio', 'radio', 'aerial'], ['tower', 'leg0', 'water'], ['ammo', 'box', 'pop2'], ['fuel', 'can0', 'hose'], ['radar', 'radar', 'radar']]) {
     this.G = G; const S = this.S = G.world.S, J = f.J, vb = new Uint8Array(J.nv * 24), ib = new Uint8Array(J.ni * 4); MeshoptDecoder.decodeVertexBuffer(vb, J.nv, 24, f.part('v')); MeshoptDecoder.decodeIndexBuffer(ib, J.ni, 4, f.part('i')); const u16 = new Uint16Array(vb.buffer), I = new Uint32Array(ib.buffer); this.geo = {}; this.J = J.things; this.tex = tex;
     // whole targets in one piece as well: that is how they are drawn until something hits them hard enough
-    for (const [n, a, b] of [['radio', 'radio', 'aerial'], ['tower', 'leg0', 'water'], ['ammo', 'box', 'pop2'], ['fuel', 'can0', 'hose'], ['radar', 'radar', 'radar']]) { const p = J.things[a], q = J.things[b]; J.things['all_' + n] = { i: [p.i[0], q.i[0] + q.i[1] - p.i[0]], v: [p.v[0], q.v[0] + q.v[1] - p.v[0]], at: [0, 0, 0] }; }
+    for (const [n, a, b] of whole) { const p = J.things[a], q = J.things[b]; J.things['all_' + n] = { i: [p.i[0], q.i[0] + q.i[1] - p.i[0]], v: [p.v[0], q.v[0] + q.v[1] - p.v[0]], at: [0, 0, 0] }; }
     for (const [k, q] of Object.entries(J.things)) { const [v0, n] = q.v, [i0, m] = q.i, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), b = vb.slice(v0 * 24, (v0 + n) * 24), I8 = new THREE.InterleavedBuffer(new Int8Array(b.buffer), 24), U8 = new THREE.InterleavedBuffer(b, 24), U16 = new THREE.InterleavedBuffer(new Uint16Array(b.buffer), 12); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) pos[i * 3 + c] = (J.lo[c] + u16[(v0 + i) * 12 + c] / 65535 * J.size[c] - q.at[c]) * S; /* measured from the point it turns about */ g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(I8, 3, 8, true)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(U16, 2, 6, true)); g.setAttribute('tint', new THREE.InterleavedBufferAttribute(U8, 4, 16, true)); g.setAttribute('_rm', new THREE.InterleavedBufferAttribute(U8, 2, 20, true)); const ix = Uint32Array.from(I.subarray(i0, i0 + m), v => v - v0); g.setIndex(new THREE.BufferAttribute(ix, 1)); const L = lighter(ix, pos, 0.24, 0.0022, 300); g.userData.lod = [g.index, L ? new THREE.BufferAttribute(L, 1) : g.index]; g.computeBoundingSphere(); this.geo[k] = g; }
     this.paint = this.stuff(); this.meshes = [];
   }
   // one paint for everything; a target gets its own, because it can burn
-  stuff() { const char = { value: 0 }, m = this.G.addDyn(lit(new THREE.MeshStandardMaterial({ map: this.tex }), { quality: this.G.Q, rm: true, ao: 'vT.a', extraU: { uChar: char }, vPars: 'attribute vec4 tint; centroid varying vec4 vT; varying vec3 vLP;', v: 'vT = tint; vLP = position;', fPars: 'centroid varying vec4 vT; varying vec3 vLP; uniform float uChar; ' + HASH, fMap: 'diffuseColor.rgb *= vT.rgb*vT.rgb; { float k_ = smoothstep(1.1, .1, distance(vWP, cameraPosition)); if (k_ > 0.) diffuseColor.rgb *= 1. + (kh(floor(vLP*700.))*.6 + kh(floor(vLP*230.))*.4 - .5)*.10*k_; } if (uChar > .002) { float n_ = kn(vLP*34.)*.65 + kn(vLP*90.)*.35, c_ = smoothstep(1.02 - uChar*1.12, 1.35 - uChar*1.12, n_*.8 + .30); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018,.015,.013) + .02*n_, c_*.95); }' })); m.userData.char = char; return m; }
+  stuff(o = {}) { const char = { value: 0 }, m = this.G.addDyn(lit(new THREE.MeshStandardMaterial({ map: this.tex }), { quality: this.G.Q, rm: true, ao: 'vT.a', extraU: { uChar: char, ...o.U }, vPars: 'attribute vec4 tint; centroid varying vec4 vT; varying vec3 vLP, vLN;', v: 'vT = tint; vLP = position; vLN = normal;', f: o.f || '', fPars: (o.pars || '') + ' varying vec3 vLN; centroid varying vec4 vT; varying vec3 vLP; uniform float uChar; ' + HASH, fMap: 'diffuseColor.rgb *= vT.rgb*vT.rgb; { float k_ = smoothstep(1.1, .1, distance(vWP, cameraPosition)); if (k_ > 0.) diffuseColor.rgb *= 1. + (kh(floor(vLP*700.))*.6 + kh(floor(vLP*230.))*.4 - .5)*.10*k_; } if (uChar > .002) { float n_ = kn(vLP*34.)*.65 + kn(vLP*90.)*.35, c_ = smoothstep(1.02 - uChar*1.12, 1.35 - uChar*1.12, n_*.8 + .30); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018,.015,.013) + .02*n_, c_*.95); }' })); m.userData.char = char; return m; }
   mesh(k, mat = this.paint) { const g = this.geo[k].clone(); g.userData = this.geo[k].userData; const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.name = k; const p = this.J[k].at; m.position.set(p[0], p[1], p[2]).multiplyScalar(this.S); m.userData.at = m.position.clone(); this.meshes.push(m); return m; }
   // close up you get every rivet; further off, and on phones, a lighter copy
   detail(eye) { const near = { high: 1.5, medium: 0.9, low: 0.35 }[this.G.Q]; for (const m of this.meshes) if (m.parent && m.visible) { const L = m.geometry.userData.lod; m.geometry.index = L[m.getWorldPosition(_a).distanceTo(eye) < near ? 0 : 1]; } }
