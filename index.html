@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=36">
+<link rel="stylesheet" href="style.css?v=37">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/jsm/" } }
 </script>
@@ -61,9 +61,13 @@
   <div id="sky" class="hidden"><i></i><b id="sky-text"></b></div>
   <div id="holdbar"><div class="r"><i></i><b>0</b></div><div class="f"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22V3h1.6v1.2c4-2 6.4 1.6 11.4 0v9c-5 1.6-7.4-2-11.4 0V22z"/></svg></div><div class="b"><i></i><b>0</b></div><p aria-live="polite"></p></div>
   <div id="flag-mark" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22V3h1.6v1.2c4-2 6.4 1.6 11.4 0v9c-5 1.6-7.4-2-11.4 0V22z"/></svg><span></span></div>
+  <div id="raidbar"><div class="t"><b id="raid-clock">3:00</b><span id="raid-line"></span></div><div class="five" aria-hidden="true"></div></div>
+  <div id="raid-marks" aria-hidden="true"></div>
+  <i id="lead" style="display:none"></i>
+  <div id="use-tip" aria-live="polite"></div>
   <div id="mates"></div>
   <div id="kits" class="hidden"><p></p><div class="row"></div></div>
-  <div id="kitbox"><div id="other-gun"><i></i><span></span></div><div class="gunline"><span id="gun-name"></span><b id="gun-ammo"></b><em id="gun-mag"></em></div><div class="hull"><i id="man-hp"></i></div></div>
+  <div id="kitbox"><div id="other-gun"><i></i><span></span></div><div class="gunline"><span id="gun-name"></span><b id="gun-ammo"></b><em id="gun-mag"></em></div><i id="heat"></i><div class="hull"><i id="man-hp"></i></div></div>
   <div id="ladder" aria-hidden="true"></div>
   <div id="keys" class="hidden"></div>
   <div id="touch" class="hidden">
@@ -75,6 +79,7 @@
     <div id="power-btn" class="pad empty" role="button" aria-label="Power-up"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5c-2-4.5-7-4-5.5-.8.6 1 3 .8 5.5.8zM12 7.5c2-4.5 7-4 5.5-.8-.6 1-3 .8-5.5.8z"/></svg><span id="power-name"></span><b id="power-n"></b></div>
     <div id="bash-btn" class="pad" role="button" aria-label="Hit"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l9.5-9.5M11 8l5 5M12.6 9.6l3-5.6 4.4 4.4-5.6 3zM6 7l-2-2M9 5V2.5M3.5 10H1"/></svg><span>Hit</span></div>
     <div id="swap-btn" class="pad" role="button" aria-label="Other gun"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg><span>Swap</span></div>
+    <div id="use-btn" class="pad" role="button" aria-label="Man the gun, or get off it"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20h10M12 20v-6M8 14h8l-1-4H9zM10 10L5 3M14 10L9 3"/></svg><span>Man gun</span></div>
     <div id="fire" class="pad" role="button" aria-label="Fire" data-tip="Hold to fire"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg><span>Fire</span></div>
   </div>
 </div>
@@ -173,9 +178,10 @@
         <p class="touch-only"><b>Speed.</b> Slide the bar on the left edge. About halfway gives the tightest turns.</p>
         <p class="touch-only"><b>Fire and Boost.</b> Hold either one, or slide your thumb from one onto the other to do both. The blue ring is the boost you have left.</p>
         <p class="touch-only"><b>Rocket.</b> Lights up when you have one. Lock on first, then tap.</p>
-        <p><b>Army men (new).</b> <span class="desk-only">Move with W A S D, Shift runs, Space jumps, C crouches, or slides if you are running, Q and E lean. Left click fires, right click aims, R reloads, V hits with the gun, F turns it over in your hands.</span><span class="touch-only">Left thumb moves, right thumb looks. Push the stick all the way forward to run.</span> Each kill gives you the next of sixteen guns, and after the last one you fly. Knock somebody out with a blow and they drop back one gun. Three winners end the match, fewer when only a few play. When planes are up, get under something.</p>
+        <p><b>Army men.</b> <span class="desk-only">Move with W A S D, Shift runs, Space jumps, C crouches, or slides if you are running, Q and E lean. Left click fires, right click aims, R reloads, V hits with the gun, F turns it over in your hands.</span><span class="touch-only">Left thumb moves, right thumb looks. Push the stick all the way forward to run.</span> Each kill gives you the next of sixteen guns, and after the last one you fly. Knock somebody out with a blow and they drop back one gun. Three winners end the match, fewer when only a few play. When planes are up, get under something.</p>
         <p><b>Bots.</b> Choose how many before the match, or change it while you play <span class="desk-only">in the menu</span><span class="touch-only">under Scores</span>. Off means nobody but you and your friends.</p>
         <p><b>Hold the Fort (new).</b> Red army men against blue. Be in the fort without the other side and your flag goes up, then scores every second. First to 150 wins. Shoot the walls to pieces and the flag moves to another house. You carry two guns: <span class="desk-only">1, 2 or the wheel changes between them, and B picks a kit for your next life.</span><span class="touch-only">Swap changes between them, and you pick a kit each time you go down.</span></p>
+        <p><b>Air Raid (new).</b> One side flies, the other defends, then they change places and the better raid wins. <b>In a plane:</b> you have three minutes for five targets. <span class="desk-only">Shift</span><span class="touch-only">The Bomb button</span> drops a bomb where the ring on the floor is, and the lower you fly, the surer it falls. When you run out, or your plane is full of holes, fly low along the runway on top of the toy shelf. <b>On foot:</b> <span class="desk-only">press F</span><span class="touch-only">tap Man gun</span> at a ring of sandbags to get behind an anti-air gun, and aim at the little ring that runs ahead of the plane. Rockets burst when they come near one.</p>
         <p><b>Lock on.</b> Keep a plane inside the big circle for a moment and your guns track it.</p>
         <p><b>Parcels.</b> The teal parcels hold a power-up: flares fool a rocket, mines wait behind you, a shield stops everything for 5 seconds, and the shrink ray makes you tiny.</p>
         <p><b>Other pickups.</b> The red cross repairs, the canister refills boost, the rocket crate gives one rocket. Three kills in a row also earns rockets.</p>
@@ -197,6 +203,6 @@
 <div id="rotate" class="screen hidden"><div><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="26" y="12" width="28" height="56" rx="5"/><path d="M36 61h8"/></svg><h2>Turn your phone sideways</h2><p>If nothing happens, switch off rotation lock.</p></div></div>
 <div id="loading" class="screen"><div class="load"><h1><span>Toy</span> <span>Aces</span></h1><div class="loadbar"><i id="load-bar"></i></div><p id="load-msg">Opening the curtains</p></div></div>
 
-<script type="module" src="js/main.js?v=36"></script>
+<script type="module" src="js/main.js?v=37"></script>
 </body>
 </html>

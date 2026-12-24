@@ -40,7 +40,7 @@ export class HUD {
   update(dt, g) {
     const { me, planes, camera, cockpit, lock, bulletSpeed } = g, W = innerWidth, H = innerHeight;
     setText($('spd'), me.speed.toFixed(1)); setText($('alt'), me.pos.y.toFixed(1)); setStyle($('thr'), 'width', (me.throttle * 100).toFixed(0) + '%'); setStyle($('bst'), 'width', (me.boost * 100).toFixed(0) + '%'); $('bst').parentElement.classList.toggle('go', me.boosting); $('flight').classList.toggle('flash', g.throttleFlash > 0);
-    setText($('rockets'), g.rockets > 0 ? `${g.rockets} rocket${g.rockets > 1 ? 's' : ''}${g.touch ? '' : ' (Shift)'}` : g.streak > 0 ? `${g.streak} of 3 kills for rockets` : ''); $('rockets').classList.toggle('ready', g.rockets > 0); if (g.touch) this.pads(me, g);
+    if (!g.raid) setText($('rockets'), g.rockets > 0 ? `${g.rockets} rocket${g.rockets > 1 ? 's' : ''}${g.touch ? '' : ' (Shift)'}` : g.streak > 0 ? `${g.streak} of 3 kills for rockets` : ''); if (!g.raid) $('rockets').classList.toggle('ready', g.rockets > 0); if (g.touch) this.pads(me, g);
     setStyle($('hp'), 'width', Math.max(0, Math.round(me.hp / me.hpMax * 100)) + '%'); $('hp').parentElement.classList.toggle('low', me.hp < me.hpMax * 0.3 && me.alive); this.strip(g.strip);
     if (this.paperT > 0) { if ((this.paperT -= dt) <= 0) document.body.classList.remove('papered'); } else if (this.papers.length && me.alive) { this.showPaper(this.papers.shift()); document.body.classList.add('papered'); }
     const pw = $('power'), w = me.pw, pk = w ? w.k + w.n : ''; if (pw._k !== pk) { pw._k = pk; pw.className = w ? 'on ' + w.k : ''; const P = w && g.powers[w.k]; pw.textContent = w ? `${P.name}${w.n > 1 ? ' ×' + w.n : ''}${g.touch ? '' : ' (G)'}` : ''; if (w) pw.style.setProperty('--c', P.col); if (g.touch) { const b = $('power-btn'); b.classList.toggle('empty', !w); b.dataset.k = w ? w.k : ''; if (w) b.style.setProperty('--c', P.col); $('power-n').textContent = w && w.n > 1 ? w.n : ''; $('power-name').textContent = w ? P.name.split(' ')[0] : ''; } }
@@ -55,7 +55,7 @@ export class HUD {
       const mate = !g.foe(me, p); setStyle(m, 'color', p.tag || p.color); m.classList.toggle('mate', mate); setText(m._n, (g.leader === p.id ? '♛ ' : '') + p.name); setStyle(m._h, 'width', Math.max(0, p.hp / p.hpMax * 100).toFixed(0) + '%'); _p.copy(p.pos).project(camera); const behind = _p.z > 1, x = (_p.x * 0.5 + 0.5) * W, y = (-_p.y * 0.5 + 0.5) * H, dist = p.pos.distanceTo(camera.position), vis = g.visible(p);
       if (!behind && x > 0 && x < W && y > 0 && y < H) { setStyle(m, 'display', ''); setStyle(m._ar, 'display', 'none'); m.style.transform = `translate(${x}px,${y + 13}px) translate(-50%,-100%)`; setStyle(m, 'opacity', vis ? (dist > 9 ? 0.75 : 1) : 0.28); m._b.style.transform = `scale(${clamp(1.4 / dist, 0.55, 1.8)})`;
         if (vis && !mate) { const dir = _a.subVectors(p.pos, me.pos), d = dir.length(), ang = f.angleTo(dir); if (ang < best && d < 10) { best = ang; pip = _b.copy(p.pos).addScaledVector(p.vel, d / bulletSpeed).addScaledVector(me.vel, -d / bulletSpeed).project(camera).clone(); } }
-      } else { setStyle(m, 'display', 'none'); const ar = m._ar; setStyle(ar, 'display', ''); setStyle(ar, 'color', p.tag || p.color); setStyle(ar, 'opacity', mate ? 0.3 : dist > 12 ? 0.35 : 0.9); let ax = _p.x, ay = _p.y; if (behind) { ax = -ax; ay = -ay; } const an = Math.atan2(ay, ax), r = Math.min(W, H) * 0.42; ar.style.transform = `translate(${W / 2 + Math.cos(an) * r - 7}px,${H / 2 - Math.sin(an) * r - 7}px) rotate(${Math.PI / 2 - an}rad)`; }
+      } else if (g.raid && p.army) { setStyle(m, 'display', 'none'); setStyle(m._ar, 'display', 'none'); } else { setStyle(m, 'display', 'none'); const ar = m._ar; setStyle(ar, 'display', ''); setStyle(ar, 'color', p.tag || p.color); setStyle(ar, 'opacity', mate ? 0.3 : dist > 12 ? 0.35 : 0.9); let ax = _p.x, ay = _p.y; if (behind) { ax = -ax; ay = -ay; } const an = Math.atan2(ay, ax), r = Math.min(W, H) * 0.42; ar.style.transform = `translate(${W / 2 + Math.cos(an) * r - 7}px,${H / 2 - Math.sin(an) * r - 7}px) rotate(${Math.PI / 2 - an}rad)`; }
       m.classList.toggle('locked', p.id === lock.id); m.classList.toggle('locking', p.id !== lock.id && p.id === lock.cand);
     }
     for (const [id, m] of this.markers) if (!seen.has(id)) { m._ar.remove(); m.remove(); this.markers.delete(id); }
@@ -74,7 +74,7 @@ export class HUD {
   pads(me, g) {
     const b = $('boost-btn'), r = $('rocket-btn'), ring = (e, v) => { v = v.toFixed(2); if (e._p !== v) { e._p = v; e.style.setProperty('--p', v); } };
     setText($('thr-spd'), me.speed.toFixed(1)); ring(b, me.boost); b.classList.toggle('empty', !me.boosting && me.boost < 0.15);
-    ring(r, g.rockets > 0 ? 1 : Math.min(g.streak, 3) / 3); r.classList.toggle('empty', g.rockets < 1); setText($('rocket-n'), g.rockets > 0 ? String(g.rockets) : '');
+    if (g.raid) return; ring(r, g.rockets > 0 ? 1 : Math.min(g.streak, 3) / 3); r.classList.toggle('empty', g.rockets < 1); setText($('rocket-n'), g.rockets > 0 ? String(g.rockets) : '');
   }
   // floor plan with everyone on it
   map(g) {
@@ -83,6 +83,7 @@ export class HUD {
     x.drawImage(this.plan, 0, 0); for (const p of g.pickups) if (!p.taken) { x.fillStyle = { repair: '#9fe08a', rocket: '#ffb557', boost: '#7fd0ff', power: '#4fe0d2' }[p.k]; x.beginPath(); x.arc(X(p.p.x), Y(p.p.z), 3.4, 0, 7); x.fill(); }
     const dart = (p, col, s) => { const f = p.forward(_a), a = Math.atan2(f.z, f.x); x.save(); x.translate(X(p.pos.x), Y(p.pos.z)); x.rotate(a); x.fillStyle = col; x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(s, 0); x.lineTo(-s * 0.7, s * 0.68); x.lineTo(-s * 0.3, 0); x.lineTo(-s * 0.7, -s * 0.68); x.closePath(); x.stroke(); x.fill(); x.restore(); };
     for (const m of g.mines) { x.fillStyle = g.foe(g.planes.get(m.owner), g.me) ? '#ff5442' : '#8dff9d'; x.beginPath(); x.arc(X(m.pos.x), Y(m.pos.z), 2.6, 0, 7); x.fill(); }
+    if (g.raid) for (const t of g.raid.T) { const u = X(t.c.x), v = Y(t.c.z); x.strokeStyle = t.dead ? 'rgba(251,245,234,.35)' : '#ffcf5a'; x.lineWidth = 2.4; x.beginPath(); if (t.dead) { x.moveTo(u - 3, v - 3); x.lineTo(u + 3, v + 3); x.moveTo(u + 3, v - 3); x.lineTo(u - 3, v + 3); } else x.arc(u, v, 4, 0, 7); x.stroke(); }
     if (g.cat) { const cx = X(g.cat.x), cy = Y(g.cat.z); x.fillStyle = '#f09a4a'; x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx - 6, cy - 8); x.lineTo(cx - 1.5, cy - 4.5); x.lineTo(cx + 1.5, cy - 4.5); x.lineTo(cx + 6, cy - 8); x.lineTo(cx + 6, cy + 1); x.arc(cx, cy + 0.5, 6, 0, Math.PI); x.closePath(); x.stroke(); x.fill(); }
     for (const p of g.planes.values()) if (p !== g.me && p.alive) dart(p, p.tag || p.color, p.boss ? 14 : 9); if (g.me.alive) dart(g.me, '#fbf5ea', 12);
   }

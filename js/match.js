@@ -1,12 +1,12 @@
 // The match itself: modes, bot levels, who is winning, the waves in Survival, and how it all ends.
 // The host (or your own device, against bots) keeps the score; everyone else follows its messages.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=36';
-import { TYPES } from './plane.js?v=36';
-import { $ } from './hud.js?v=36';
+import { lit } from './shaders.js?v=37';
+import { TYPES } from './plane.js?v=37';
+import { $ } from './hud.js?v=37';
 
 const V3 = THREE.Vector3, _a = new V3(), clamp = THREE.MathUtils.clamp, pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a);
-export const MODES = { ffa: { name: 'Free-for-all', goal: 15, line: 'Everyone for themselves. First to 15 kills wins.' }, teams: { name: 'Teams', goal: 25, line: 'Red against blue. First team to 25 kills wins.' }, army: { name: 'Army men', goal: 0, line: 'On foot, on the playroom floor, against bots or with friends. Every kill gives you a better gun, then wings.' }, hold: { name: 'Hold the Fort', goal: 150, line: 'Red army men against blue. Be alone in the fort and your flag scores every second. First to 150 wins.' }, survival: { name: 'Survival', goal: 0, line: 'Waves of raiders, and a boss every fifth. How long can you last?' } };
+export const MODES = { ffa: { name: 'Free-for-all', goal: 15, line: 'Everyone for themselves. First to 15 kills wins.' }, teams: { name: 'Teams', goal: 25, line: 'Red against blue. First team to 25 kills wins.' }, army: { name: 'Army men', goal: 0, line: 'On foot, on the playroom floor, against bots or with friends. Every kill gives you a better gun, then wings.' }, hold: { name: 'Hold the Fort', goal: 150, line: 'Red army men against blue. Be alone in the fort and your flag scores every second. First to 150 wins.' }, raid: { name: 'Air Raid', goal: 0, line: 'Planes against army men. Three minutes to blow up five targets while the soldiers defend them, then the sides change places.' }, survival: { name: 'Survival', goal: 0, line: 'Waves of raiders, and a boss every fifth. How long can you last?' } };
 export const TEAMS = [null, { name: 'Red', color: '#e2412f' }, { name: 'Blue', color: '#2f7fd6' }];
 // skill: how hard it turns. err: how far its aim wanders. cone, range: when it shoots. burst: seconds firing, seconds resting.
 // dmg: share of full damage. rocket: how often it uses rockets (0 never). dodge: chance to react to one. react: seconds before it opens fire. crowd: how much it avoids ganging up.
@@ -16,7 +16,8 @@ const LV = [
   { skill: 0.95, err: 0, cone: 0.4, range: 6, on: 9, off: 0, dmg: 1, rocket: 1, dodge: 1, react: 0, thr: 1, crowd: 0 }];
 // bots: how many the host asked for. On your own that is exactly how many you meet; online they make way for friends, or friends come on top (settings.friends).
 // In red vs blue the host is always red: red counts the bots flying with him, blue the ones against him. Twelve toys at most, everybody counted.
-export const MOST = 12, BOTS = { ffa: 5, army: 7, red: 2, blue: 3, fr: 3, fb: 4 }, BOTMAX = { ffa: 11, army: 11, red: 5, blue: 6, fr: 5, fb: 6 };
+// In Air Raid rp is the number of planes and rs the number of soldiers, people included: whoever you and your friends are not, a bot is.
+export const MOST = 12, BOTS = { ffa: 5, army: 7, red: 2, blue: 3, fr: 3, fb: 4, rp: 3, rs: 6 }, BOTMAX = { ffa: 11, army: 11, red: 5, blue: 6, fr: 5, fb: 6, rp: 4, rs: 8 };
 // two sides. r, b: the bots the host asked for (his own side is red, and he is not one of them). h: people on each side. Returns the bots each side should have now
 export function seats(r, b, h, add) { if (!add) { const even = b > 0 && r + 1 === b, n = Math.max(b, ...h); r = (even ? n : r + 1) - h[0]; b = (even ? n : b) - h[1]; } r = Math.max(0, r); b = Math.max(0, b); while (r + b > Math.max(0, MOST - h[0] - h[1])) if (r > b) r--; else b--; return [r, b]; }
 // which side a newcomer joins: the one with fewer toys on it, bots included, then the one with fewer people, then the one that is behind

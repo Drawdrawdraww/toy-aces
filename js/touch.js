@@ -1,6 +1,6 @@
 // Phone and tablet controls: a stick that appears under your left thumb, a speed slider on the edge,
 // and Fire, Boost and Rocket under your right thumb. Also keeps the game full screen where the phone allows it.
-import { $ } from './hud.js?v=36';
+import { $ } from './hud.js?v=37';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Touch {

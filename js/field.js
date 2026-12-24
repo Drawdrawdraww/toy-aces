@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit, U } from './shaders.js?v=36';
-import { loadTex } from './world.js?v=36';
-import { lodReady, lighter } from './lod.js?v=36';
-import { Tread } from './tread.js?v=36';
-import { Forts, MOVE } from './forts.js?v=36';
+import { lit, U } from './shaders.js?v=37';
+import { loadTex } from './world.js?v=37';
+import { lodReady, lighter } from './lod.js?v=37';
+import { Tread } from './tread.js?v=37';
+import { Forts, MOVE } from './forts.js?v=37';
 
-const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, VER = '?v=36', _a = new V3(), _b = new V3(), _tp = new V3(), _cp = new V3(), _d = new V3(), _box = new THREE.Box3(), _seg = new THREE.Line3(), _ray = new THREE.Ray();
+const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, VER = '?v=37', _a = new V3(), _b = new V3(), _tp = new V3(), _cp = new V3(), _d = new V3(), _box = new THREE.Box3(), _seg = new THREE.Line3(), _ray = new THREE.Ray();
 export async function unpack(url) { const buf = await (await fetch(url + VER)).arrayBuffer(), n = new DataView(buf).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); return { J, part: (k, T) => { const [, at, len] = J.parts.find(p => p[0] === k); return T ? new T(buf.slice(4 + n + at, 4 + n + at + len)) : new Uint8Array(buf, 4 + n + at, len); }, buf, at: 4 + n }; }
 
 export class Field {
@@ -36,7 +36,7 @@ export class Field {
       m.normalMap = null; m.side = THREE.FrontSide; const q = new THREE.Mesh(rug.geometry, m); q.applyMatrix4(rug.matrixWorld); q.position.y += fh * 0.0052 * S; q.receiveShadow = true; q.matrixAutoUpdate = false; q.updateMatrix(); q.updateMatrixWorld(true); q.renderOrder = 2.9 - fh * 0.5; this.root.add(q); this.pile.push(q); }
     // ---------- paths ----------
     const N = this.N = nv.J; N.cn = nv.part('cn'); N.Y = nv.part('y', Uint16Array); N.m = nv.part('m'); N.cv = nv.part('cv').slice(); N.m = N.m.slice(); N.sh = nv.part('sh').slice(); N.was = [N.m.slice(), N.cv.slice(), N.sh.slice()]; this.jobs = []; const c = N.nx * N.nz; N.start = new Uint32Array(c + 1); for (let i = 0; i < c; i++) N.start[i + 1] = N.start[i] + N.cn[i]; const k = N.n = N.Y.length; N.cell_ = new Uint32Array(k); for (let i = 0; i < c; i++) for (let j = N.start[i]; j < N.start[i + 1]; j++) N.cell_[j] = i; N.g = new Float32Array(k); N.from = new Int32Array(k); N.seen = new Uint32Array(k); N.shut = new Uint32Array(k); N.tag = 0; N.off = [1, 1 + N.nx, N.nx, N.nx - 1, -1, -1 - N.nx, -N.nx, 1 - N.nx]; N.upq = Math.round(N.up * 20000); this.heap = [];
-    this.loose = null; this.forts = new Forts(G, this, T, { vb, U8, pos }, L.length / 9, floor); tPc.value = this.forts.tex;
+    this.loose = null; this.more = null; /* what a mode adds: raidkit.js */ this.forts = new Forts(G, this, T, { vb, U8, pos }, L.length / 9, floor); tPc.value = this.forts.tex;
   }
   // full detail close by; less further off, and in the floor's reflection
   detail(eye, mirror = false) { for (const m of this.tiles) m.geometry.index = m.userData.lod[mirror || this.G.Q === 'low' || m.geometry.boundingBox.distanceToPoint(eye) > 1.3 ? 1 : 0]; for (const p of this.pile) p.visible = !mirror; }
@@ -44,16 +44,16 @@ export class Field {
   thin() { if (this.pile.length < 5) return false; this.pile = this.pile.filter((p, i) => { if (i % 2 || !i) return true; p.removeFromParent(); return false; }); return true; }
   show(on) { this.root.visible = on; U.shadeOn.value = on ? 1 : 0; U.macro.value = on ? 1 : 0; this.G.world.setToys(on ? this.toys : null); }
   // ---------- touching ----------
-  hit(a, b) { _d.subVectors(b, a); const L = _d.length(); if (L < 1e-7) return null; _ray.origin.copy(a); _ray.direction.copy(_d).divideScalar(L); let h = this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, L), P = this.forts, pc = h ? P.triOf[P.ix[h.faceIndex * 3] / 3 | 0] : -1; if (this.loose) { const q = this.loose.raycastFirst(_ray, THREE.DoubleSide, 0, h ? h.distance : L); if (q) { h = q; pc = this.looseP[this.loose.geometry.index.array[q.faceIndex * 3] / 36 | 0].i; } } if (!h) return null; const n = h.face.normal.clone(); if (n.dot(_ray.direction) > 0) n.negate(); return { point: h.point.clone(), normal: n, distance: h.distance, surf: 'wood', pc }; }
-  clear(a, b) { _d.subVectors(b, a); const L = _d.length(); if (L < 1e-7) return true; _ray.origin.copy(a); _ray.direction.copy(_d).divideScalar(L); return !this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, L) && !this.loose?.raycastFirst(_ray, THREE.DoubleSide, 0, L); }
+  hit(a, b) { _d.subVectors(b, a); const L = _d.length(); if (L < 1e-7) return null; _ray.origin.copy(a); _ray.direction.copy(_d).divideScalar(L); let h = this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, L), P = this.forts, pc = h ? P.triOf[P.ix[h.faceIndex * 3] / 3 | 0] : -1; if (this.loose) { const q = this.loose.raycastFirst(_ray, THREE.DoubleSide, 0, h ? h.distance : L); if (q) { h = q; pc = this.looseP[this.loose.geometry.index.array[q.faceIndex * 3] / 36 | 0].i; } } let ob = null; if (this.more) { const q = this.more.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, h ? h.distance : L); if (q) { h = q; pc = -1; ob = this.more.of(q); } } if (!h) return null; const n = h.face.normal.clone(); if (n.dot(_ray.direction) > 0) n.negate(); return { point: h.point.clone(), normal: n, distance: h.distance, surf: 'wood', pc, ob }; }
+  clear(a, b) { _d.subVectors(b, a); const L = _d.length(); if (L < 1e-7) return true; _ray.origin.copy(a); _ray.direction.copy(_d).divideScalar(L); return !this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, L) && !this.loose?.raycastFirst(_ray, THREE.DoubleSide, 0, L) && !this.more?.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, L); }
   // the surfaces within r of a point: up to three, each as a plane (n, d) at the nearest place
   closest(p, r) {
-    const L = []; _box.min.copy(p).subScalar(r); _box.max.copy(p).addScalar(r); const O = { intersectsBounds: b => b.intersectsBox(_box), intersectsTriangle: t => { t.closestPointToPoint(p, _tp); const d = _tp.distanceTo(p); if (d > r) return; const n = new V3(); if (d > 1e-6) n.subVectors(p, _tp).divideScalar(d); else t.getNormal(n); for (const c of L) if (c.n.dot(n) > 0.92) { if (d < c.g) { c.g = d; c.n = n; c.d = n.dot(_tp); } return; } if (L.length < 3) L.push({ n, d: n.dot(_tp), g: d }); } }; this.bvh.shapecast(O); this.loose?.shapecast(O); return L;
+    const L = []; _box.min.copy(p).subScalar(r); _box.max.copy(p).addScalar(r); const O = { intersectsBounds: b => b.intersectsBox(_box), intersectsTriangle: t => { t.closestPointToPoint(p, _tp); const d = _tp.distanceTo(p); if (d > r) return; const n = new V3(); if (d > 1e-6) n.subVectors(p, _tp).divideScalar(d); else t.getNormal(n); for (const c of L) if (c.n.dot(n) > 0.92) { if (d < c.g) { c.g = d; c.n = n; c.d = n.dot(_tp); } return; } if (L.length < 3) L.push({ n, d: n.dot(_tp), g: d }); } }; this.bvh.shapecast(O); this.loose?.shapecast(O); this.more?.bvh.shapecast(O); return L;
   }
   // push a standing capsule (feet at p) out of whatever it is in. Returns how much it was lifted by ground under it.
   capsule(p, r, h, out) {
     _seg.start.set(p.x, p.y + r, p.z); _seg.end.set(p.x, p.y + h - r, p.z); _box.makeEmpty(); _box.expandByPoint(_seg.start); _box.expandByPoint(_seg.end); _box.min.subScalar(r); _box.max.addScalar(r); let up = 0; out.set(0, 0, 0); const x0 = _seg.start.x, y0 = _seg.start.y, z0 = _seg.start.z;
-    const O = { intersectsBounds: b => b.intersectsBox(_box), intersectsTriangle: t => { const d = t.closestPointToSegment(_seg, _tp, _cp); if (d < r) { const k = r - d; _cp.sub(_tp); if (d < 1e-6) t.getNormal(_cp); _cp.normalize(); if (_cp.y > up) up = _cp.y; _seg.start.addScaledVector(_cp, k); _seg.end.addScaledVector(_cp, k); } } }; this.bvh.shapecast(O); this.loose?.shapecast(O);
+    const O = { intersectsBounds: b => b.intersectsBox(_box), intersectsTriangle: t => { const d = t.closestPointToSegment(_seg, _tp, _cp); if (d < r) { const k = r - d; _cp.sub(_tp); if (d < 1e-6) t.getNormal(_cp); _cp.normalize(); if (_cp.y > up) up = _cp.y; _seg.start.addScaledVector(_cp, k); _seg.end.addScaledVector(_cp, k); } } }; this.bvh.shapecast(O); this.loose?.shapecast(O); this.more?.bvh.shapecast(O);
     out.set(_seg.start.x - x0, _seg.start.y - y0, _seg.start.z - z0); p.add(out); return up;
   }
   // ---------- finding the way ----------
@@ -70,7 +70,7 @@ export class Field {
   mend(p) { const N = this.N, S = this.S, r = p.R / S + 0.03, x0 = Math.floor((p.c0.x / S - r - N.x) / N.cell), x1 = Math.floor((p.c0.x / S + r - N.x) / N.cell), z0 = Math.floor((p.c0.z / S - r - N.z) / N.cell), z1 = Math.floor((p.c0.z / S + r - N.z) / N.cell); this.wait = 0.25; this.fresh ||= new Set(); for (let j = Math.max(0, z0); j <= Math.min(N.nz - 1, z1); j++) for (let i = Math.max(0, x0); i <= Math.min(N.nx - 1, x1); i++) this.fresh.add(j * N.nx + i); }
   mending(dt, ms = 1.6) {
     if (this.fresh?.size && (this.wait -= dt) <= 0) { const L = [...this.fresh], W = new Set(L), N = this.N; for (const c of L) for (const d of N.off) if (c + d >= 0 && c + d < N.nx * N.nz) W.add(c + d); this.jobs.push([0, L], [1, [...W]], [2, L]); this.fresh.clear(); } if (!this.jobs.length) return;
-    const N = this.N, S = this.S, t0 = performance.now(), R = 0.0098, B = this.bvh, hits = (x, y, z, r) => { _sp.center.set(x * S, y * S, z * S); _sp.radius = r * S; return B.intersectsSphere(_sp); }; while (this.jobs.length && performance.now() - t0 < ms) {
+    const N = this.N, S = this.S, t0 = performance.now(), R = 0.0098, B = this.bvh, hits = (x, y, z, r) => { _sp.center.set(x * S, y * S, z * S); _sp.radius = r * S; return B.intersectsSphere(_sp) || !!this.more && this.more.bvh.intersectsSphere(_sp); }; while (this.jobs.length && performance.now() - t0 < ms) {
       const [k, L] = this.jobs[0]; if (!L.length) { this.jobs.shift(); continue; } const c = L.pop(), ci = c % N.nx, cj = Math.floor(c / N.nx), x = N.x + (ci + 0.5) * N.cell, z = N.z + (cj + 0.5) * N.cell; for (let n = N.start[c]; n < N.start[c + 1]; n++) { const y = N.Y[n] / 20000;
         if (k === 0) { let ok = y < 0.001; if (!ok) { _ray.origin.set(x * S, (y + 0.012) * S, z * S); _ray.direction.set(0, -1, 0); const h = B.raycastFirst(_ray, THREE.DoubleSide, 0, 0.018 * S); ok = !!h && Math.abs(h.face.normal.y) > 0.62; } N.sh[n] = ok && !hits(x, y + R + 0.0055, z, R) && !hits(x, y + 0.031, z, R) && !hits(x, y + 0.050, z, R) ? 0 : 1; if (N.sh[n]) N.m[n] = 0; }
         else if (k === 1) { if (N.sh[n]) { N.m[n] = 0; continue; } let m = 0; for (let d = 0; d < 8; d++) { const dx = DX[d], dz = DZ[d]; if (ci + dx < 0 || cj + dz < 0 || ci + dx >= N.nx || cj + dz >= N.nz) continue; N.m[n] = 255; const q = this.step_(n, d); if (q < 0) continue; const X = x + dx * 0.5 * N.cell, Z = z + dz * 0.5 * N.cell, yq = N.Y[q] / 20000, Y = Math.max(y, yq), sl = Math.abs(y - yq) < 0.016 ? 0.004 : 0; if (hits(X, Y + R + 0.006 + sl, Z, R) || hits(X, Y + 0.048, Z, R)) continue; m |= 1 << d; } N.m[n] = m; }

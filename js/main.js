@@ -1,21 +1,22 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=36';
-import { Renderer } from './render.js?v=36';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=36';
-import { FX } from './fx.js?v=36';
-import { Props } from './props.js?v=36';
-import { Nav } from './nav.js?v=36';
-import { HUD, $ } from './hud.js?v=36';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=36';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=36';
-import { Net, makeCode, cleanCode } from './net.js?v=36';
-import { Sound } from './sound.js?v=36';
-import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=36'; import { Army } from './army.js?v=36'; import { Pace } from './pace.js?v=36';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=36';
-import { Replay } from './replay.js?v=36';
-import { Cat, loadCat } from './cat.js?v=36';
-import { lit } from './shaders.js?v=36';
+import { buildWorld } from './world.js?v=37';
+import { Renderer } from './render.js?v=37';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=37';
+import { FX } from './fx.js?v=37';
+import { Props } from './props.js?v=37';
+import { Nav } from './nav.js?v=37';
+import { HUD, $ } from './hud.js?v=37';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=37';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=37';
+import { Net, makeCode, cleanCode } from './net.js?v=37';
+import { Sound } from './sound.js?v=37';
+import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=37'; import { Army } from './army.js?v=37'; import { Pace } from './pace.js?v=37';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=37';
+import { Replay } from './replay.js?v=37';
+import { Cat, loadCat } from './cat.js?v=37';
+import { LOAD } from './raid.js?v=37';
+import { lit } from './shaders.js?v=37';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -45,7 +46,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=36'), fetch('assets/house/floor.json?v=36').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=37'), fetch('assets/house/floor.json?v=37').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -80,7 +81,7 @@ const G = {
   planes, world, fx, props, sound, hud, net, scene, nav, Q, settings, store, addDyn, camera, isTouch, tell, foe, simulates, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, get camMode() { return camMode; }, get rockets() { return rockets; }, get cat() { return cat; },
   broadcast: m => { if (mode === 'host') net.broadcast(m); }, tellOne: (id, m) => { if (mode === 'host') net.send(id, m); }, applyDamage: (...a) => applyDamage(...a), registerHit: (...a) => registerHit(...a), shootCat: id => { if (mode === 'client') net.send('host', { t: 'cs' }); else cat?.shotBy(id); }, shatterAround: (...a) => shatterAround(...a), jar: (...a) => jar(...a), rocketMesh: () => rocketMesh(), updateBoard: () => updateBoard(), boardHost: () => boardHost(), addBot: o => addBot(o),
   dropPlane: id => { removePlane(id); if (mode === 'host') net.broadcast({ t: 'leave', id }); }, respawnAll: () => { for (const p of planes.values()) if (simulates(p)) respawn(p); else if (p !== me) p.alive = false; }, resetMine: () => { streak = 0; myRockets = 0; multi = 0; firstBlood = true; lastKill = -99; for (const r of rockets) { r.dead = true; r.mesh.removeFromParent(); } rockets.length = 0; },
-  who, R, overlay, levelAt, get keys() { return keys; }, get mouse() { return mouse; }, get touch() { return touch; }, respawn: p => respawn(p), breakProp: (...a) => breakProp(...a), setHurt: v => { hurt = Math.min(1, hurt + v); }, dropMat: m => { R.dynMats.delete(m); m.dispose(); },
+  avoid: (...a) => avoidDir(...a), steer: (...a) => steerTo(...a), releaseStick: () => { mouse.x = mouse.y = 0; input.pitch = input.roll = 0; }, who, R, overlay, levelAt, get keys() { return keys; }, get mouse() { return mouse; }, get touch() { return touch; }, respawn: p => respawn(p), breakProp: (...a) => breakProp(...a), setHurt: v => { hurt = Math.min(1, hurt + v); }, dropMat: m => { R.dynMats.delete(m); m.dispose(); },
   prey: () => army.on ? everyone() : planes.values(), swat: (p, v) => p.army ? army.swat(p, v) : swat(p, v), catMad: id => { const m = { t: 'cm', id }; tell(m); catMad(m); },
 };
 const army = G.army = new Army(G), match = G.match = new Match(G), powers = G.powers = new Powers(G), replay = G.replay = new Replay(G); await replay.load();
@@ -102,14 +103,14 @@ function spawnPoint(p) {
   return best;
 }
 function respawn(p) { const s = spawnPoint(p); let look = world.center, bd = 0; for (const n of nav.nodes) { const d = n.distanceTo(s); if (d > bd && d < 9 && world.clear(s, n)) { bd = d; look = n; } } if (p === me && settings.type !== p.type) { changeType(p, settings.type); tell({ t: 'ty', id: p.id, k: p.type }); if (p.fixedHp) p.hpMax = p.fixedHp; }
-  p.spawn(s, _a.copy(look).setY(s.y)); p.ai = null; p.pw = null; if (p.type === 'bomber' && !p.raider) p.pw = { k: 'mine', n: 2 }; if (p === me) { if (replay.isMine || replay.queue?.mine) replay.stop(); sound.ui1('spawn', 0.5); camPos.copy(me.pos).addScaledVector(me.forward(_b), -1.2).setY(me.pos.y + 0.35); camUp.set(0, 1, 0); } }
+  p.spawn(s, _a.copy(look).setY(s.y)); p.ai = null; p.pw = null; if (army.raid) army.raid.launch(p); else if (p.type === 'bomber' && !p.raider) p.pw = { k: 'mine', n: 2 }; if (p === me) { if (replay.isMine || replay.queue?.mine) replay.stop(); sound.ui1('spawn', 0.5); camPos.copy(me.pos).addScaledVector(me.forward(_b), -1.2).setY(me.pos.y + 0.35); camUp.set(0, 1, 0); } }
 
 // ---------- controls ----------
 const keys = new Set(), input = { pitch: 0, roll: 0, yaw: 0, throttleDelta: 0, fire: false }, mouse = { x: 0, y: 0, locked: false, had: false, free: false, edge: 0, edgeT: 0, down: false, boost: false };
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; keys.add(e.code);
   if (e.code === 'KeyC' && inGame && !army.foot) camMode ^= 1;
-  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && inGame && !e.repeat) fireRocket();
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && inGame && !e.repeat && !army.foot) fireRocket();
   if (e.code === 'KeyG' && inGame && me && !e.repeat) powers.use(me); if (e.code === 'Space' && !e.repeat) skipReplay();
   if (e.code === 'Tab' && inGame) { e.preventDefault(); toggle('board', true); }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
@@ -163,6 +164,7 @@ function avoidDir(p, fwd, desired) {
 function steerTo(p, desired) { const l = _d.copy(desired).applyQuaternion(_iq.copy(p.quat).invert()); return { roll: clamp(l.x * 3, -1, 1), pitch: clamp(l.y * 3.5, -1, 1), behind: l.z > 0.2, lx: l.x }; }
 const roam = () => army.on ? army.roam() : nav.nodes[Math.floor(Math.random() * nav.nodes.length)];
 function botThink(p, dt) {
+  if (army.raid) { p.lv ||= levelAt(1); return army.raid.pilot(p, dt); }
   const lv = p.lv || (p.lv = { skill: 0.95, err: 0, cone: 0.4, range: 6, on: 9, off: 0, dmg: 1, rocket: 1, dodge: 1, react: 0, thr: 1, crowd: 0 });
   const ai = p.ai ||= { t: 0, target: null, wander: roam(), path: null, age: 0, bumps: 0, see: false }; ai.t -= dt; ai.age += dt; ai.bumps = Math.max(0, ai.bumps - dt * 0.6);
   if (ai.t <= 0) {
@@ -227,8 +229,8 @@ function pickupMesh(k) {
 }
 function takePickup(q, p) {
   q.taken = now + 20; q.g.visible = false; const c = { repair: '#9fe08a', boost: '#7fd0ff', rocket: '#ffb557', power: '#4fe0d2' }[q.k]; for (let i = 0; i < 16; i++) fx.part(2, q.p, _a.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(rnd(0.3, 1)), 0.014, rnd(0.4, 0.8), { col: c, k: 3, drag: 2 }); if (!p) return;
-  if (q.k === 'power') { powers.give(p); return; } if (q.k === 'repair') { p.hp = Math.min(p.hpMax, p.hp + 50); } if (q.k === 'boost') p.boost = 1; if (q.k === 'rocket') { if (p === me) myRockets = Math.min(MAX_ROCKETS, myRockets + 1); else p.botRockets = Math.min(MAX_ROCKETS, (p.botRockets || 0) + 1); }
-  if (p === me) { sound.ui1(q.k === 'repair' ? 'repair' : 'pickup', 0.6); hud.center({ repair: 'Hull patched', boost: 'Boost refilled', rocket: 'Rocket loaded' }[q.k], 1.2); }
+  if (q.k === 'power') { powers.give(p); return; } if (q.k === 'repair') { p.hp = Math.min(p.hpMax, p.hp + 50); } if (q.k === 'boost') p.boost = 1; if (q.k === 'rocket' && army.raid) p.bombs = Math.min(6, (p.bombs || 0) + 1); else if (q.k === 'rocket') { if (p === me) myRockets = Math.min(MAX_ROCKETS, myRockets + 1); else p.botRockets = Math.min(MAX_ROCKETS, (p.botRockets || 0) + 1); }
+  if (p === me) { sound.ui1(q.k === 'repair' ? 'repair' : 'pickup', 0.6); hud.center({ repair: 'Hull patched', boost: 'Boost refilled', rocket: army.raid ? 'One bomb more' : 'Rocket loaded' }[q.k], 1.2); }
 }
 function updatePickups(dt) {
   for (const q of pickups) {
@@ -314,6 +316,7 @@ function rocketMesh(add = true) {
 function spawnRocket(id, owner, target, pos, dir, local) { const r = { id, owner, target, pos: pos.clone(), vel: dir.clone().normalize().multiplyScalar(ROCKET_SPEED), life: ROCKET_LIFE, age: 0, local, lost: !target, mesh: rocketMesh(), puffT: 0 }; r.mesh.position.copy(r.pos); rockets.push(r); for (let i = 0; i < 8; i++) fx.part(0, pos, _a.copy(dir).multiplyScalar(-rnd(0.4, 1.2)).add(_b.set(rnd(-0.2, 0.2), rnd(-0.2, 0.2), rnd(-0.2, 0.2))), 0.03, rnd(0.6, 1.2), { grow: 4, col: '#cfc8bd', a: 0.4, drag: 3 }); return r; }
 function botRocket(p, t) { p.botRockets = Math.max(0, (p.botRockets || 0) - 1); const id = p.id + ':' + (++rocketSeq), pos = p.gunMuzzle(rocketSeq % 2, new V3()), dir = p.forward(new V3()); spawnRocket(id, p.id, t.id, pos, dir, true); sound.rocket(pos); if (mode === 'host') net.broadcast({ t: 'rk', id, o: p.id, tg: t.id, p: pos.toArray(), d: dir.toArray() }); }
 function fireRocket() {
+  if (army.raid) { if (!army.foot) army.raid.drop(me); return; }
   if (!me || !me.alive || match.over) return; if (myRockets <= 0) { hud.center(streak > 0 ? `${3 - Math.min(streak, 3)} more kill${3 - streak === 1 ? '' : 's'} in a row for rockets` : 'Get 3 kills in a row, or find a rocket crate', 1.6); return; }
   const t = lock.id && who(lock.id); myRockets--; const id = me.id + ':' + (++rocketSeq), pos = me.gunMuzzle(rocketSeq % 2, new V3()).addScaledVector(_a.set(0, -1, 0).applyQuaternion(me.quat), 0.02), dir = me.forward(new V3());
   spawnRocket(id, me.id, t ? t.id : null, pos, dir, true); sound.rocket(pos); shake = Math.max(shake, 0.3); tell({ t: 'rk', id, o: me.id, tg: t ? t.id : null, p: pos.toArray(), d: dir.toArray() });
@@ -384,24 +387,25 @@ net.on('data', (from, m) => {
     if (m.t === 'hello') {
       const name = String(m.name || 'Pilot').slice(0, 14), color = /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : COLORS[1], p = addPlane(from, name, color, { type: TYPES[m.ty] ? m.ty : 'fighter' }); p.alive = false; p.lastSeen = now; if (!army.on) match.joined(p);
       const players = {}; for (const q of planes.values()) players[q.id] = describe(q);
-      if (army.on) { net.send(from, { t: 'welcome', army: 1, you: from, players, code: net.code, broken: props.items.filter(i => i.dead).map(i => i.i) }); net.broadcast({ t: 'join', id: from, ...describe(p) }, from); return; }
+      if (army.on) { net.send(from, { t: 'welcome', army: army.hold ? army.hold.key : 'army', you: from, players, code: net.code, broken: props.items.filter(i => i.dead).map(i => i.i) }); net.broadcast({ t: 'join', id: from, ...describe(p) }, from); return; }
       net.send(from, { t: 'welcome', you: from, players, scores: scoreTable(), code: net.code, broken: props.items.filter(i => i.dead).map(i => i.i), round: match.hello('go'), mines: powers.list() }); net.broadcast({ t: 'join', id: from, ...describe(p) }, from); net.broadcast(match.hello('tm'), from); hud.feed(name + ' joined', color); updateBoard();
     } else if (m.t === 'st') { const p = planes.get(from); if (p) p.lastSeen = now; if (p && Array.isArray(m.d) && m.d.length >= 13 && m.d.every(Number.isFinite)) { const was = p.remoteAlive; p.pushRemote(m.d, now); p.alive = !!m.d[10]; if (was === false && p.alive) p.buf = [p.buf[p.buf.length - 1]]; }
     } else if (m.t === 'hit') { const t = planes.get(m.to); if (!t) return; if (ownsPlane(t)) applyDamage(t, clamp(+m.dmg || 0, 0, 100), m.from); else net.send(m.to, { t: 'hit', to: m.to, dmg: +m.dmg || 0, from: m.from });
     } else if (m.t === 'rk' && m.o === from) { onRemoteRocket(m); net.broadcast(m, from); } else if (m.t === 'rkx' && String(m.id).startsWith(from + ':')) { onRemoteRocketEnd(m); net.broadcast(m, from);
+    } else if ((m.t === 'bm' && m.o === from) || (m.t === 'bmx' && String(m.id).startsWith(from + ':'))) { army.raid?.remote(m); net.broadcast(m, from);
     } else if (m.t === 'brk' || m.t === 'blw' || m.t === 'pk') { remoteBreak(m); net.broadcast(m, from); if (m.t !== 'pk') match.smashed(m.o || from, m.t === 'blw' ? Math.min(60, m.l?.length || 0) : 1);
     } else if (m.t === 'pw' || m.t === 'mx') { if (m.t === 'mx' || m.o === from) { powers.remote(m); net.broadcast(m, from); }
     } else if (m.t === 'ty') { const p = planes.get(from); if (p && TYPES[m.k]) { changeType(p, m.k); net.broadcast({ t: 'ty', id: from, k: m.k }, from); }
     } else if (m.t === 'cs') { cat?.shotBy(from);
     } else if (m.t === 'dead') { const p = planes.get(m.id); if (p && m.id === from) { remoteDeath(m); if (army.on) { army.planeDown(p, m.by); net.broadcast({ t: 'dead', id: m.id, by: m.by, at: m.at, v: m.v }, from); return; } onDeath({ t: 'dead', id: m.id, by: m.by, at: m.at, v: m.v }); } }
   } else if (mode === 'client') {
-    if (m.t === 'welcome') { for (const [id, i] of Object.entries(m.players)) if (id !== me.id) addPlane(id, i.name, i.color, fromWire(i)); applyScores(m.scores); if (m.army) joinArmy(); else cover(''); if (m.round) match.follow(m.round, false); for (const q of Array.isArray(m.mines) ? m.mines.slice(0, 60) : []) powers.remote(q); for (const i of m.broken || []) { const it = props.items[i]; if (it && !it.dead) { it.dead = props.t + 60; props.show(it, false); } } }
+    if (m.t === 'welcome') { for (const [id, i] of Object.entries(m.players)) if (id !== me.id) addPlane(id, i.name, i.color, fromWire(i)); applyScores(m.scores); if (m.army) joinArmy(m.army); else cover(''); if (m.round) match.follow(m.round, false); for (const q of Array.isArray(m.mines) ? m.mines.slice(0, 60) : []) powers.remote(q); for (const i of m.broken || []) { const it = props.items[i]; if (it && !it.dead) { it.dead = props.t + 60; props.show(it, false); } } }
     else if (m.t === 'join') { if (m.id !== me.id) { addPlane(m.id, m.name, m.color, fromWire(m)); if (!army.on) match.dress(planes.get(m.id)); } if (!m.bot && !army.on) hud.feed(m.name + ' joined', m.color); updateBoard(); }
     else if (m.t === 'leave') { const p = planes.get(m.id); if (p && !p.bot) hud.feed(p.name + ' left', p.color); removePlane(m.id); updateBoard(); }
     else if (m.t === 'snap') { lastSnap = now; if (cat && m.c) cat.unpack(m.c); for (const [id, s] of Object.entries(m.s)) { if (id === me.id) continue; const p = planes.get(id); if (p) { p.pushRemote(s, now); if (!(p.wreckT && now - p.wreckT < 0.6)) p.alive = !!s[10]; } } }
     else if (m.t === 'hit') { if (m.to === me.id) applyDamage(me, +m.dmg || 0, m.from); }
     else if (m.t === 'dead' && army.on) { remoteDeath(m); army.planeDown(planes.get(m.id), m.by); } else if (m.t === 'dead') { remoteDeath(m); if (m.by === me.id && m.id !== me.id) onMyKill(planes.get(m.id)); feed(m); }
-    else if (m.t === 'rk') onRemoteRocket(m); else if (m.t === 'rkx') onRemoteRocketEnd(m); else if (m.t === 'brk' || m.t === 'blw' || m.t === 'pk') remoteBreak(m); else if (m.t === 'scores') { if (Array.isArray(m.team)) match.team = m.team.map(Number); applyScores(m.s); }
+    else if (m.t === 'rk') onRemoteRocket(m); else if (m.t === 'rkx') onRemoteRocketEnd(m); else if (m.t === 'bm' || m.t === 'bmx') army.raid?.remote(m); else if (m.t === 'brk' || m.t === 'blw' || m.t === 'pk') remoteBreak(m); else if (m.t === 'scores') { if (Array.isArray(m.team)) match.team = m.team.map(Number); applyScores(m.s); }
     else if (m.t === 'pw' || m.t === 'mx') powers.remote(m); else if (m.t === 'ty') { const p = planes.get(m.id); if (p && p !== me && TYPES[m.k]) changeType(p, m.k); } else if (m.t === 'go' || m.t === 'tm') match.follow(m, m.t === 'go'); else if (m.t === 'wv') match.followWave(m); else if (m.t === 'end') match.end(m);
     else if (m.t === 'swt' && isV(m.v)) swat(me, toV(m.v)); else if (m.t === 'swx' && isV(m.p)) { if (m.id !== me.id) swatFX(toV(m.p), m.id); } else if (m.t === 'cm') catMad(m); else if (m.t === 'cw') hud.center(army.foot ? 'Marmalade has seen you.\nStand still!' : 'Marmalade has seen you.\nClimb!', 1.4); else if (m.t === 'cv' && cat) sound.play(String(m.n), { pos: cat.root.position.clone().setY(0.5), vol: 0.9, rate: clamp(+m.r || 1, 0.5, 2), ref: 1.1 });
   }
@@ -427,6 +431,7 @@ let show = null; function showPlane() { if (show) dropMesh(show); show = makePla
 const EXPO = { great: 1.55, hall: 1.9, east: 1.7, play: 1.6, library: 2.6, sun: 0.85 };
 const watching = () => { const p = [...planes.values()].find(q => q !== me && !q.bot && q.alive); return p ? p.id : null; };
 function placeCamera(p, look, up) { camera.position.copy(p); camera.up.copy(up); camera.lookAt(look); }
+let bombTip = 0; // 0 to 1: looking down a little, while there are bombs to drop
 function updateCamera(dt) {
   show.visible = !inGame; if (replay.on) { replay.apply(camera); return; } if (army.view(dt, camera)) { shake = shock = 0; flash = Math.max(0, flash - dt * 4.5); return; } shake = Math.max(0, shake - dt * (1.2 + shake * 2.2)); shock = Math.max(0, shock - dt * 1.7); flash = Math.max(0, flash - dt * 4.5);
   if (!inGame || !me) { // title: circle slowly round your plane, kept in the open right half of the screen
@@ -441,8 +446,8 @@ function updateCamera(dt) {
     const b = me.wreckBody && me.wreckBody.life > 0 ? me.wreckBody.pos : me.pos; camLook.lerp(b, 1 - Math.exp(-5 * dt)); _a.copy(camLook).add(_b.set(Math.cos(now * 0.5) * 0.95, 0.5, Math.sin(now * 0.5) * 0.95)); const h = world.hit(camLook, _a); if (h) _a.copy(h.point).addScaledVector(h.normal, 0.06); camPos.lerp(_a, 1 - Math.exp(-2.4 * dt)); camUp.lerp(UP, 1 - Math.exp(-4 * dt)); placeCamera(camPos, camLook, camUp); fov = 58;
   } else if (camMode === 1) { camera.position.copy(me.pos).addScaledVector(up, 0.035).addScaledVector(f, 0.01); camera.quaternion.copy(me.quat).multiply(_cq.setFromAxisAngle(_cx, -0.06)); fov = 78 + (me.boosting ? 6 : 0); camLook.copy(me.pos); camPos.copy(camera.position); }
   else {
-    const cz = (me.type === 'bomber' ? 1.22 : 1) * (0.55 + 0.45 * me.size); const want = _a.copy(me.pos).addScaledVector(f, (-0.40 - (me.boosting ? 0.07 : 0)) * cz).addScaledVector(up, 0.055 * cz).add(_b.set(0, 0.05 * cz, 0)); camPos.lerp(want, 1 - Math.exp(-9 * dt)); // keep the camera out of walls and furniture
-    const h = world.hit(me.pos, _c.copy(camPos).addScaledVector(_d.subVectors(camPos, me.pos).normalize(), 0.05)); if (h) camPos.copy(h.point).addScaledVector(h.normal, 0.045); camLook.copy(me.pos).addScaledVector(f, 0.9);
+    const cz = (me.type === 'bomber' ? 1.22 : 1) * (0.55 + 0.45 * me.size), tip = bombTip += ((army.raid && !me.roll && me.bombs > 0 && !me.served ? 1 : 0) - bombTip) * (1 - Math.exp(-2 * dt)); const want = _a.copy(me.pos).addScaledVector(f, (-0.40 - (me.boosting ? 0.07 : 0)) * cz).addScaledVector(up, (0.055 + 0.055 * tip) * cz).add(_b.set(0, 0.05 * cz, 0)); camPos.lerp(want, 1 - Math.exp(-9 * dt)); // keep the camera out of walls and furniture
+    const h = world.hit(me.pos, _c.copy(camPos).addScaledVector(_d.subVectors(camPos, me.pos).normalize(), 0.05)); if (h) camPos.copy(h.point).addScaledVector(h.normal, 0.045); camLook.copy(me.pos).addScaledVector(f, 0.9).addScaledVector(up, -0.13 * tip);
     camUp.lerp(_b.copy(up).lerp(UP, 0.45).normalize(), 1 - Math.exp(-6 * dt)); placeCamera(camPos, camLook, camUp);
   }
   if (shake > 0.005) { const s = shake * shake * 0.9 + shake * 0.12, n = k => Math.sin(now * (41 + k * 7.3) + k * 9) * Math.sin(now * (23 + k * 5.1) + k); camera.quaternion.multiply(_cq.setFromEuler(new THREE.Euler(n(1) * s * 0.045, n(2) * s * 0.045, n(3) * s * 0.06))); camera.position.addScaledVector(up, n(4) * s * 0.008); }
@@ -486,7 +491,8 @@ const waiting = () => mode === 'solo' && (army.foot && army.locked && !mouse.loc
 function step(dt, draw) {
   const paused = army.paused = waiting(); if (paused) dt = Math.min(dt, 0.0001); else { edgeTurn(dt); if (army.on) dt = army.pace(dt); } now += dt; world.update(dt, now + (army.on && army.shift || 0));
   if (inGame && me && !paused) {
-    if (me.alive && (match.over || window.__auto)) { const inp = botThink(me, dt), prev = me.pos.clone(); lock.id = lock.cand = null; me.step(inp, dt); fireGuns(me, dt, inp.fire && !match.over, me.ai?.target); touchWorld(me, prev, true); if (me.alive) planeFX(me, dt); }
+    if (me.alive && (match.over || window.__auto)) { const inp = botThink(me, dt), prev = me.pos.clone(); lock.id = lock.cand = null; if (!army.raid?.roll(me, dt)) { me.step(inp, dt); fireGuns(me, dt, inp.fire && !match.over, me.ai?.target); if (!army.raid?.wheels(me, prev)) touchWorld(me, prev, true); } if (me.alive) planeFX(me, dt); }
+    else if (me.alive && army.raid?.roll(me, dt)) { readInput(dt); updateLock(dt); planeFX(me, dt); }
     else if (me.alive) {
       const inp = readInput(dt);
       if (settings.assist) {
@@ -494,11 +500,11 @@ function step(dt, draw) {
         // when you're not steering, or about to hit something, the assist helps steer clear
         const k = idle ? 0.85 : av ? clamp((av.danger - 0.55) * 1.6, 0, 0.7) : 0; if (k > 0 && (av || me.pos.y < 0.3)) { const st = steerTo(me, av ? av.dir : want); inp.roll += (st.roll - inp.roll) * k; inp.pitch += (st.pitch - inp.pitch) * k; }
       }
-      const prev = me.pos.clone(); me.step(inp, dt); updateLock(dt); fireGuns(me, dt, input.fire, lock.id ? who(lock.id) : null); touchWorld(me, prev, settings.assist); if (me.alive) planeFX(me, dt);
+      const prev = me.pos.clone(); me.step(inp, dt); updateLock(dt); fireGuns(me, dt, input.fire, lock.id ? who(lock.id) : null); if (!army.raid?.wheels(me, prev)) touchWorld(me, prev, settings.assist); if (me.alive) planeFX(me, dt);
     } else if (now > me.respawnAt && !army.over && (match.canFly(me) || match.over)) { respawn(me); hurt = 0; } else if (match.out.has(me.id) && !match.over && !replay.on) hud.center('Out of planes.\nYou fly again when this wave is cleared', 0.4);
     for (const p of planes.values()) { // bots and remote planes
       if (p === me) continue;
-      if (simulates(p)) { if (p.alive) { const inp = botThink(p, dt), prev = p.pos.clone(); p.step(inp, dt); fireGuns(p, dt, inp.fire, inp.fire ? p.ai?.target : null); touchWorld(p, prev, true); if (p.alive) planeFX(p, dt); } else if (now > p.respawnAt) { if (p.raider) G.dropPlane(p.id); else respawn(p); } }
+      if (simulates(p)) { if (p.alive) { if (army.raid?.roll(p, dt)) planeFX(p, dt); else { const inp = botThink(p, dt), prev = p.pos.clone(); p.step(inp, dt); fireGuns(p, dt, inp.fire, inp.fire ? p.ai?.target : null); if (!army.raid?.wheels(p, prev)) touchWorld(p, prev, true); if (p.alive) planeFX(p, dt); } } else if (now > p.respawnAt) { if (p.raider) G.dropPlane(p.id); else respawn(p); } }
       else { p.interpolate(now); if (p.alive) { p.remoteFireCd -= dt; if (p.firing && p.remoteFireCd <= 0) { p.remoteFireCd = FIRE_INTERVAL; p.gunSide ^= 1; shoot(p, p.aimDir ? p.aimDir.clone() : p.forward(new V3()), false); } planeFX(p, dt); } } // cosmetic tracers for other players' guns
     }
     for (const p of planes.values()) { if (ownsPlane(p) && p.alive && !p.raider && p.hp < p.hpMax && now - p.lastHitTime > 6) p.hp = Math.min(p.hpMax, p.hp + dt * 4); p.sync(dt, now); if (fx.k > 0.5) groundShadow(p); } // hull slowly repairs itself after a few quiet seconds
@@ -514,8 +520,8 @@ function step(dt, draw) {
 const _zero = new V3();
 function render(dt) {
   const boots = army.foot && army.me.alive, inPit = inGame && camMode === 1 && me && me.alive && !replay.on && !match.over; if (boots) { const rm = world.roomAt(camera.position); overlay.environment = rm.env; overlay.environmentIntensity = 1.15; pitSun.intensity += (sunOn(camera.position) * world.sun.intensity * 0.8 - pitSun.intensity) * Math.min(1, dt * 14); } if (inPit) { me.mesh.visible = false; const rm = world.roomAt(camera.position); overlay.environment = rm.env; overlay.environmentIntensity = 1.15; pitSun.intensity += (sunOn(camera.position) * world.sun.intensity * 0.55 - pitSun.intensity) * Math.min(1, dt * 14); }
-  if (me) { $('flight').classList.toggle('hidden', !!inPit); $('health').classList.toggle('hidden', !!inPit); cockpit?.update(dt, { visible: inPit, throttle: me.throttle, speed: me.speed, maxSpeed: SPEED.max, hp: me.hp / me.hpMax * 100, pitch: input.pitch, roll: input.roll, firing: me.firing, rockets: myRockets, locked: !!lock.id, locking: !!lock.cand, warn: warned }, camera); }
-  if (army.foot || army.over) army.hud(dt); else if (inGame && me) { hud.update(dt, { me, planes: army.on ? army.marks() : planes, camera, cockpit: inPit, lock, bulletSpeed: BULLET_SPEED, throttleFlash, rockets: myRockets, streak, touch: isTouch, autolock: settings.autolock, lockRadius, world, pickups, foe, powers: POWERS, strip: army.on ? army.strip() : match.strip(), leader: match.leader, boss: match.boss, mines: powers.mines, cat: cat && cat.root.position, visible: p => { if ((p.visT = (p.visT || 0) - dt) <= 0) { p.visT = 0.15; p.vis = lineClear(camera.position, p.pos); } return p.vis; } }); if (!me.alive && !match.over && !replay.on) { const k = me.lastHitBy && who(me.lastHitBy), out = match.out.has(me.id); hud.center((me.lastHitBy === 'cat' ? 'Swatted by Marmalade' : k && k !== me ? `Shot down by ${k.name}` : 'You crashed') + (out ? '\nNo planes left. You rejoin if the wave is cleared' : `\nBack in the air in ${Math.max(0, Math.ceil(me.respawnAt - now))}`), 0.2); } }
+  if (me) { $('flight').classList.toggle('hidden', !!inPit); $('health').classList.toggle('hidden', !!inPit); cockpit?.update(dt, { visible: inPit, throttle: me.throttle, speed: me.speed, maxSpeed: SPEED.max, hp: me.hp / me.hpMax * 100, pitch: input.pitch, roll: input.roll, firing: me.firing, rockets: army.raid ? me.bombs : myRockets, locked: !!lock.id, locking: !!lock.cand, warn: warned }, camera); }
+  if (army.foot || army.over) army.hud(dt); else if (inGame && me) { hud.update(dt, { me, raid: army.raid, planes: army.on ? army.marks() : planes, camera, cockpit: inPit, lock, bulletSpeed: BULLET_SPEED, throttleFlash, rockets: myRockets, streak, touch: isTouch, autolock: settings.autolock, lockRadius, world, pickups, foe, powers: POWERS, strip: army.on ? army.strip() : match.strip(), leader: match.leader, boss: match.boss, mines: powers.mines, cat: cat && cat.root.position, visible: p => { if ((p.visT = (p.visT || 0) - dt) <= 0) { p.visT = 0.15; p.vis = lineClear(camera.position, p.pos); } return p.vis; } }); army.raid?.hud(dt); if (!me.alive && !match.over && !replay.on) { const k = me.lastHitBy && who(me.lastHitBy), out = match.out.has(me.id); hud.center((me.lastHitBy === 'cat' ? 'Swatted by Marmalade' : k && k !== me ? `Shot down by ${k.name}` : 'You crashed') + (out ? '\nNo planes left. You rejoin if the wave is cleared' : `\nBack in the air in ${Math.max(0, Math.ceil(me.respawnAt - now))}`), 0.2); } }
   if (fx.dust) fx.dust.material.uniforms.px.value = R.H;
   R.render(scene, camera, inPit || boots ? overlay : null, { ao: army.foot || army.over ? 1 : 0, photo: army.foot || army.over ? 1 : 0, foc: army.play?.on ? army.play.foc : 0, ads: army.foot && army.me.alive && !army.scope ? army.ads : 0, lens: army.foot ? (army.scope ? 0 : 1) : 0, hands: boots, focus: army.foot ? camera.position : replay.on || match.over ? camera.position : inGame && me ? me.pos : null, hurt: inGame && !replay.on ? hurt * 0.8 + (me?.alive && me.hp < me.hpMax * 0.3 ? 0.22 + Math.sin(now * 6) * 0.1 : 0) : 0, low: army.on ? (army.foot ? (army.me.alive ? (army.sup || 0) * 0.35 : 0.7) : 0) : inGame && me && !me.alive && !replay.on && !match.over ? 1 : 0, blur: inGame && me?.alive && !replay.on ? clamp(0.42 * (0.0167 / Math.max(dt, 0.005)), 0.1, 0.6) : 0, shock, flash, onMirror: on => { if (inPit) me.mesh.visible = on; if (army.on) army.field.detail(camera.position, on); } });
 }
@@ -538,11 +544,11 @@ function buildColors() { const box = $('colors'); box.textContent = ''; COLORS.f
 // one row of buttons where exactly one is on
 function choices(id, list, get, set) { const box = $(id); box.textContent = ''; for (const [k, name] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', k === get()); b.classList.toggle('on', k === get()); b.onclick = () => { set(k); sound.ui1('click', 0.4); buildChoices(); }; box.appendChild(b); } }
 // which kind of match is on screen: the one being played, or the one being chosen
-const onFoot = m => m === 'army' || m === 'hold', kind = () => !inGame ? settings.mode : army.on ? (army.hold ? 'hold' : 'army') : match.rules.mode;
+const onFoot = m => m === 'army' || m === 'hold' || m === 'raid', kind = () => !inGame ? settings.mode : army.on ? (army.hold ? army.hold.key : 'army') : match.rules.mode;
 // - 5 +, the number of bots. In red vs blue there are two of them: the ones with you and the ones against you
-const PARTS = { ffa: [['ffa', '', 'Bots']], army: [['army', '', 'Bots']], teams: [['red', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['blue', 'Against you', 'Bots against you']], hold: [['fr', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['fb', 'Against you', 'Bots against you']], survival: [] };
+const PARTS = { ffa: [['ffa', '', 'Bots']], army: [['army', '', 'Bots']], teams: [['red', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['blue', 'Against you', 'Bots against you']], hold: [['fr', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['fb', 'Against you', 'Bots against you']], raid: [['rp', 'Planes', 'Planes in the raid'], ['rs', 'Soldiers', 'Soldiers on the ground']], survival: [] };
 function buildBots(id) {
-  const box = $(id), m = kind(), P = PARTS[m]; if (box._m !== m) { box._m = m; box.textContent = ''; for (const e of [box, box.closest('.lvl')]) e.classList.toggle('two', P.length > 1); for (const [k, text, say] of P) { const g = document.createElement('div'), n = document.createElement('b'); g.className = 'steps'; g.dataset.k = k; g.setAttribute('role', 'group'); g.setAttribute('aria-label', say); if (text) { const t = document.createElement('span'); t.textContent = text; box.appendChild(t); } n.setAttribute('aria-live', 'polite'); const mk = (t, d, name) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', name); b.onclick = () => setBots(k, settings.bots[k] + d); return b; }; g.append(mk('−', -1, 'One bot less'), n, mk('+', 1, 'One bot more')); box.appendChild(g); } }
+  const box = $(id), m = kind(), P = PARTS[m]; if (box._m !== m) { box._m = m; box.textContent = ''; for (const e of [box, box.closest('.lvl')]) e.classList.toggle('two', P.length > 1); for (const [k, text, say] of P) { const g = document.createElement('div'), n = document.createElement('b'); g.className = 'steps'; g.dataset.k = k; g.setAttribute('role', 'group'); g.setAttribute('aria-label', say); if (text) { const t = document.createElement('span'); t.textContent = text; box.appendChild(t); } n.setAttribute('aria-live', 'polite'); const mk = (t, d, name) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', name); b.onclick = () => setBots(k, settings.bots[k] + d); return b; }; g.append(mk('−', -1, 'One less'), n, mk('+', 1, 'One more')); box.appendChild(g); } }
   for (const g of box.querySelectorAll('.steps')) { const k = g.dataset.k, v = settings.bots[k], [a, n, b] = g.children; n.textContent = v || (P.length > 1 ? '0' : 'Off'); a.disabled = v <= 0; b.disabled = v >= BOTMAX[k]; } toggle(id, P.length > 0);
 }
 const botCountOf = m => PARTS[m].reduce((n, [k]) => n + settings.bots[k], 0);
@@ -560,8 +566,8 @@ function buildChoices() {
   const keep = k => v => { settings[k] = v; store.set(k, v); };
   choices('pick-mode', Object.entries(MODES).map(([k, m]) => [k, m.name]), () => settings.mode, keep('mode')); choices('pick-level', Object.entries(LEVELS).map(([k, m]) => [k, m.name]), () => settings.level, keep('level'));
   const best = store.get('best.' + settings.level, 0); $('mode-line').textContent = MODES[settings.mode].line + (settings.mode === 'survival' && best ? ` Your record: ${best} wave${best > 1 ? 's' : ''}.` : '');
-  { const a = onFoot(settings.mode), none = settings.mode !== 'survival' && !botCountOf(settings.mode); $('btn-solo').textContent = none ? (settings.mode === 'hold' ? 'Look round on your own' : a ? 'Try the guns on your own' : 'Fly on your own') : settings.mode === 'hold' ? 'March on the fort' : a ? 'Storm the playroom' : 'Fly against bots'; if (!inGame) { $('bots-label').textContent = settings.mode === 'survival' ? 'Raiders' : 'Bots'; buildBots('pick-bots'); $('main-buttons').classList.toggle('two', PARTS[settings.mode].length > 1); $('pick-level').classList.toggle('faint', none); } boardHost(); }
-  choices('pick-type', Object.entries(TYPES).map(([k, t]) => [k, t.name]), () => settings.type, v => { keep('type')(v); if (!inGame) showPlane(); else if (me && v !== me.type) $('type-line').dataset.next = 1; }); const T = TYPES[settings.type]; $('type-line').textContent = (settings.mode === 'hold' && !inGame ? 'No planes in this one: it stays on the shelf. ' : settings.mode === 'army' && !inGame ? 'Yours when you earn your wings. ' : '') + T.line + (inGame && me && settings.type !== me.type ? '. Yours from your next take-off' : '');
+  { const a = onFoot(settings.mode), none = settings.mode !== 'survival' && !botCountOf(settings.mode); $('btn-solo').textContent = none ? (settings.mode === 'raid' ? 'Raid the empty town' : settings.mode === 'hold' ? 'Look round on your own' : a ? 'Try the guns on your own' : 'Fly on your own') : settings.mode === 'raid' ? 'Start the engines' : settings.mode === 'hold' ? 'March on the fort' : a ? 'Storm the playroom' : 'Fly against bots'; if (!inGame) { $('bots-label').textContent = settings.mode === 'survival' ? 'Raiders' : settings.mode === 'raid' ? 'Toys' : 'Bots'; buildBots('pick-bots'); $('main-buttons').classList.toggle('two', PARTS[settings.mode].length > 1); $('pick-level').classList.toggle('faint', none); } boardHost(); }
+  choices('pick-type', Object.entries(TYPES).map(([k, t]) => [k, t.name]), () => settings.type, v => { keep('type')(v); if (!inGame) showPlane(); else if (me && v !== me.type) $('type-line').dataset.next = 1; }); const T = TYPES[settings.type]; $('type-line').textContent = (settings.mode === 'hold' && !inGame ? 'No planes in this one: it stays on the shelf. ' : settings.mode === 'army' && !inGame ? 'Yours when you earn your wings. ' : '') + (kind() === 'raid' && settings.type === 'bomber' ? 'Slow and tough' : T.line) + (kind() === 'raid' ? `. Carries ${LOAD[settings.type]} bombs` : '') + (inGame && me && settings.type !== me.type ? '. Yours from your next take-off' : '');
   const st = $('type-stats'); st.textContent = ''; ['Speed', 'Turning', 'Hull', 'Guns'].forEach((n, i) => { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('i'); a.textContent = n; b.style.setProperty('--v', T.stars[i] / 5); d.append(a, b); st.appendChild(d); });
 }
 function initMenu() {
@@ -598,8 +604,8 @@ async function startSolo(bots = null) { if (mode) return; if (bots !== null) set
 // a sheet over the picture while something is being fetched; '' takes it away
 function cover(text) { toggle('cover', !!text); $('cover-text').textContent = text || ''; }
 // the friend's match is on foot: fetch the soldiers, then ask for a place
-async function joinArmy() {
-  me.alive = false; me.mesh.visible = false; me.respawnAt = Infinity; cover('Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); cover('The army men could not load.\nCheck your connection and try again'); setTimeout(() => { location.href = location.pathname; }, 3500); return; }
+async function joinArmy(game) {
+  me.alive = false; me.mesh.visible = false; me.respawnAt = Infinity; cover('Unpacking the toy box…'); try { await army.load(game === 'raid'); } catch (e) { console.error(e); cover('The army men could not load.\nCheck your connection and try again'); setTimeout(() => { location.href = location.pathname; }, 3500); return; }
   const L = army.open(false); L.onStart = st => { army.start(me, st); cover(''); }; L.onWait = () => cover('This match is nearly over.\nYou are in the next one'); net.send('host', { t: 'Ar' });
 }
 async function startHost() { const a = onFoot(settings.mode); if (a) { busy(true, 'Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); busy(false, 'The army men could not load. Check your connection and try again.'); return; } } busy(true, 'Opening a room…'); try { const code = makeCode(); await net.host(code); makeMe(net.myId); if (a) army.open(true); enterGame('host'); showInvite(); busy(false); } catch (e) { busy(false, e.message + (/claude|usercontent/.test(location.hostname) ? ' Online play does not work in this preview, but playing against bots does.' : '')); net.close(); } }
