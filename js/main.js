@@ -1,21 +1,21 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=31';
-import { Renderer } from './render.js?v=31';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=31';
-import { FX } from './fx.js?v=31';
-import { Props } from './props.js?v=31';
-import { Nav } from './nav.js?v=31';
-import { HUD, $ } from './hud.js?v=31';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=31';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=31';
-import { Net, makeCode, cleanCode } from './net.js?v=31';
-import { Sound } from './sound.js?v=31';
-import { Match, MODES, LEVELS, levelAt } from './match.js?v=31'; import { Army } from './army.js?v=31';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=31';
-import { Replay } from './replay.js?v=31';
-import { Cat, loadCat } from './cat.js?v=31';
-import { lit } from './shaders.js?v=31';
+import { buildWorld } from './world.js?v=32';
+import { Renderer } from './render.js?v=32';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=32';
+import { FX } from './fx.js?v=32';
+import { Props } from './props.js?v=32';
+import { Nav } from './nav.js?v=32';
+import { HUD, $ } from './hud.js?v=32';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=32';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=32';
+import { Net, makeCode, cleanCode } from './net.js?v=32';
+import { Sound } from './sound.js?v=32';
+import { Match, MODES, LEVELS, levelAt } from './match.js?v=32'; import { Army } from './army.js?v=32';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=32';
+import { Replay } from './replay.js?v=32';
+import { Cat, loadCat } from './cat.js?v=32';
+import { lit } from './shaders.js?v=32';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -44,7 +44,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=31'), fetch('assets/house/floor.json?v=31').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=32'), fetch('assets/house/floor.json?v=32').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);

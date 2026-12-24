@@ -1,8 +1,8 @@
 // What a plastic soldier bleeds: his own plastic, molten. Drops fly, stretch and fall; where they land they splash, run down walls and pool on the floor, glossy and still warm.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=31';
-import { K } from './troops.js?v=31';
-import { HASH } from './kit.js?v=31';
+import { lit } from './shaders.js?v=32';
+import { K } from './troops.js?v=32';
+import { HASH } from './kit.js?v=32';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp, UP = new V3(0, 1, 0), DN = new V3(0, -1, 0);
 const _a = new V3(), _b = new V3(), _c = new V3(), _x = new V3(), _y = new V3(), _s = new V3(), _q = new Q4(), _m = new THREE.Matrix4(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), GRAV = 2.3;
 // a splash: a dome with an uneven edge. Its lower fingers run down as far as `run` says

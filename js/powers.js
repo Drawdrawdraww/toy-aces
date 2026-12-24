@@ -1,7 +1,7 @@
 // Power-ups from the parcels: flares, mines, a shield and the shrink ray.
 // Each pilot's own device decides what hits their plane; everyone else is told and plays the same effects.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=31';
+import { lit } from './shaders.js?v=32';
 
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 export const POWERS = {

@@ -1,9 +1,9 @@
 // The match itself: modes, bot levels, who is winning, the waves in Survival, and how it all ends.
 // The host (or your own device, against bots) keeps the score; everyone else follows its messages.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=31';
-import { TYPES } from './plane.js?v=31';
-import { $ } from './hud.js?v=31';
+import { lit } from './shaders.js?v=32';
+import { TYPES } from './plane.js?v=32';
+import { $ } from './hud.js?v=32';
 
 const V3 = THREE.Vector3, _a = new V3(), clamp = THREE.MathUtils.clamp, pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a);
 export const MODES = { ffa: { name: 'Free-for-all', goal: 15, line: 'Everyone for themselves. First to 15 kills wins.' }, teams: { name: 'Teams', goal: 25, line: 'Red against blue. First team to 25 kills wins.' }, army: { name: 'Army men', goal: 0, line: 'New: on foot, on the playroom floor. Every kill gives you a better gun, then wings.' }, survival: { name: 'Survival', goal: 0, line: 'Waves of raiders, and a boss every fifth. How long can you last?' } };

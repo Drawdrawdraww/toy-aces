@@ -1,7 +1,7 @@
 // Your hands and gun, as you see them: held, aimed, fired, pumped and reloaded. Everything that moves does so on springs, so it has weight.
 import * as THREE from 'three';
-import { Hand, POSES } from './hands.js?v=31';
-import { byKey, HOLD, RL, DRAW, INSPECT, BASH, WHIP, HAUL, track, ease, RAD } from './guns.js?v=31';
+import { Hand, POSES } from './hands.js?v=32';
+import { byKey, HOLD, RL, DRAW, INSPECT, BASH, WHIP, HAUL, track, ease, RAD } from './guns.js?v=32';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a);
 const _a = new V3(), _b = new V3(), _v = new V3(), _q = new Q4(), _q2 = new Q4(), _e = new THREE.Euler(), _m = new M4(), _m2 = new M4(), ONE = new V3(1, 1, 1), sm = (a, b, t) => ease(clamp((t - a) / (b - a), 0, 1));

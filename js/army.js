@@ -2,18 +2,18 @@
 // come back as a plane that hunts the rest. The match ends when a third soldier earns his wings.
 // For now this is one player against bots.
 import * as THREE from 'three';
-import { Field } from './field.js?v=31';
-import { Barracks, TALL, K } from './troops.js?v=31';
-import { segSeg } from './ragdoll.js?v=31';
-import { Hands } from './viewmodel.js?v=31';
-import { GUNS, RL, GLOW, RAD as DEG } from './guns.js?v=31';
-import { Debris, Flash, glass } from './debris.js?v=31';
-import { Fire } from './fire.js?v=31';
-import { Goo } from './goo.js?v=31';
-import { Playback } from './playback.js?v=31';
-import { $ } from './hud.js?v=31';
-import { LEVELS } from './match.js?v=31';
-import { U } from './shaders.js?v=31';
+import { Field } from './field.js?v=32';
+import { Barracks, TALL, K } from './troops.js?v=32';
+import { segSeg } from './ragdoll.js?v=32';
+import { Hands } from './viewmodel.js?v=32';
+import { GUNS, RL, GLOW, RAD as DEG } from './guns.js?v=32';
+import { Debris, Flash, glass } from './debris.js?v=32';
+import { Fire } from './fire.js?v=32';
+import { Goo } from './goo.js?v=32';
+import { Playback } from './playback.js?v=32';
+import { $ } from './hud.js?v=32';
+import { LEVELS } from './match.js?v=32';
+import { U } from './shaders.js?v=32';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0);
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _g = new V3(), _dir = new V3(), _p0 = new V3();
