@@ -1,0 +1,6 @@
+{
+  "help": "Lets friends on different networks play together. Paste the server, username and password of your free relay account between the quotes. See 'Friends on other networks' in README.md.",
+  "server": "",
+  "username": "",
+  "password": ""
+}

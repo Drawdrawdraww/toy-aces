@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit } from './shaders.js?v=37';
-import { loadTex } from './world.js?v=37';
-import { unpack } from './field.js?v=37';
-import { lodReady, lighter } from './lod.js?v=37';
-import { HASH } from './kit.js?v=37';
+import { lit } from './shaders.js?v=38';
+import { loadTex } from './world.js?v=38';
+import { unpack } from './field.js?v=38';
+import { lodReady, lighter } from './lod.js?v=38';
+import { HASH } from './kit.js?v=38';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0), _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _q = new Q4(), _m = new THREE.Matrix4(), _k = new THREE.Color();
 const RUG = 0.0125; // metres. Everything here is in metres until it is multiplied by S
