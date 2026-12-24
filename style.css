@@ -302,6 +302,7 @@ body.touch #replay{pointer-events:auto}
 #replay .top i{width:13px;height:13px;border-radius:50%;background:var(--red);animation:blink .6s infinite alternate}
 #replay .low{position:absolute;z-index:1;left:0;right:0;bottom:calc(9.5vh + 16px);text-align:center;display:grid;gap:2px}
 #replay-name{font:400 clamp(26px,5vmin,44px)/1 Stencil;text-transform:uppercase;color:var(--amber)}#replay-skip{color:var(--dim);font-weight:600}
+#replay-who{font-weight:700;font-size:clamp(17px,2.7vmin,24px)}#replay-who:empty{display:none}#replay.army{animation:cutin .5s ease-out}@keyframes cutin{from{background:#fff}to{background:transparent}}#replay.army .low{left:calc(24px + var(--sl));right:auto;bottom:calc(9.5vh + 14px);text-align:left;gap:3px}#replay.army #replay-name{font-size:clamp(17px,3vmin,30px)}#replay.army #replay-who{font-size:clamp(15px,2.2vmin,21px)}#replay.army #replay-skip{position:fixed;right:calc(24px + var(--sr));bottom:calc(4.75vh - .6em);font-size:clamp(13px,1.8vmin,17px)}
 body.replaying #hud,body.at-results #hud{visibility:hidden}
 
 /* ---------- computer: the plane gets its own box under the model ---------- */

@@ -28,6 +28,7 @@ export class Goo {
     const i = this.si, s = this.S[i]; this.si = (i + 1) % this.NS; s.on = 1; s.i = i; s.live = 1; s.p.copy(p); s.n.copy(n); s.R = r; s.r = o.pool ? r : r * 0.35; s.t = 0; s.h = heat; s.seed = Math.random(); s.wall = clamp(1 - Math.abs(n.y) * 1.25, 0, 1); s.run = 0; s.pool = !!o.pool; s.tone = color; s.flat = o.pool ? 0.42 : rnd(0.6, 1); s.c.copy(this.tint(color)); this.ms.setColorAt(i, s.c); this.ms.instanceColor.needsUpdate = true; s.rug = this.soft(p) && n.y > 0.7;
     _y.copy(UP).addScaledVector(n, -n.y); if (_y.lengthSq() < 0.02) _y.set(Math.sin(s.seed * 6.28), 0, Math.cos(s.seed * 6.28)).addScaledVector(n, -(Math.sin(s.seed * 6.28) * n.x + Math.cos(s.seed * 6.28) * n.z)); _y.normalize(); _x.crossVectors(_y, n).normalize(); s.q.setFromRotationMatrix(_m.makeBasis(_x, _y, n)); return s;
   }
+  hideDrops() { for (let i = 0; i < this.ND; i++) this.md.setMatrixAt(i, HIDE); this.md.instanceMatrix.needsUpdate = true; }
   wipe(s) { s.on = 0; this.ms.setMatrixAt(s.i, HIDE); this.ms.instanceMatrix.needsUpdate = true; }
   soft(p) { return p.y < 0.03 && p.x > -9.3 && p.x < -4.15 && p.z > 15.35 && p.z < 20.5; }
   clear() { for (const d of this.D) d.on = 0; for (const s of this.S) s.on = 0; for (let i = 0; i < this.ND; i++) this.md.setMatrixAt(i, HIDE); for (let i = 0; i < this.NS; i++) this.ms.setMatrixAt(i, HIDE); this.md.instanceMatrix.needsUpdate = this.ms.instanceMatrix.needsUpdate = true; }

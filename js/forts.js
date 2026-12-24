@@ -26,7 +26,7 @@ export class Forts {
   }
   cell(x, z) { return Math.floor(x / 0.12) * 4096 + Math.floor(z / 0.12); }
   // where the card should draw it
-  put(p) { const D = this.D, o = (p.i + 1) * 12; D[o] = p.p.x; D[o + 1] = p.p.y; D[o + 2] = p.p.z; D[o + 3] = p.char; _q.copy(p.q).multiply(p.qi); D[o + 4] = _q.x; D[o + 5] = _q.y; D[o + 6] = _q.z; D[o + 7] = _q.w; D[o + 8] = p.c0.x; D[o + 9] = p.c0.y; D[o + 10] = p.c0.z; D[o + 11] = p.st ? 2 : p.nud.lengthSq() ? 1 : 0; this.tex.needsUpdate = true; }
+  put(p) { const D = this.D, o = (p.i + 1) * 12, T = this.tape?.rec ? this.tape : null, was = T ? D.slice(o, o + 12) : null; D[o] = p.p.x; D[o + 1] = p.p.y; D[o + 2] = p.p.z; D[o + 3] = p.char; _q.copy(p.q).multiply(p.qi); D[o + 4] = _q.x; D[o + 5] = _q.y; D[o + 6] = _q.z; D[o + 7] = _q.w; D[o + 8] = p.c0.x; D[o + 9] = p.c0.y; D[o + 10] = p.c0.z; D[o + 11] = p.st ? 2 : p.nud.lengthSq() ? 1 : 0; this.tex.needsUpdate = true; if (T) T.block(p, was, D.slice(o, o + 12)); }
 
   // ---------- what holds up what ----------
   lean() {

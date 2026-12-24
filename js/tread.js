@@ -14,9 +14,14 @@ export class Tread {
   stamp(p, r, press, burn) { if (this.n >= N || p.y > 0.05) return; const { x, y, z, w } = this.u.trM.value, u = p.x * x + z, v = p.z * y + w; if (u < 0 || v < 0 || u > 1 || v > 1) return; this.a.setXYZW(this.n, u, v, r * x, r * y); this.k.setXY(this.n++, press, burn); }
   press(p, r, k) { this.stamp(p, r, k, 0); }
   burn(p, r) { this.stamp(p, r, 0.55, 0.95); }
-  clear() { this.fresh = true; }
+  clear() { this.fresh = true; this.old = []; this.due_ = null; this.want = null; }
+  // a copy of the rug every so often, so that a replay can start from an unburnt one
+  keep(t) { this.due_ = t; }
+  back(t) { let b = null; for (const o of this.old || []) if (o.t <= t && (!b || o.t > b.t)) b = o; this.n = 0; if (b) this.want = b; }
+  blit(r, from, to) { this.cp ||= (() => { const s = new THREE.Scene(), m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { s: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u = position.xy*.5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D s; void main(){ gl_FragColor = texture2D(s, u); }' }); s.add(Object.assign(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), { frustumCulled: false })); return { s, m }; })(); this.cp.m.uniforms.s.value = from.texture; r.setRenderTarget(to); r.render(this.cp.s, this.cam); }
   // paint this frame's marks, and let the old ones rise
   draw(r, dt) {
+    if (this.want || this.due_ != null) { const was = r.getRenderTarget(); if (this.want) { this.blit(r, this.want.rt, this.rt); this.want = null; } else { const O = this.old ||= []; const o = O.length < 4 ? { rt: this.rt.clone() } : O.shift(); o.t = this.due_; this.blit(r, this.rt, o.rt); O.push(o); } this.due_ = null; r.setRenderTarget(was); }
     this.t += dt; const due = this.t > 0.12; if (!this.n && !due && !this.fresh) return; const was = r.getRenderTarget(); r.setRenderTarget(this.rt); if (this.fresh) { this.fresh = false; const c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setClearColor(0, 1); r.clear(true, false, false); r.setClearColor(c, a); }
     if (due) { this.t = 0; this.c++; this.sub.value.set(3.2 / 255, this.c % 5 ? 0 : 1.01 / 255, 0); r.render(this.wipe, this.cam); } if (this.n) { this.g.instanceCount = this.n; for (const [b, k] of [[this.a, 4], [this.k, 2]]) { b.clearUpdateRanges(); b.addUpdateRange(0, this.n * k); b.needsUpdate = true; } r.render(this.scene, this.cam); this.n = 0; } r.setRenderTarget(was);
   }

@@ -33,6 +33,7 @@ export class Debris {
     for (const [kind, S] of Object.entries(this.sets)) { let ch = false; for (let i = 0; i < S.n; i++) { const b = S.L[i]; if (!b.on) continue; const live = !b.still; this.move(b, dt, kind); if (b.t > 26 || !b.on) { b.on = false; S.m.setMatrixAt(i, HIDE); ch = true; } else if (live) { S.m.setMatrixAt(i, _m.compose(b.p, b.q, b.s)); ch = true; } } if (ch) S.m.instanceMatrix.needsUpdate = true; }
     for (const b of this.big) { this.move(b, dt, 'big'); if (b.still && b.to) { b.q.slerp(b.to, Math.min(1, dt * 14)); } if (b.t > b.life) { b.m.position.y -= dt * 0.03; if (b.t > b.life + 1.2) { b.gone = true; b.m.removeFromParent(); } } } this.big = this.big.filter(b => !b.gone);
   }
+  sweep() { for (const S of Object.values(this.sets)) { for (let i = 0; i < S.n; i++) if (S.L[i].gone) { S.L[i].gone = 0; S.m.setMatrixAt(i, HIDE); } S.m.instanceMatrix.needsUpdate = true; } }
   clear() { for (const S of Object.values(this.sets)) { for (let i = 0; i < S.n; i++) { S.L[i].on = false; S.m.setMatrixAt(i, HIDE); } S.m.instanceMatrix.needsUpdate = true; } for (const b of this.big) b.m.removeFromParent(); this.big = []; }
   show(on) { for (const S of Object.values(this.sets)) S.m.visible = on; }
 }
