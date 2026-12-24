@@ -259,7 +259,7 @@ body.touch #invite .linkrow{grid-row:4;grid-column:1}body.touch #invite .close{g
 .steps b{text-align:center;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
 .steps button{border:0;background:rgba(251,245,234,.10);color:var(--ink);border-radius:5px;height:38px;padding:0 0 3px;font:700 22px/1 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation}
 .steps button:hover:not(:disabled){background:var(--ink);color:#241303}.steps button:disabled{opacity:.3;cursor:default}.steps button:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
-.bots.two .steps{grid-template-columns:33px 32px 33px}#btn-host{gap:.27em}#btn-host span{color:inherit;font:inherit}
+.bots.two .steps{grid-template-columns:33px 32px 33px}#btn-host span{color:inherit;margin:0}
 #mode-line{min-height:1.4em;margin:-4px 0 2px}
 #type-line{margin:-2px 0 0}
 #type-stats{display:grid;grid-template-columns:1fr 1fr;gap:5px 18px;font-size:16px;color:var(--dim)}

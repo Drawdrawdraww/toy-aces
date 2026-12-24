@@ -543,7 +543,7 @@ function tagRoom() { $('room-tag').textContent = mode === 'solo' ? ((army.on ? a
 // the part of the scores panel, the pause menu and the invitation that belongs to whoever runs the match
 function boardHost() {
   const run = mode === 'host' || mode === 'solo', m = kind(); toggle('board-host', run && m !== 'survival'); $('btn-board2').textContent = run && m !== 'survival' ? 'Scores and bots' : 'Scores'; toggle('btn-reset', run); for (const id of ['board-bots', 'resume-bots']) { toggle(id + '-row', run && m !== 'survival'); if (run) buildBots(id); }
-  const ask = mode === 'host' && m !== 'survival' && botCountOf(m) > 0; for (const id of ['board-friends', 'invite-friends']) { toggle(id + '-row', ask); if (ask) choices(id, [['take', 'Take a bot’s place'], ['add', 'Join as extras']], () => settings.friends, v => { settings.friends = v; store.set('friends', v); recrew(); }); }
+  const ask = mode === 'host' && m !== 'survival' && botCountOf(m) > 0; for (const id of ['board-friends', 'invite-friends']) { toggle(id + '-row', ask); if (ask && $(id)._k !== settings.friends) $(id)._k = settings.friends, choices(id, [['take', 'Take a bot’s place'], ['add', 'Join as extras']], () => settings.friends, v => { settings.friends = v; store.set('friends', v); recrew(); }); }
   const f = army.on ? army.link?.guests.size || 0 : match.humans().length - 1, n = army.on ? army.men.filter(q => q.bot && !q.gone).length : match.bots().length, e = $('board-note'), t = ask && f > 0 ? `Now: ${n} ${n === 1 ? 'bot' : 'bots'} and ${f + 1} players` : ''; e.textContent = t; toggle('board-note', !!t);
 }
 function buildChoices() {
