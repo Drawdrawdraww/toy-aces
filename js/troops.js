@@ -61,7 +61,9 @@ export class Barracks {
   plastic(color, set = 'man') {
     const bites = Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 0, 0)), wet = new Array(10).fill(99), mlt = new THREE.Vector4(), mltC = new THREE.Vector2(), m = lit(new THREE.MeshStandardMaterial({ color: tone(color), normalMap: this.maps[set][0] }), { quality: this.G.Q, ...PAINT, ao: 'gAO', soft: true, fMap: PLASTIC, f: BUMP + MELT_F + ' totalEmissiveRadiance += diffuseColor.rgb*.006;', fPars: PAINT.fPars + ' uniform sampler2D tDet; uniform vec4 bites[10]; uniform float wet[10]; float gB, gRaw, gAO, gRo, gWet, gHot; uniform vec4 mlt;', vPars: PAINT.vPars + MELT_U, vPos: MELT_V, extraU: { tDet: { value: this.maps[set][1] }, bites: { value: bites }, wet: { value: wet }, mlt: { value: mlt }, mltC: { value: mltC } } }); m.userData.bites = bites; m.userData.wet = wet; m.userData.mlt = mlt; m.userData.mltC = mltC; return this.G.addDyn(m);
   }
-  arms(color) { const m = this.plastic(color, 'hand'); const l = m.color.r * 0.3 + m.color.g * 0.59 + m.color.b * 0.11; m.color.lerp(_t.setRGB(l, l, l * 0.95), 0.16).multiplyScalar(0.68); return m; }
+  arms(color) { const m = this.plastic(color, 'hand'); m.color.copy(this.dyed(color)); return m; }
+  // the cloth of a sleeve: his own colour, a little washed out
+  dyed(color) { const c = new THREE.Color().copy(tone(color)), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return c.lerp(_t.setRGB(l, l, l * 0.95), 0.16).multiplyScalar(0.68); }
   // gun paint whose barrel can glow with heat
   hotPaint() { const hot = new THREE.Vector4(-0.2, -0.5, 0, 0), m = this.G.addDyn(lit(new THREE.MeshStandardMaterial(), { quality: this.G.Q, ...PAINT, fPars: PAINT.fPars + ' uniform vec4 hot;', extraU: { hot: { value: hot } }, f: PAINT.f + PAINT.grain.replace('GS', (K * 9).toFixed(5)) + 'if (hot.z > .01) { float h_ = hot.z*clamp((vRest.z - hot.x)/(hot.y - hot.x), 0., 1.)*step(.35, vRM.y)*(.86 + .28*kn(vRest*40.)); h_ *= h_; totalEmissiveRadiance += vec3(1.5, .16, .012)*h_*.9 + vec3(1.2, .62, .20)*h_*h_*h_*.8; }' })); m.userData.hot = hot; return m; }
   get(color) { const t = this.spare.pop() || new Troop(this); t.fresh(color); return t; }
