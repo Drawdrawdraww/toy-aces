@@ -4,20 +4,22 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=34';
-import { lodReady, lighter } from './lod.js?v=34';
+import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=35';
+import { lodReady, lighter } from './lod.js?v=35';
 
-const A = 'assets/', VER = '?v=34', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const A = 'assets/', VER = '?v=35', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const loadGLB = url => gltf.loadAsync(A + url + VER);
 export const loadJSON = async url => (await fetch(A + url + VER)).json();
-const texCache = new Map(); let maxAniso = 4, texScale = 1;
+const texCache = new Map(); let maxAniso = 4, texScale = 1, near = false;
+// the floors, rugs, walls and toy blocks you see from close by: a phone with memory to spare gets these at full size
+const NEAR = new Set(['oak_c', 'pine_c', 'dark_c', 'check_c', 'tile_c', 'brick_c', 'brick_n', 'rug_c', 'rug2_c', 'rugkids_c', 'runner_c', 'walnut_c', 'marble_c', 'marbleb_c', 'paper_c', 'paperkids_c', 'books_c', 'art_c', 'toybox_c'].map(n => 'tex/' + n));
 // Loads a texture; lower graphics settings shrink the big ones to save memory.
 export function loadTex(name, { srgb = true, flip = true, repeat = true, full = false } = {}) {
   const key = name + srgb + flip; if (texCache.has(key)) return texCache.get(key);
   const p = new Promise((res, rej) => {
     const im = new Image(); im.decoding = 'async'; im.crossOrigin = 'anonymous'; // some hosts serve images from another address
     im.onload = () => {
-      let src = im; const big = full ? 1 : texScale;
+      let src = im; const big = full || (near && NEAR.has(name)) ? 1 : texScale;
       if (big < 1 && Math.max(im.width, im.height) > 512) { const c = document.createElement('canvas'); c.width = im.width * big; c.height = im.height * big; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); src = c; }
       const t = new THREE.Texture(src); t.flipY = flip; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; t.needsUpdate = true; res(t);
     };
@@ -28,8 +30,8 @@ export function loadTex(name, { srgb = true, flip = true, repeat = true, full = 
 
 let lift_ = null; function carLift(nodes, S) { if (lift_ === null) { const b = new THREE.Box3(); for (const o of nodes) if (((o.userData.name || o.parent.userData.name || o.name).split('|')[2] || '').startsWith('ToyCar:')) b.expandByObject(o); lift_ = b.isEmpty() ? 0 : Math.max(0, b.min.y - 0.0125 * S); } return lift_; }
 
-export async function buildWorld(scene, renderer, Q, progress) {
-  maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), Q === 'high' ? 8 : Q === 'medium' ? 4 : 2); texScale = Q === 'high' ? 1 : 0.5;
+export async function buildWorld(scene, renderer, Q, progress, roomy = false) {
+  maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), Q === 'high' || (roomy && Q === 'medium') ? 8 : Q === 'medium' ? 4 : 2); texScale = Q === 'high' ? 1 : 0.5; near = roomy && Q === 'medium';
   let done = 0, total = 1; const tick = p => { total++; return p.then(v => { done++; progress(done / total); return v; }); };
   const [J, glb, probeBuf] = await Promise.all([tick(loadJSON('house/house.json')), tick(loadGLB('house/house.glb')), tick(fetch(A + 'house/probes.bin' + VER).then(r => r.arrayBuffer()))]);
   const S = J.S, probes = new Probes(probeBuf, J.probe, S); litR.value = J.vr;

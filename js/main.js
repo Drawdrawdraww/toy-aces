@@ -1,21 +1,21 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=34';
-import { Renderer } from './render.js?v=34';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=34';
-import { FX } from './fx.js?v=34';
-import { Props } from './props.js?v=34';
-import { Nav } from './nav.js?v=34';
-import { HUD, $ } from './hud.js?v=34';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=34';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=34';
-import { Net, makeCode, cleanCode } from './net.js?v=34';
-import { Sound } from './sound.js?v=34';
-import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=34'; import { Army } from './army.js?v=34';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=34';
-import { Replay } from './replay.js?v=34';
-import { Cat, loadCat } from './cat.js?v=34';
-import { lit } from './shaders.js?v=34';
+import { buildWorld } from './world.js?v=35';
+import { Renderer } from './render.js?v=35';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=35';
+import { FX } from './fx.js?v=35';
+import { Props } from './props.js?v=35';
+import { Nav } from './nav.js?v=35';
+import { HUD, $ } from './hud.js?v=35';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=35';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=35';
+import { Net, makeCode, cleanCode } from './net.js?v=35';
+import { Sound } from './sound.js?v=35';
+import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=35'; import { Army } from './army.js?v=35'; import { Pace } from './pace.js?v=35';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=35';
+import { Replay } from './replay.js?v=35';
+import { Cat, loadCat } from './cat.js?v=35';
+import { lit } from './shaders.js?v=35';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -40,12 +40,12 @@ const Q = ['high', 'medium', 'low'].includes(settings.quality) ? settings.qualit
 
 // ---------- loading ----------
 const canvas = $('c'); let R; const bar = v => { $('load-bar').style.width = Math.round(4 + v * 96) + '%'; }, msg = t => { $('load-msg').textContent = t; }, breathe = () => new Promise(r => setTimeout(r));
-try { R = new Renderer(canvas, Q); } catch (e) { msg('This browser cannot show 3D graphics. Try an up-to-date Chrome, Edge, Firefox or Safari.'); throw e; }
+try { R = new Renderer(canvas, Q, isTouch); } catch (e) { msg('This browser cannot show 3D graphics. Try an up-to-date Chrome, Edge, Firefox or Safari.'); throw e; }
 const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.02, 320); scene.matrixWorldAutoUpdate = true;
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72)), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=34'), fetch('assets/house/floor.json?v=34').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=35'), fetch('assets/house/floor.json?v=35').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -54,6 +54,12 @@ const pitSun = new THREE.DirectionalLight(world.sun.color, 0); pitSun.position.c
 // is the pilot flying through a sunbeam? look toward the sun and see whether a window is in the way
 function sunOn(p) { const d = world.free(p, world.sunDir, 60), S = world.S, q = _pit.copy(world.sunDir).multiplyScalar(d).add(p).divideScalar(S), r = world.J.rooms; if (q.x > r.sun[0] && q.y > 0.7) return 1; return world.J.win.some(w => { const m = r[w[0]], n = w[1] === 'n' || w[1] === 's', u = n ? q.x : q.z, e = w[1] === 'n' ? q.z - m[2] : w[1] === 's' ? m[3] - q.z : q.x - m[0]; return Math.abs(e) < 0.45 && u > w[2] && u < w[3] && q.y > w[4] && q.y < w[5]; }) ? 1 : 0; }
 const _pit = new V3();
+// Does this phone have memory to spare for bigger textures? Chrome says how much there is; iPhones and iPads don't, so go by the screen (these sizes came with 4 GB or more).
+// If the page has died twice while you were looking at it, it was too much, and the smaller ones are used from then on
+function roomy() {
+  if (!isTouch) return false; const died = store.get('died', 0), big = Math.max(screen.width, screen.height), dpr = window.devicePixelRatio || 1, apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent); const mark = on => store.set('died', on ? died + 1 : died < 2 ? 0 : 2); mark(true); addEventListener('pagehide', () => mark(false)); document.addEventListener('visibilitychange', () => mark(!document.hidden));
+  return died < 2 && (navigator.deviceMemory >= 6 || (apple && (dpr >= 3 ? big >= 844 : big >= 1080)));
+}
 function onResize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); R.resize(); }
 addEventListener('resize', onResize);
 
@@ -455,8 +461,8 @@ function updateBoard() {
 }
 
 // ---------- main loop ----------
-let last = performance.now(), fpsN = 0, fpsT = 0, lastRAF = 0, warned = false, tier = 0;
-function loop() { requestAnimationFrame(loop); lastRAF = performance.now(); if (!window.__pause) frame(true); }
+let last = performance.now(), lastRAF = 0, warned = false;
+function loop(t) { requestAnimationFrame(loop); lastRAF = performance.now(); if (!window.__pause) { pace?.frame(t); frame(true); } }
 // When the tab is hidden the browser stops drawing frames. A worker timer keeps
 // the match (and the host's relay) running in the background, without drawing.
 try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' }))); w.onmessage = () => { if (!window.__pause && (document.hidden || performance.now() - lastRAF > 1500)) frame(false); }; } catch (e) { }
@@ -510,17 +516,21 @@ function render(dt) {
   const boots = army.foot && army.me.alive, inPit = inGame && camMode === 1 && me && me.alive && !replay.on && !match.over; if (boots) { const rm = world.roomAt(camera.position); overlay.environment = rm.env; overlay.environmentIntensity = 1.15; pitSun.intensity += (sunOn(camera.position) * world.sun.intensity * 0.8 - pitSun.intensity) * Math.min(1, dt * 14); } if (inPit) { me.mesh.visible = false; const rm = world.roomAt(camera.position); overlay.environment = rm.env; overlay.environmentIntensity = 1.15; pitSun.intensity += (sunOn(camera.position) * world.sun.intensity * 0.55 - pitSun.intensity) * Math.min(1, dt * 14); }
   if (me) { $('flight').classList.toggle('hidden', !!inPit); $('health').classList.toggle('hidden', !!inPit); cockpit?.update(dt, { visible: inPit, throttle: me.throttle, speed: me.speed, maxSpeed: SPEED.max, hp: me.hp / me.hpMax * 100, pitch: input.pitch, roll: input.roll, firing: me.firing, rockets: myRockets, locked: !!lock.id, locking: !!lock.cand, warn: warned }, camera); }
   if (army.foot || army.over) army.hud(dt); else if (inGame && me) { hud.update(dt, { me, planes: army.on ? army.marks() : planes, camera, cockpit: inPit, lock, bulletSpeed: BULLET_SPEED, throttleFlash, rockets: myRockets, streak, touch: isTouch, autolock: settings.autolock, lockRadius, world, pickups, foe, powers: POWERS, strip: army.on ? army.strip() : match.strip(), leader: match.leader, boss: match.boss, mines: powers.mines, cat: cat && cat.root.position, visible: p => { if ((p.visT = (p.visT || 0) - dt) <= 0) { p.visT = 0.15; p.vis = lineClear(camera.position, p.pos); } return p.vis; } }); if (!me.alive && !match.over && !replay.on) { const k = me.lastHitBy && who(me.lastHitBy), out = match.out.has(me.id); hud.center((me.lastHitBy === 'cat' ? 'Swatted by Marmalade' : k && k !== me ? `Shot down by ${k.name}` : 'You crashed') + (out ? '\nNo planes left. You rejoin if the wave is cleared' : `\nBack in the air in ${Math.max(0, Math.ceil(me.respawnAt - now))}`), 0.2); } }
-  if (fx.dust) fx.dust.material.uniforms.px.value = innerHeight * R.pr;
+  if (fx.dust) fx.dust.material.uniforms.px.value = R.H;
   R.render(scene, camera, inPit || boots ? overlay : null, { ao: army.foot || army.over ? 1 : 0, photo: army.foot || army.over ? 1 : 0, foc: army.play?.on ? army.play.foc : 0, ads: army.foot && army.me.alive && !army.scope ? army.ads : 0, lens: army.foot ? (army.scope ? 0 : 1) : 0, hands: boots, focus: army.foot ? camera.position : replay.on || match.over ? camera.position : inGame && me ? me.pos : null, hurt: inGame && !replay.on ? hurt * 0.8 + (me?.alive && me.hp < me.hpMax * 0.3 ? 0.22 + Math.sin(now * 6) * 0.1 : 0) : 0, low: army.on ? (army.foot ? (army.me.alive ? (army.sup || 0) * 0.35 : 0.7) : 0) : inGame && me && !me.alive && !replay.on && !match.over ? 1 : 0, blur: inGame && me?.alive && !replay.on ? clamp(0.42 * (0.0167 / Math.max(dt, 0.005)), 0.1, 0.6) : 0, shock, flash, onMirror: on => { if (inPit) me.mesh.visible = on; if (army.on) army.field.detail(camera.position, on); } });
-  // keep it smooth: drop resolution first, then the costliest effects
-  fpsN++; fpsT += dt; if (fpsT > 2.5) { const fps = fpsN / fpsT; fpsN = fpsT = 0; if (document.hidden || params.has('noadapt')) return; if (fps < 45) { if (army.foot && R.scale * R.pr <= 1.01 && army.field.thin()) { /* a thinner rug */ } else if (R.scale * R.pr > 1.01) { R.scale = Math.max(1 / R.pr, R.scale - 0.2); R.resize(); } else if (tier === 0) { tier = 1; R.fx.refl = false; } else if (R.scale > 0.72) { R.scale -= 0.14; R.resize(); } else if (tier === 1) { tier = 2; R.fx.vol = false; } else if (R.scale > 0.55) { R.scale -= 0.1; R.resize(); } } }
 }
 
-// Time a few real frames before the game starts, and pick a resolution this device can hold.
+// Keep it smooth, and as sharp as this device can: see pace.js. It watches real time, not game time, so pauses and slow motion don't fool it.
+const pace = params.has('noadapt') ? null : new Pace({ top: R.pr, floor: isTouch ? Math.min(0.85, R.pr) : 0.62 * Math.min(1, R.pr), refl: R.fx.refl, on: { size: k => { R.scale = k / R.pr; R.resize(); }, refl: v => { R.fx.refl = v; }, vol: v => { R.fx.vol = v && Q !== 'low'; }, thin: () => !!army.foot && army.field.thin() } });
+// Time some real frames before the game starts, to begin near the right size. A cold graphics chip is slow at first, so the last frames count; if this comes out too low, it climbs back by itself
 function tune() {
-  if (params.has('noadapt')) return; const g = R.r.getContext(), px = new Uint8Array(4), shot = () => { render(0.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); }; shot(); shot(); const t = performance.now(); for (let i = 0; i < 4; i++) shot(); const ms = (performance.now() - t) / 4, goal = 11; if (DEBUG) console.log('frame ms', ms.toFixed(1), 'at', R.W, R.H);
-  if (ms > goal) { let k = Math.sqrt(goal / ms); if (k < 0.62 && R.fx.refl) { R.fx.refl = false; tier = 1; k = Math.sqrt(goal / (ms * 0.68)); } if (k < 0.5 && R.fx.vol) { R.fx.vol = false; tier = 2; } R.scale = clamp(k, Math.min(1, 0.62 / R.pr), 1); R.resize(); }
+  if (!pace) return; const g = R.r.getContext(), px = new Uint8Array(4), shot = () => { const t = performance.now(); render(0.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t; }; shot(); const t0 = performance.now(), L = []; while (L.length < 6 || (L.length < 24 && performance.now() - t0 < 450)) L.push(shot());
+  const l = L.slice(L.length >> 1).sort((a, b) => a - b), ms = l[l.length >> 1], was = store.get('size.' + Q, 0), k = Math.max(R.pr * Math.min(1, Math.sqrt(13 / ms)), was * 0.99, isTouch ? Math.min(1, R.pr) : 0); if (DEBUG) console.log('frame ms', ms.toFixed(1), 'at', R.W, R.H, 'start at', k.toFixed(2)); pace.set(pace.near(Math.min(k, R.pr))); pace.fresh();
 }
+function sizeLine() { // Settings says how sharp the picture is, so that nobody has to guess
+  if (!pace || document.hidden) return; const dpr = window.devicePixelRatio || 1, W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr); if (!pace.trial && (pace.i === 0 || pace.fps > 50)) store.set('size.' + Q, +pace.k.toFixed(2)); $('size-line').textContent = `Now drawing ${R.W} × ${R.H} for your ${W} × ${H} screen` + (pace.fps ? `, ${Math.round(pace.fps)} frames a second.` : '.') + (pace.wall > 30 && pace.wall < 36 ? ' Something is holding it to 30 frames, perhaps a battery saver.' : '');
+}
+setInterval(sizeLine, 1000);
 
 // ---------- menus ----------
 function toggle(id, on) { $(id).classList.toggle('hidden', !on); if (id === 'menu') document.body.classList.toggle('menu-open', on); }
@@ -580,7 +590,7 @@ function checkRotate() { toggle('rotate', isTouch && inGame && innerHeight > inn
 addEventListener('resize', () => checkRotate()); addEventListener('orientationchange', () => setTimeout(checkRotate, 200));
 function enterGame(m) {
   if (isTouch && settings.fullscreen) goFullscreen(); mode = m; inGame = true; sound.unlock(); document.body.classList.add('playing'); checkRotate(); toggle('menu', false); toggle('hud', true); touch.reset?.(); $('btn-invite').classList.toggle('hidden', m === 'solo');
-  if (m === 'client') { respawn(me); updateBoard(); } else if (settings.mode === 'army') army.start(me); else match.begin({ mode: settings.mode, level: settings.level }); tagRoom(); if (!army.on) { const L = []; if (m !== 'client' && match.alone) L.push(m === 'host' ? 'The house is yours until your friends arrive' : 'No bots: you have the house to yourself'); if (!isTouch) L.push('Click to steer with the mouse'); if (L.length) hud.center(L.join('.\n'), L.length > 1 ? 5 : 3); }
+  if (m === 'client') { respawn(me); updateBoard(); } else if (settings.mode === 'army') army.start(me); else match.begin({ mode: settings.mode, level: settings.level }); tagRoom(); pace?.fresh(); if (!army.on) { const L = []; if (m !== 'client' && match.alone) L.push(m === 'host' ? 'The house is yours until your friends arrive' : 'No bots: you have the house to yourself'); if (!isTouch) L.push('Click to steer with the mouse'); if (L.length) hud.center(L.join('.\n'), L.length > 1 ? 5 : 3); }
 }
 function makeMe(id) { me = addPlane(id, settings.name, settings.color, { type: settings.type }); cockpit = new Cockpit(overlay); }
 function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join', 'btn-join-code']) $(id).disabled = b; setStatus(text || ''); $('status').classList.toggle('busy', b); }
@@ -602,7 +612,7 @@ async function startJoin(code) {
 }
 
 // a small handle for automated tests
-window.__toyaces = { touch, world, planes, camera, R, fx, props, nav, sound, hud, net, lock, rockets, input, keys, settings, pickups, step, render, startHost, startJoin, startSolo, setBots, recrew, addBot, killPlane, botRocket, fireRocket, steerRocket, ROCKET_SPEED, ROCKET_LIFE, onMyKill, applyDamage, army, match, powers, replay, cat, addPlane, G, swat, onDeath, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, set myRockets(v) { myRockets = v; }, get myRockets() { return myRockets; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: Math.round(p.hp), k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)), room: world.roomAt(p.pos).name })) };
+window.__toyaces = { pace, touch, world, planes, camera, R, fx, props, nav, sound, hud, net, lock, rockets, input, keys, settings, pickups, step, render, startHost, startJoin, startSolo, setBots, recrew, addBot, killPlane, botRocket, fireRocket, steerRocket, ROCKET_SPEED, ROCKET_LIFE, onMyKill, applyDamage, army, match, powers, replay, cat, addPlane, G, swat, onDeath, get me() { return me; }, get mode() { return mode; }, get now() { return now; }, set myRockets(v) { myRockets = v; }, get myRockets() { return myRockets; }, set camMode(v) { camMode = v; }, summary: () => [...planes.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, hp: Math.round(p.hp), k: p.kills, d: p.deaths, pos: p.pos.toArray().map(v => +v.toFixed(2)), room: world.roomAt(p.pos).name })) };
 
 initMenu(); addEventListener('pagehide', () => net.close());
 frame(true); tune(); last = performance.now(); $('loading').classList.add('gone'); setTimeout(() => $('loading').remove(), 800); toggle('menu', true); requestAnimationFrame(loop);

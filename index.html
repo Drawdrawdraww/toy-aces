@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/jsm/" } }
 </script>
@@ -149,6 +149,7 @@
       <label>Graphics
         <select id="quality"><option value="high">High: reflections, light shafts, soft shadows</option><option value="medium">Medium: for laptops and good phones</option><option value="low">Low: for older devices</option></select>
       </label>
+      <p id="size-line" class="small"></p>
       <label class="check"><input type="checkbox" id="assist" checked> Flight assist (levels the plane, steers clear of walls, bumps instead of crashing)</label>
       <label class="check"><input type="checkbox" id="autolock" checked> Auto lock-on (guns aim at a plane inside the big circle)</label>
       <label class="check"><input type="checkbox" id="replay-on" checked> Kill replay (shows how you were shot down)</label>
@@ -190,6 +191,6 @@
 <div id="rotate" class="screen hidden"><div><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="26" y="12" width="28" height="56" rx="5"/><path d="M36 61h8"/></svg><h2>Turn your phone sideways</h2><p>If nothing happens, switch off rotation lock.</p></div></div>
 <div id="loading" class="screen"><div class="load"><h1><span>Toy</span> <span>Aces</span></h1><div class="loadbar"><i id="load-bar"></i></div><p id="load-msg">Opening the curtains</p></div></div>
 
-<script type="module" src="js/main.js?v=34"></script>
+<script type="module" src="js/main.js?v=35"></script>
 </body>
 </html>

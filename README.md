@@ -14,6 +14,7 @@ Open the link above, then:
 - **Host a match for friends** opens a room with a 5-letter code. Tap **Share link** (or Copy) and send it, or just tell them the code. Keep your tab open, because the match runs from your device.
 - Friends who open the link go straight into the match (first-timers tap Join once). The host picks the kind of match and the bots.
 - **Phones and tablets:** the game goes full screen and sideways from your first tap (you can switch that off in Settings). iPhones only allow it from the home screen: tap Share, then Add to Home Screen, and open Toy Aces from there.
+- **Sharpness:** the game draws as finely as your device can manage and enlarges the picture to fit the screen, looking for edges so that they stay crisp. If it slows down, the picture gets a little coarser for a while and comes back by itself. Settings shows the size it is drawing right now.
 - The number of bots can change in the middle of a match: use the pause menu or the Scores panel.
 
 ## Matches
