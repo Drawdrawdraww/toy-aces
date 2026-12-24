@@ -1,7 +1,7 @@
 // Peer-to-peer networking with PeerJS. The host's browser runs the match;
 // friends connect straight to it over WebRTC. PeerJS's free public server
 // is only used to introduce the browsers to each other.
-const PREFIX = 'toyaces-v4-'; // goes up whenever the messages change, so that an old copy of the game never joins a new one
+const PREFIX = 'toyaces-v5-'; // goes up whenever the messages change, so that an old copy of the game never joins a new one
 
 function loadPeerJS() {
   if (window.Peer) return Promise.resolve();

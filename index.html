@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="style.css?v=35">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/jsm/" } }
 </script>
@@ -86,8 +86,13 @@
 
 <div id="board" class="panel hidden">
   <h2>Scores</h2><p id="board-line"></p>
+  <div id="board-host" class="hidden">
+    <div class="lvl" id="board-bots-row"><span>Bots</span><div id="board-bots" class="bots"></div></div>
+    <div class="lvl" id="board-friends-row"><span>Friends</span><div id="board-friends" class="seg" role="group" aria-label="When a friend joins"></div></div>
+    <p id="board-note" class="small hidden"></p>
+  </div>
   <table><thead><tr><th>Pilot</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="board-body"></tbody></table>
-  <div id="board-host" class="hidden"><button id="btn-addbot" class="btn">Add bot</button><button id="btn-rmbot" class="btn">Remove bot</button><button id="btn-reset" class="btn">Restart match</button></div>
+  <button id="btn-reset" class="btn hidden">Restart match</button>
   <button class="btn close">Close</button>
 </div>
 
@@ -97,6 +102,7 @@
   <div class="bigcode" id="invite-code"></div>
   <div class="linkrow"><input id="invite-link" readonly aria-label="Invite link"></div>
   <div class="linkrow"><button id="btn-share" class="btn primary">Share link</button><button id="btn-copy" class="btn">Copy link</button></div>
+  <div class="lvl hidden" id="invite-friends-row"><span>Friends</span><div id="invite-friends" class="seg" role="group" aria-label="When a friend joins"></div></div>
   <p class="small">Keep this tab open: the match runs from your device.</p>
   <button class="btn close">Start flying</button>
 </div>
@@ -112,9 +118,9 @@
     <div id="main-buttons">
       <div id="pick-mode" class="seg" role="group" aria-label="Match"></div>
       <p id="mode-line" class="small"></p>
-      <div class="lvl"><span>Bots</span><div id="pick-level" class="seg" role="group" aria-label="Bot level"></div></div>
+      <div class="lvl"><span id="bots-label">Bots</span><div class="botline"><div id="pick-bots" class="bots"></div><div id="pick-level" class="seg" role="group" aria-label="Bot level"></div></div></div>
       <button id="btn-solo" class="btn primary big">Fly against bots</button>
-      <button id="btn-host" class="btn big">Host a match for friends</button>
+      <button id="btn-host" class="btn big">Host a match<span> for friends</span></button>
       <form id="code-form" class="coderow" autocomplete="off">
         <input id="code-input" maxlength="5" placeholder="Room code" aria-label="Room code" autocapitalize="characters" spellcheck="false">
         <button id="btn-join-code" class="btn" type="submit">Join</button>
@@ -123,6 +129,7 @@
     <div id="resume-box" class="hidden">
       <p id="pause-line" class="touch-only"></p>
       <button id="btn-resume" class="btn primary big">Back to the match</button>
+      <div class="lvl hidden" id="resume-bots-row"><span>Bots</span><div id="resume-bots" class="bots"></div></div>
       <button id="btn-board2" class="btn big touch-only">Scores</button>
       <button id="btn-invite2" class="btn big touch-only">Invite friends</button>
       <button id="btn-leave" class="btn big">Leave match</button>
@@ -142,6 +149,7 @@
       <label>Graphics
         <select id="quality"><option value="high">High: reflections, light shafts, soft shadows</option><option value="medium">Medium: for laptops and good phones</option><option value="low">Low: for older devices</option></select>
       </label>
+      <p id="size-line" class="small"></p>
       <label class="check"><input type="checkbox" id="assist" checked> Flight assist (levels the plane, steers clear of walls, bumps instead of crashing)</label>
       <label class="check"><input type="checkbox" id="autolock" checked> Auto lock-on (guns aim at a plane inside the big circle)</label>
       <label class="check"><input type="checkbox" id="replay-on" checked> Kill replay (shows how you were shot down)</label>
@@ -160,7 +168,8 @@
         <p class="touch-only"><b>Speed.</b> Slide the bar on the left edge. About halfway gives the tightest turns.</p>
         <p class="touch-only"><b>Fire and Boost.</b> Hold either one, or slide your thumb from one onto the other to do both. The blue ring is the boost you have left.</p>
         <p class="touch-only"><b>Rocket.</b> Lights up when you have one. Lock on first, then tap.</p>
-        <p><b>Army men (new).</b> <span class="desk-only">Move with W A S D, Shift runs, Space jumps, C crouches, or slides if you are running, Q and E lean. Left click fires, right click aims, R reloads, V hits with the gun, F turns it over in your hands.</span><span class="touch-only">Left thumb moves, right thumb looks. Push the stick all the way forward to run.</span> Each kill gives you the next of sixteen guns, and after the last one you fly. Knock somebody out with a blow and they drop back one gun. Three winners end the match. When planes are up, get under something.</p>
+        <p><b>Army men (new).</b> <span class="desk-only">Move with W A S D, Shift runs, Space jumps, C crouches, or slides if you are running, Q and E lean. Left click fires, right click aims, R reloads, V hits with the gun, F turns it over in your hands.</span><span class="touch-only">Left thumb moves, right thumb looks. Push the stick all the way forward to run.</span> Each kill gives you the next of sixteen guns, and after the last one you fly. Knock somebody out with a blow and they drop back one gun. Three winners end the match, fewer when only a few play. When planes are up, get under something.</p>
+        <p><b>Bots.</b> Choose how many before the match, or change it while you play <span class="desk-only">in the menu</span><span class="touch-only">under Scores</span>. Off means nobody but you and your friends.</p>
         <p><b>Lock on.</b> Keep a plane inside the big circle for a moment and your guns track it.</p>
         <p><b>Parcels.</b> The teal parcels hold a power-up: flares fool a rocket, mines wait behind you, a shield stops everything for 5 seconds, and the shrink ray makes you tiny.</p>
         <p><b>Other pickups.</b> The red cross repairs, the canister refills boost, the rocket crate gives one rocket. Three kills in a row also earns rockets.</p>
@@ -182,6 +191,6 @@
 <div id="rotate" class="screen hidden"><div><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="26" y="12" width="28" height="56" rx="5"/><path d="M36 61h8"/></svg><h2>Turn your phone sideways</h2><p>If nothing happens, switch off rotation lock.</p></div></div>
 <div id="loading" class="screen"><div class="load"><h1><span>Toy</span> <span>Aces</span></h1><div class="loadbar"><i id="load-bar"></i></div><p id="load-msg">Opening the curtains</p></div></div>
 
-<script type="module" src="js/main.js?v=33"></script>
+<script type="module" src="js/main.js?v=35"></script>
 </body>
 </html>

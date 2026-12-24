@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit, U } from './shaders.js?v=33';
-import { loadTex } from './world.js?v=33';
-import { lodReady, lighter } from './lod.js?v=33';
-import { Tread } from './tread.js?v=33';
-import { Forts, MOVE } from './forts.js?v=33';
+import { lit, U } from './shaders.js?v=35';
+import { loadTex } from './world.js?v=35';
+import { lodReady, lighter } from './lod.js?v=35';
+import { Tread } from './tread.js?v=35';
+import { Forts, MOVE } from './forts.js?v=35';
 
-const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, VER = '?v=33', _a = new V3(), _b = new V3(), _tp = new V3(), _cp = new V3(), _d = new V3(), _box = new THREE.Box3(), _seg = new THREE.Line3(), _ray = new THREE.Ray();
+const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, VER = '?v=35', _a = new V3(), _b = new V3(), _tp = new V3(), _cp = new V3(), _d = new V3(), _box = new THREE.Box3(), _seg = new THREE.Line3(), _ray = new THREE.Ray();
 export async function unpack(url) { const buf = await (await fetch(url + VER)).arrayBuffer(), n = new DataView(buf).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); return { J, part: (k, T) => { const [, at, len] = J.parts.find(p => p[0] === k); return T ? new T(buf.slice(4 + n + at, 4 + n + at + len)) : new Uint8Array(buf, 4 + n + at, len); }, buf, at: 4 + n }; }
 
 export class Field {

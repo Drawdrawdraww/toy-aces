@@ -9,7 +9,7 @@ export const U = { // uniforms shared by all lit materials
   tFar: { value: null }, farM: { value: new THREE.Matrix4() }, farS: { value: 1 / 2048 }, nearOn: { value: 1 },
   tRefl: { value: null }, reflM: { value: new THREE.Matrix4() }, reflOn: { value: 0 },
   dead: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0)) }, time: { value: 0 },
-  tShade: { value: null }, shadeM: { value: new THREE.Vector4(1, 1, 0, 0) }, shadeOn: { value: 0 }, macro: { value: 0 }, // army men: soft shadows under the toys, and extra surface detail up close
+  tShade: { value: null }, shadeM: { value: new THREE.Vector4(1, 1, 0, 0) }, shadeOn: { value: 0 }, macro: { value: 0 }, mipB: { value: 0 }, // army men: soft shadows under the toys, and extra surface detail up close. mipB: finer textures when the picture is going to be enlarged
 };
 // lighting for the room the camera is in, used by things that move
 export const dynRoom = { rMin: { value: new THREE.Vector3(-1, -1, -1) }, rMax: { value: new THREE.Vector3(1, 1, 1) }, rC: { value: new THREE.Vector3() }, avg: { value: 0.3 } };
@@ -162,14 +162,16 @@ export function lit(mat, { kind = 'dyn', room = dynRoom, quality = 'high', floor
       #ifdef TA_LAMP
         uniform vec4 dead[8]; uniform float time;
       #endif
+      uniform float mipB;
       #if defined(USE_MAP) && !defined(TA_RM)
         uniform float macro;
       #endif
       ${fPars}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
+      .replace('#include <map_fragment>', `${C.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, mipB )')}
         #if defined(USE_MAP) && !defined(TA_RM)
           if (macro > 0.) { float mk = macro * smoothstep(1.5, .15, distance(vWP, cameraPosition)); if (mk > 0.) { float a = dot(textureLod(map, vMapUv, 9.).rgb, vec3(.33)), d = dot(texture2D(map, vMapUv * 6.3 + .37).rgb, vec3(.33)), e = dot(texture2D(map, vMapUv * 23.7 + .11).rgb, vec3(.33)); diffuseColor.rgb *= mix(1., clamp(1. + ((d + e * .8) / max(a, .02) - 1.8) * .55, .62, 1.38), mk); } }
         #endif\n${fMap}`)
+      .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replace(/texture2D\( normalMap, vNormalMapUv \)/g, 'texture2D( normalMap, vNormalMapUv, mipB )'))
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         #ifdef TA_RM
           roughnessFactor = vRM.x;

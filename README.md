@@ -10,24 +10,26 @@ Tiny die-cast warbirds dogfight through a sunlit house, smashing the good china 
 
 Open the link above, then:
 
-- Pick a match, how good the bots are, and a plane. **Fly against bots** starts at once, with no one else needed.
+- Pick a match, how many bots you want (or none) and how good they are, and a plane. **Fly against bots** starts at once, with no one else needed.
 - **Host a match for friends** opens a room with a 5-letter code. Tap **Share link** (or Copy) and send it, or just tell them the code. Keep your tab open, because the match runs from your device.
-- Friends who open the link go straight into the match (first-timers tap Join once). The host picks the kind of match. Online free-for-all has no bots, red vs blue fills empty seats with them, survival is everyone against the raiders, and in army men friends take the bots' places.
+- Friends who open the link go straight into the match (first-timers tap Join once). The host picks the kind of match and the bots.
 - **Phones and tablets:** the game goes full screen and sideways from your first tap (you can switch that off in Settings). iPhones only allow it from the home screen: tap Share, then Add to Home Screen, and open Toy Aces from there.
-- The host can add or remove bots in practice from the Scores panel.
+- **Sharpness:** the game draws as finely as your device can manage and enlarges the picture to fit the screen, looking for edges so that they stay crisp. If it slows down, the picture gets a little coarser for a while and comes back by itself. Settings shows the size it is drawing right now.
+- The number of bots can change in the middle of a match: use the pause menu or the Scores panel.
 
 ## Matches
 
 - **Free-for-all:** first to 15 kills wins. Whoever leads wears a gold crown that everyone can see, and every change of leader makes the front page of The Daily Propeller.
-- **Teams:** red against blue, first side to 25 kills. Bots fill the empty seats, at least three a side.
+- **Teams:** red against blue, first side to 25 kills. You choose how many bots fly with you and how many against you, so two friends can take on six bots.
 - **Survival:** waves of raiders that keep growing, with a boss plane every fifth wave. You share 3 spare planes, plus one for each extra friend. Every third wave and every boss gives one back. Your best run is kept on your device.
 - **Army men (against bots or with friends):** see below.
+- **How many bots:** from none to 11, twelve players in all. When friends join, they take the bots' places or come on top; the host chooses. With no bots and no friends you have the house to yourself.
 - **Bots:** Easy, Normal or Ace. Aces lead their shots, dodge rockets and use power-ups well.
 - **Results:** kills, deaths, best run and things smashed, plus a few awards. Online, the next match starts by itself after 25 seconds.
 
 ## Army men
 
-A match on foot: eight soldiers, you and seven bots, or you and your friends with bots in the empty places. You are a plastic soldier 6 cm tall on the playroom floor, and the toy town on the rug is the battlefield.
+A match on foot: you and seven bots, or as many as you like up to 11, or you and your friends with bots in the empty places. You are a plastic soldier 6 cm tall on the playroom floor, and the toy town on the rug is the battlefield.
 
 - You start with a pistol, and every kill gives you the next gun: revolver, SMG, Tommy gun, double barrel, shotgun, lever-action, Garand, assault rifle, Mosin, sniper rifle, machine gun, minigun, flamethrower, grenade launcher, bazooka. Sixteen in all.
 - Each gun kicks in its own way. Pull against it, fire in short bursts, and aim down the sights at anything further than a few steps away. Headshots count for more.
@@ -41,9 +43,10 @@ A match on foot: eight soldiers, you and seven bots, or you and your friends wit
 - Bullets that pass close shake your aim. Get behind something.
 - The forts break. Rockets, grenades and crashing planes blow holes in the block walls, bullets wear them down, and a roof with nothing under it comes down, on whoever is inside too. Shoot through the hole, walk through it, or scramble over the rubble. The town is rebuilt for every match.
 - Finish the bazooka and you earn your wings: you take off in your plane and hunt the soldiers still on the ground.
-- The match ends when three soldiers have earned their wings. Planes don't fight each other, but soldiers can shoot them down, and it counts as a kill.
+- The match ends when three soldiers have earned their wings (two when only three play, one when only two do). Planes don't fight each other, but soldiers can shoot them down, and it counts as a kill.
 - The winning shot is shown once more in slow motion: the winner, the rocket or bullet on its way, and the hit. Space, a click or a tap skips it. The kill replay box in Settings turns it off.
-- **With friends:** the host presses Host a match for friends and sends the link or the code. You can join in the middle of a match: you take over the bot who is furthest behind, with his gun. If somebody leaves, a bot carries on for him. Point your gun at a soldier to read his name. The host starts the next match.
+- **With friends:** the host presses Host a match for friends and sends the link or the code. You can join in the middle of a match: you take over the bot who is furthest behind, with his gun, or start level with him if friends come on top. If somebody leaves, a bot carries on for him. Point your gun at a soldier to read his name. The host starts the next match.
+- With no bots and nobody else there you can try every gun: turn the mouse wheel, or tap the name of your gun on a phone.
 - When a plane is up, a sign at the top says whether you are well hidden, in the open or seen. Get under a book, a bridge or the furniture.
 - The toy train doesn't stop, and Marmalade goes for soldiers who move.
 - **Keyboard and mouse:** W A S D move, Shift runs, Space jumps, C crouches (while running: slides), Q and E lean, left click fires, right click aims, R reloads, V hits, F looks at your gun. Hold Shift to steady the sniper's scope.
