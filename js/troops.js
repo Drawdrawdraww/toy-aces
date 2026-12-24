@@ -1,10 +1,10 @@
 // The plastic army men: how they run, aim, reload and flinch, and how they come apart.
 // Sizes in this file are a real soldier's metres; K shrinks them to 6 cm. The shapes come from tools/army.py.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=35';
-import { loadKit, PAINT, HASH } from './kit.js?v=35';
-import { Ragdoll, BREAK } from './ragdoll.js?v=35';
-import { loadTex } from './world.js?v=35';
+import { lit } from './shaders.js?v=36';
+import { loadKit, PAINT, HASH } from './kit.js?v=36';
+import { Ragdoll, BREAK } from './ragdoll.js?v=36';
+import { loadTex } from './world.js?v=36';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, PI = Math.PI;
 const sm = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _q = new Q4(), _q2 = new Q4(), _q3 = new Q4(), _m = new THREE.Matrix4();
@@ -48,7 +48,7 @@ const FROM = { head: 'chest', waist: 'spine', armL: 'chest', armR: 'chest', fore
 const BEYOND = { armL: ['foreL'], armR: ['foreR'], legL: ['footL'], legR: ['footR'], waist: ['legL', 'legR', 'footL', 'footR'] };
 
 export class Barracks {
-  static async load(G) { const T = n => loadTex('army/' + n, { srgb: false, flip: false, repeat: false }), [kit, ...M] = await Promise.all([loadKit('assets/army/kit.bin?v=35'), ...['man_n', 'man_d', 'hand_n', 'hand_d'].map(T)]); kit.maps = { man: M.slice(0, 2), hand: M.slice(2) }; return new Barracks(G, kit); }
+  static async load(G) { const T = n => loadTex('army/' + n, { srgb: false, flip: false, repeat: false }), [kit, ...M] = await Promise.all([loadKit('assets/army/kit.bin?v=36'), ...['man_n', 'man_d', 'hand_n', 'hand_d'].map(T)]); kit.maps = { man: M.slice(0, 2), hand: M.slice(2) }; return new Barracks(G, kit); }
   constructor(G, kit) {
     this.G = G; Object.assign(this, kit); const J = kit.extra.soldier; this.J = J; this.rest = {}; J.bones.forEach(([n, , x, y, z]) => { this.rest[n] = new V3(x, y, z); }); this.cuts = J.cuts.map(c => c[0]); this.groups = kit.info.man.groups;
     const R = this.rest, dir = (a, b) => new V3().subVectors(R[b], R[a]), AD = new V3(0.62, -0.785, 0).normalize(); this.len = { th: dir('thL', 'shL').length(), sh: dir('shL', 'ftL').length(), ua: dir('uaL', 'faL').length(), fa: dir('faL', 'haL').length() }; this.inv = {}; // rest direction of each limb, so a new direction gives its turn
@@ -61,7 +61,9 @@ export class Barracks {
   plastic(color, set = 'man') {
     const bites = Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 0, 0)), wet = new Array(10).fill(99), mlt = new THREE.Vector4(), mltC = new THREE.Vector2(), m = lit(new THREE.MeshStandardMaterial({ color: tone(color), normalMap: this.maps[set][0] }), { quality: this.G.Q, ...PAINT, ao: 'gAO', soft: true, fMap: PLASTIC, f: BUMP + MELT_F + ' totalEmissiveRadiance += diffuseColor.rgb*.006;', fPars: PAINT.fPars + ' uniform sampler2D tDet; uniform vec4 bites[10]; uniform float wet[10]; float gB, gRaw, gAO, gRo, gWet, gHot; uniform vec4 mlt;', vPars: PAINT.vPars + MELT_U, vPos: MELT_V, extraU: { tDet: { value: this.maps[set][1] }, bites: { value: bites }, wet: { value: wet }, mlt: { value: mlt }, mltC: { value: mltC } } }); m.userData.bites = bites; m.userData.wet = wet; m.userData.mlt = mlt; m.userData.mltC = mltC; return this.G.addDyn(m);
   }
-  arms(color) { const m = this.plastic(color, 'hand'); const l = m.color.r * 0.3 + m.color.g * 0.59 + m.color.b * 0.11; m.color.lerp(_t.setRGB(l, l, l * 0.95), 0.16).multiplyScalar(0.68); return m; }
+  arms(color) { const m = this.plastic(color, 'hand'); m.color.copy(this.dyed(color)); return m; }
+  // the cloth of a sleeve: his own colour, a little washed out
+  dyed(color) { const c = new THREE.Color().copy(tone(color)), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return c.lerp(_t.setRGB(l, l, l * 0.95), 0.16).multiplyScalar(0.68); }
   // gun paint whose barrel can glow with heat
   hotPaint() { const hot = new THREE.Vector4(-0.2, -0.5, 0, 0), m = this.G.addDyn(lit(new THREE.MeshStandardMaterial(), { quality: this.G.Q, ...PAINT, fPars: PAINT.fPars + ' uniform vec4 hot;', extraU: { hot: { value: hot } }, f: PAINT.f + PAINT.grain.replace('GS', (K * 9).toFixed(5)) + 'if (hot.z > .01) { float h_ = hot.z*clamp((vRest.z - hot.x)/(hot.y - hot.x), 0., 1.)*step(.35, vRM.y)*(.86 + .28*kn(vRest*40.)); h_ *= h_; totalEmissiveRadiance += vec3(1.5, .16, .012)*h_*.9 + vec3(1.2, .62, .20)*h_*h_*h_*.8; }' })); m.userData.hot = hot; return m; }
   get(color) { const t = this.spare.pop() || new Troop(this); t.fresh(color); return t; }

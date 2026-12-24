@@ -1,9 +1,9 @@
 // The winning shot, once more: every device keeps the last seconds of the floor war (bodies, shots, flying blocks, smoke, noise)
 // and plays them back from better places, slowed right down when it matters. Built for the army men; the planes have replay.js.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=35';
-import { K } from './troops.js?v=35';
-import { $ } from './hud.js?v=35';
+import { lit } from './shaders.js?v=36';
+import { K } from './troops.js?v=36';
+import { $ } from './hud.js?v=36';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = new V3(0, 1, 0), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _q = new Q4(), _r = new Q4(), _M = new THREE.Matrix4(), _S = new V3();
 const KEEP = 7.5, GAP = 1 / 72, MEN = 18, AFTER = 1.5; // seconds kept, time between pictures, bodies in one, and how long to watch him fall
@@ -47,7 +47,7 @@ export class Playback {
     const B = this.B = new Map(); for (const e of this.P) { if (e.t < T0) continue; let q = B.get(e.i); if (!q) B.set(e.i, q = { L: [], k: -1 }); q.L.push(e); } const D = A.field.forts.D; for (const [i, q] of B) D.set(q.L[0].a, (i + 1) * 12); A.field.forts.tex.needsUpdate = true;
     this.cast = new Set(); for (const f of F) if (f.t >= T0 - 0.1) for (const t of f.T) this.cast.add(t); for (const t of this.cast) { if (t.root.parent !== G.scene) G.scene.add(t.root); t.root.visible = false; } for (const m of A.men) m.troop.root.visible = false; for (const b of A.bodies) b.troop.root.visible = false; for (const r of G.rockets) r.mesh.visible = false;
     if (h && !this.boom) { const v = this.where(this.V, this.hitT, new V3()); if (h.at.distanceTo(v) > 0.12) h.at = v; }
-    if (h) { this.shell = this.boom ? A.shell(h.g) : this.slug(); this.shell.visible = false; } this.film(); const S = $('replay'); S.classList.remove('hidden'); S.classList.add('army'); $('replay-name').textContent = f.bash ? 'The winning blow' : 'The winning shot'; const w = $('replay-who'); if (w) { w.textContent = f.line; w.style.color = new THREE.Color(f.color).lerp(new THREE.Color('#ffffff'), 0.35).getStyle(); } $('replay-skip').textContent = G.isTouch ? 'Tap to skip' : 'Space or click to skip'; document.body.classList.add('replaying'); G.camera.near = 0.003; G.sound.play('slowmo', { vol: 0.5, wet: 0 }); return true;
+    if (h) { this.shell = this.boom ? A.shell(h.g) : this.slug(); this.shell.visible = false; } this.film(); const S = $('replay'); S.classList.remove('hidden'); S.classList.add('army'); $('replay-name').textContent = A.hold ? 'The last shot' : f.bash ? 'The winning blow' : 'The winning shot'; const w = $('replay-who'); if (w) { w.textContent = f.line; w.style.color = new THREE.Color(f.color).lerp(new THREE.Color('#ffffff'), 0.35).getStyle(); } $('replay-skip').textContent = G.isTouch ? 'Tap to skip' : 'Space or click to skip'; document.body.classList.add('replaying'); G.camera.near = 0.003; G.sound.play('slowmo', { vol: 0.5, wet: 0 }); return true;
   }
   // a bullet worth looking at
   slug() { this.slugG ||= new THREE.LatheGeometry([[0, -0.5], [0.150, -0.5], [0.165, -0.44], [0.165, 0.02], [0.150, 0.20], [0.105, 0.38], [0.045, 0.485], [0, 0.5]].map(q => new THREE.Vector2(...q)), 20).rotateX(-Math.PI / 2); this.slugM ||= this.G.addDyn(lit(new THREE.MeshStandardMaterial({ color: '#c98d4e', metalness: 1, roughness: 0.24 }), { quality: this.G.Q })); const m = new THREE.Mesh(this.slugG, this.slugM), n = this.hero.g.n; m.scale.setScalar(n ? 0.0042 : this.hero.g.scope || /mosin|garand|lever/.test(this.hero.g.k) ? 0.0105 : 0.0078); m.castShadow = true; this.G.scene.add(m); return m; }

@@ -23,6 +23,7 @@ Open the link above, then:
 - **Teams:** red against blue, first side to 25 kills. You choose how many bots fly with you and how many against you, so two friends can take on six bots.
 - **Survival:** waves of raiders that keep growing, with a boss plane every fifth wave. You share 3 spare planes, plus one for each extra friend. Every third wave and every boss gives one back. Your best run is kept on your device.
 - **Army men (against bots or with friends):** see below.
+- **Hold the Fort (against bots or with friends):** red army men against blue, see below.
 - **How many bots:** from none to 11, twelve players in all. When friends join, they take the bots' places or come on top; the host chooses. With no bots and no friends you have the house to yourself.
 - **Bots:** Easy, Normal or Ace. Aces lead their shots, dodge rockets and use power-ups well.
 - **Results:** kills, deaths, best run and things smashed, plus a few awards. Online, the next match starts by itself after 25 seconds.
@@ -51,6 +52,19 @@ A match on foot: you and seven bots, or as many as you like up to 11, or you and
 - The toy train doesn't stop, and Marmalade goes for soldiers who move.
 - **Keyboard and mouse:** W A S D move, Shift runs, Space jumps, C crouches (while running: slides), Q and E lean, left click fires, right click aims, R reloads, V hits, F looks at your gun. Hold Shift to steady the sniper's scope.
 - **Phone:** left thumb moves (push right up to run), right thumb looks. Fire, Jump, Aim, Reload and Hit are round buttons.
+
+## Hold the Fort
+
+Red against blue, on foot, on the same playroom floor.
+
+- A flag stands in one of the five block houses, inside a ring of wool. The side that is in there alone pulls the flag up. Once it is up, that side scores a point for every second it has the fort to itself.
+- If both sides are inside, the fort is contested and nobody scores. An empty fort scores nothing either. First to 150 wins.
+- The walls break as they always do. When more of a house is hole than wall, the flag moves to another one, and the two sides change ends. You are told 8 seconds before.
+- Everybody carries two guns. **Assault:** Tommy gun and shotgun, and quick on his feet. **Rifleman:** assault rifle and revolver. **Sniper:** sniper rifle and pistol. **Heavy:** machine gun, and a bazooka with four rockets for the walls.
+- You pick a kit while you are down, and can change it every time. You are back after about four seconds, a little sooner if your side is behind.
+- You can't hurt your own side. Their names float above them, and the flag's own sign shows where it is and how far.
+- You choose how many bots are with you and how many against you. Friends take their places or come on top, as in the other matches.
+- **Keyboard and mouse:** 1 and 2, X or the wheel change guns, B opens the kits. **Phone:** the Swap button changes guns.
 
 ## Planes
 

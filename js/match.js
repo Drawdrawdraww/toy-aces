@@ -1,12 +1,12 @@
 // The match itself: modes, bot levels, who is winning, the waves in Survival, and how it all ends.
 // The host (or your own device, against bots) keeps the score; everyone else follows its messages.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=35';
-import { TYPES } from './plane.js?v=35';
-import { $ } from './hud.js?v=35';
+import { lit } from './shaders.js?v=36';
+import { TYPES } from './plane.js?v=36';
+import { $ } from './hud.js?v=36';
 
 const V3 = THREE.Vector3, _a = new V3(), clamp = THREE.MathUtils.clamp, pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a);
-export const MODES = { ffa: { name: 'Free-for-all', goal: 15, line: 'Everyone for themselves. First to 15 kills wins.' }, teams: { name: 'Teams', goal: 25, line: 'Red against blue. First team to 25 kills wins.' }, army: { name: 'Army men', goal: 0, line: 'On foot, on the playroom floor, against bots or with friends. Every kill gives you a better gun, then wings.' }, survival: { name: 'Survival', goal: 0, line: 'Waves of raiders, and a boss every fifth. How long can you last?' } };
+export const MODES = { ffa: { name: 'Free-for-all', goal: 15, line: 'Everyone for themselves. First to 15 kills wins.' }, teams: { name: 'Teams', goal: 25, line: 'Red against blue. First team to 25 kills wins.' }, army: { name: 'Army men', goal: 0, line: 'On foot, on the playroom floor, against bots or with friends. Every kill gives you a better gun, then wings.' }, hold: { name: 'Hold the Fort', goal: 150, line: 'Red army men against blue. Be alone in the fort and your flag scores every second. First to 150 wins.' }, survival: { name: 'Survival', goal: 0, line: 'Waves of raiders, and a boss every fifth. How long can you last?' } };
 export const TEAMS = [null, { name: 'Red', color: '#e2412f' }, { name: 'Blue', color: '#2f7fd6' }];
 // skill: how hard it turns. err: how far its aim wanders. cone, range: when it shoots. burst: seconds firing, seconds resting.
 // dmg: share of full damage. rocket: how often it uses rockets (0 never). dodge: chance to react to one. react: seconds before it opens fire. crowd: how much it avoids ganging up.
@@ -16,7 +16,11 @@ const LV = [
   { skill: 0.95, err: 0, cone: 0.4, range: 6, on: 9, off: 0, dmg: 1, rocket: 1, dodge: 1, react: 0, thr: 1, crowd: 0 }];
 // bots: how many the host asked for. On your own that is exactly how many you meet; online they make way for friends, or friends come on top (settings.friends).
 // In red vs blue the host is always red: red counts the bots flying with him, blue the ones against him. Twelve toys at most, everybody counted.
-export const MOST = 12, BOTS = { ffa: 5, army: 7, red: 2, blue: 3 }, BOTMAX = { ffa: 11, army: 11, red: 5, blue: 6 };
+export const MOST = 12, BOTS = { ffa: 5, army: 7, red: 2, blue: 3, fr: 3, fb: 4 }, BOTMAX = { ffa: 11, army: 11, red: 5, blue: 6, fr: 5, fb: 6 };
+// two sides. r, b: the bots the host asked for (his own side is red, and he is not one of them). h: people on each side. Returns the bots each side should have now
+export function seats(r, b, h, add) { if (!add) { const even = b > 0 && r + 1 === b, n = Math.max(b, ...h); r = (even ? n : r + 1) - h[0]; b = (even ? n : b) - h[1]; } r = Math.max(0, r); b = Math.max(0, b); while (r + b > Math.max(0, MOST - h[0] - h[1])) if (r > b) r--; else b--; return [r, b]; }
+// which side a newcomer joins: the one with fewer toys on it, bots included, then the one with fewer people, then the one that is behind
+export function side(r, b, h, add, score) { const x = add ? h[0] + r : Math.max(r + 1, h[0]), y = add ? h[1] + b : Math.max(b, h[1]); return x !== y ? (x < y ? 1 : 2) : h[0] !== h[1] ? (h[0] < h[1] ? 1 : 2) : score[1] <= score[2] ? 1 : 2; }
 export function botsFrom(o) { const r = {}; for (const k in BOTS) r[k] = Number.isInteger(o?.[k]) ? clamp(o[k], 0, BOTMAX[k]) : BOTS[k]; return r; }
 export const LEVELS = { easy: { name: 'Easy', x: 0 }, normal: { name: 'Normal', x: 1 }, ace: { name: 'Ace', x: 2 } };
 export function levelAt(x) { x = clamp(x, 0, 2); const i = Math.min(1, Math.floor(x)), k = x - i, o = {}; for (const q in LV[0]) o[q] = LV[i][q] + (LV[i + 1][q] - LV[i][q]) * k; return o; }
@@ -67,10 +71,10 @@ export class Match {
   // bots per side (free-for-all: all in the first), after friends have taken their places
   want() {
     const B = this.G.settings.bots, add = this.G.settings.friends === 'add', H = this.humans(), room = MOST - H.length; if (!this.teams) return [clamp(add ? B.ffa : B.ffa - (H.length - 1), 0, room)];
-    const h = [1, 2].map(t => H.filter(p => p.team === t).length); let r, b; if (add) { r = B.red; b = B.blue; } else { const even = B.blue > 0 && B.red + 1 === B.blue, n = Math.max(B.blue, ...h); r = (even ? n : B.red + 1) - h[0]; b = (even ? n : B.blue) - h[1]; } r = Math.max(0, r); b = Math.max(0, b); while (r + b > Math.max(0, room)) if (r > b) r--; else b--; return [r, b];
+    return seats(B.red, B.blue, this.people(), add);
   }
-  // which side a newcomer joins: the one with fewer toys on it, bots included, then the one with fewer people, then the one that is behind
-  smaller() { const B = this.G.settings.bots, add = this.G.settings.friends === 'add', n = [0, 0, 0]; for (const p of this.humans()) n[p.team]++; const z = t => { const seats = t === 1 ? B.red + 1 : B.blue; return add ? n[t] + (t === 1 ? B.red : B.blue) : Math.max(seats, n[t]); }, a = z(1), b = z(2); return a !== b ? (a < b ? 1 : 2) : n[1] === n[2] ? (this.team[1] <= this.team[2] ? 1 : 2) : n[1] < n[2] ? 1 : 2; }
+  people() { const h = [0, 0]; for (const p of this.humans()) if (p.team) h[p.team - 1]++; return h; }
+  smaller() { const S = this.G.settings; return side(S.bots.red, S.bots.blue, this.people(), S.friends === 'add', this.team); }
   // bring the bots in line with what the host asked for; the ones with the fewest kills leave first
   fill() {
     if (!this.auth || this.over || this.survival) return; const G = this.G, W = this.want(), last = L => L.reduce((a, b) => (b.kills <= a.kills ? b : a));

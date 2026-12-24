@@ -1,21 +1,21 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=35';
-import { Renderer } from './render.js?v=35';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=35';
-import { FX } from './fx.js?v=35';
-import { Props } from './props.js?v=35';
-import { Nav } from './nav.js?v=35';
-import { HUD, $ } from './hud.js?v=35';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=35';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=35';
-import { Net, makeCode, cleanCode } from './net.js?v=35';
-import { Sound } from './sound.js?v=35';
-import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=35'; import { Army } from './army.js?v=35'; import { Pace } from './pace.js?v=35';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=35';
-import { Replay } from './replay.js?v=35';
-import { Cat, loadCat } from './cat.js?v=35';
-import { lit } from './shaders.js?v=35';
+import { buildWorld } from './world.js?v=36';
+import { Renderer } from './render.js?v=36';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=36';
+import { FX } from './fx.js?v=36';
+import { Props } from './props.js?v=36';
+import { Nav } from './nav.js?v=36';
+import { HUD, $ } from './hud.js?v=36';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=36';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=36';
+import { Net, makeCode, cleanCode } from './net.js?v=36';
+import { Sound } from './sound.js?v=36';
+import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=36'; import { Army } from './army.js?v=36'; import { Pace } from './pace.js?v=36';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=36';
+import { Replay } from './replay.js?v=36';
+import { Cat, loadCat } from './cat.js?v=36';
+import { lit } from './shaders.js?v=36';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -45,7 +45,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=35'), fetch('assets/house/floor.json?v=35').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=36'), fetch('assets/house/floor.json?v=36').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -126,7 +126,7 @@ function edgeTurn(dt) { if (!mouse.free || !army.foot || !mouse.edge || !grabbed
 document.addEventListener('pointerlockchange', () => { mouse.locked = document.pointerLockElement === canvas; if (mouse.locked) mouse.had = true; if (mouse.locked && army.foot) { army.locked = true; hud.center('', 0); } mouse.x = mouse.y = 0; mouse.down = mouse.boost = false; });
 document.addEventListener('mousemove', e => { if (!grabbed()) return; if (mouse.free) { const u = e.clientX / innerWidth * 2 - 1; mouse.edge = Math.abs(u) > 0.8 ? (u - Math.sign(u) * 0.8) * 5 : 0; mouse.edgeT = 1e9; } if (army.foot) { army.look(e.movementX, e.movementY); return; } mouse.x = clamp(mouse.x + e.movementX / 450, -1, 1); mouse.y = clamp(mouse.y + e.movementY / 450, -1, 1); });
 // mouse wheel: scroll up for more throttle, down for less
-addEventListener('wheel', e => { if (inGame && army.foot && army.alone && !e.target.closest?.('.panel, #menu')) { e.preventDefault(); if (Math.abs(e.deltaY) > 3) army.pickGun(Math.sign(e.deltaY)); return; } if (!inGame || !me || !me.alive || e.target.closest?.('.panel, #menu')) return; e.preventDefault(); me.throttle = clamp(me.throttle + clamp(-e.deltaY * (e.deltaMode === 1 ? 0.03 : 0.0012), -0.08, 0.08), 0, 1); throttleFlash = 1; }, { passive: false });
+addEventListener('wheel', e => { if (inGame && army.foot && army.hold && !e.target.closest?.('.panel, #menu')) { e.preventDefault(); if (Math.abs(e.deltaY) > 3) army.hold.other(); return; } if (inGame && army.foot && army.alone && !e.target.closest?.('.panel, #menu')) { e.preventDefault(); if (Math.abs(e.deltaY) > 3) army.pickGun(Math.sign(e.deltaY)); return; } if (!inGame || !me || !me.alive || e.target.closest?.('.panel, #menu')) return; e.preventDefault(); me.throttle = clamp(me.throttle + clamp(-e.deltaY * (e.deltaMode === 1 ? 0.03 : 0.0012), -0.08, 0.08), 0, 1); throttleFlash = 1; }, { passive: false });
 let throttleFlash = 0;
 document.addEventListener('mousedown', e => { if (army.play?.on) { army.play.skip(); return; } if (!grabbed() || mouse.free && e.target.closest?.('button, a, input, .panel')) return; if (e.button === 0) { mouse.down = true; skipReplay(); } if (e.button === 1 && me) { e.preventDefault(); powers.use(me); } if (e.button === 2) mouse.boost = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.boost = false; });
@@ -538,9 +538,9 @@ function buildColors() { const box = $('colors'); box.textContent = ''; COLORS.f
 // one row of buttons where exactly one is on
 function choices(id, list, get, set) { const box = $(id); box.textContent = ''; for (const [k, name] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', k === get()); b.classList.toggle('on', k === get()); b.onclick = () => { set(k); sound.ui1('click', 0.4); buildChoices(); }; box.appendChild(b); } }
 // which kind of match is on screen: the one being played, or the one being chosen
-const kind = () => !inGame ? settings.mode : army.on ? 'army' : match.rules.mode;
+const onFoot = m => m === 'army' || m === 'hold', kind = () => !inGame ? settings.mode : army.on ? (army.hold ? 'hold' : 'army') : match.rules.mode;
 // - 5 +, the number of bots. In red vs blue there are two of them: the ones with you and the ones against you
-const PARTS = { ffa: [['ffa', '', 'Bots']], army: [['army', '', 'Bots']], teams: [['red', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['blue', 'Against you', 'Bots against you']], survival: [] };
+const PARTS = { ffa: [['ffa', '', 'Bots']], army: [['army', '', 'Bots']], teams: [['red', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['blue', 'Against you', 'Bots against you']], hold: [['fr', isTouch ? 'With you' : 'Bots with you', 'Bots with you'], ['fb', 'Against you', 'Bots against you']], survival: [] };
 function buildBots(id) {
   const box = $(id), m = kind(), P = PARTS[m]; if (box._m !== m) { box._m = m; box.textContent = ''; for (const e of [box, box.closest('.lvl')]) e.classList.toggle('two', P.length > 1); for (const [k, text, say] of P) { const g = document.createElement('div'), n = document.createElement('b'); g.className = 'steps'; g.dataset.k = k; g.setAttribute('role', 'group'); g.setAttribute('aria-label', say); if (text) { const t = document.createElement('span'); t.textContent = text; box.appendChild(t); } n.setAttribute('aria-live', 'polite'); const mk = (t, d, name) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', name); b.onclick = () => setBots(k, settings.bots[k] + d); return b; }; g.append(mk('−', -1, 'One bot less'), n, mk('+', 1, 'One bot more')); box.appendChild(g); } }
   for (const g of box.querySelectorAll('.steps')) { const k = g.dataset.k, v = settings.bots[k], [a, n, b] = g.children; n.textContent = v || (P.length > 1 ? '0' : 'Off'); a.disabled = v <= 0; b.disabled = v >= BOTMAX[k]; } toggle(id, P.length > 0);
@@ -560,8 +560,8 @@ function buildChoices() {
   const keep = k => v => { settings[k] = v; store.set(k, v); };
   choices('pick-mode', Object.entries(MODES).map(([k, m]) => [k, m.name]), () => settings.mode, keep('mode')); choices('pick-level', Object.entries(LEVELS).map(([k, m]) => [k, m.name]), () => settings.level, keep('level'));
   const best = store.get('best.' + settings.level, 0); $('mode-line').textContent = MODES[settings.mode].line + (settings.mode === 'survival' && best ? ` Your record: ${best} wave${best > 1 ? 's' : ''}.` : '');
-  { const a = settings.mode === 'army', none = settings.mode !== 'survival' && !botCountOf(settings.mode); $('btn-solo').textContent = none ? (a ? 'Try the guns on your own' : 'Fly on your own') : a ? 'Storm the playroom' : 'Fly against bots'; if (!inGame) { $('bots-label').textContent = settings.mode === 'survival' ? 'Raiders' : 'Bots'; buildBots('pick-bots'); $('main-buttons').classList.toggle('two', settings.mode === 'teams'); $('pick-level').classList.toggle('faint', none); } boardHost(); }
-  choices('pick-type', Object.entries(TYPES).map(([k, t]) => [k, t.name]), () => settings.type, v => { keep('type')(v); if (!inGame) showPlane(); else if (me && v !== me.type) $('type-line').dataset.next = 1; }); const T = TYPES[settings.type]; $('type-line').textContent = (settings.mode === 'army' && !inGame ? 'Yours when you earn your wings. ' : '') + T.line + (inGame && me && settings.type !== me.type ? '. Yours from your next take-off' : '');
+  { const a = onFoot(settings.mode), none = settings.mode !== 'survival' && !botCountOf(settings.mode); $('btn-solo').textContent = none ? (settings.mode === 'hold' ? 'Look round on your own' : a ? 'Try the guns on your own' : 'Fly on your own') : settings.mode === 'hold' ? 'March on the fort' : a ? 'Storm the playroom' : 'Fly against bots'; if (!inGame) { $('bots-label').textContent = settings.mode === 'survival' ? 'Raiders' : 'Bots'; buildBots('pick-bots'); $('main-buttons').classList.toggle('two', PARTS[settings.mode].length > 1); $('pick-level').classList.toggle('faint', none); } boardHost(); }
+  choices('pick-type', Object.entries(TYPES).map(([k, t]) => [k, t.name]), () => settings.type, v => { keep('type')(v); if (!inGame) showPlane(); else if (me && v !== me.type) $('type-line').dataset.next = 1; }); const T = TYPES[settings.type]; $('type-line').textContent = (settings.mode === 'hold' && !inGame ? 'No planes in this one: it stays on the shelf. ' : settings.mode === 'army' && !inGame ? 'Yours when you earn your wings. ' : '') + T.line + (inGame && me && settings.type !== me.type ? '. Yours from your next take-off' : '');
   const st = $('type-stats'); st.textContent = ''; ['Speed', 'Turning', 'Hull', 'Guns'].forEach((n, i) => { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('i'); a.textContent = n; b.style.setProperty('--v', T.stars[i] / 5); d.append(a, b); st.appendChild(d); });
 }
 function initMenu() {
@@ -590,11 +590,11 @@ function checkRotate() { toggle('rotate', isTouch && inGame && innerHeight > inn
 addEventListener('resize', () => checkRotate()); addEventListener('orientationchange', () => setTimeout(checkRotate, 200));
 function enterGame(m) {
   if (isTouch && settings.fullscreen) goFullscreen(); mode = m; inGame = true; sound.unlock(); document.body.classList.add('playing'); checkRotate(); toggle('menu', false); toggle('hud', true); touch.reset?.(); $('btn-invite').classList.toggle('hidden', m === 'solo');
-  if (m === 'client') { respawn(me); updateBoard(); } else if (settings.mode === 'army') army.start(me); else match.begin({ mode: settings.mode, level: settings.level }); tagRoom(); pace?.fresh(); if (!army.on) { const L = []; if (m !== 'client' && match.alone) L.push(m === 'host' ? 'The house is yours until your friends arrive' : 'No bots: you have the house to yourself'); if (!isTouch) L.push('Click to steer with the mouse'); if (L.length) hud.center(L.join('.\n'), L.length > 1 ? 5 : 3); }
+  if (m === 'client') { respawn(me); updateBoard(); } else if (onFoot(settings.mode)) army.start(me); else match.begin({ mode: settings.mode, level: settings.level }); tagRoom(); pace?.fresh(); if (!army.on) { const L = []; if (m !== 'client' && match.alone) L.push(m === 'host' ? 'The house is yours until your friends arrive' : 'No bots: you have the house to yourself'); if (!isTouch) L.push('Click to steer with the mouse'); if (L.length) hud.center(L.join('.\n'), L.length > 1 ? 5 : 3); }
 }
 function makeMe(id) { me = addPlane(id, settings.name, settings.color, { type: settings.type }); cockpit = new Cockpit(overlay); }
 function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join', 'btn-join-code']) $(id).disabled = b; setStatus(text || ''); $('status').classList.toggle('busy', b); }
-async function startSolo(bots = null) { if (mode) return; if (bots !== null) settings.bots = { ...settings.bots, ffa: bots, army: bots }; if (settings.mode === 'army') { busy(true, 'Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); busy(false, 'The army men could not load. Check your connection and try again.'); return; } busy(false); if (mode) return; } makeMe('me'); enterGame('solo'); }
+async function startSolo(bots = null) { if (mode) return; if (bots !== null) settings.bots = { ...settings.bots, ffa: bots, army: bots }; if (onFoot(settings.mode)) { busy(true, 'Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); busy(false, 'The army men could not load. Check your connection and try again.'); return; } busy(false); if (mode) return; } makeMe('me'); enterGame('solo'); }
 // a sheet over the picture while something is being fetched; '' takes it away
 function cover(text) { toggle('cover', !!text); $('cover-text').textContent = text || ''; }
 // the friend's match is on foot: fetch the soldiers, then ask for a place
@@ -602,7 +602,7 @@ async function joinArmy() {
   me.alive = false; me.mesh.visible = false; me.respawnAt = Infinity; cover('Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); cover('The army men could not load.\nCheck your connection and try again'); setTimeout(() => { location.href = location.pathname; }, 3500); return; }
   const L = army.open(false); L.onStart = st => { army.start(me, st); cover(''); }; L.onWait = () => cover('This match is nearly over.\nYou are in the next one'); net.send('host', { t: 'Ar' });
 }
-async function startHost() { const a = settings.mode === 'army'; if (a) { busy(true, 'Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); busy(false, 'The army men could not load. Check your connection and try again.'); return; } } busy(true, 'Opening a room…'); try { const code = makeCode(); await net.host(code); makeMe(net.myId); if (a) army.open(true); enterGame('host'); showInvite(); busy(false); } catch (e) { busy(false, e.message + (/claude|usercontent/.test(location.hostname) ? ' Online play does not work in this preview, but playing against bots does.' : '')); net.close(); } }
+async function startHost() { const a = onFoot(settings.mode); if (a) { busy(true, 'Unpacking the toy box…'); try { await army.load(); } catch (e) { console.error(e); busy(false, 'The army men could not load. Check your connection and try again.'); return; } } busy(true, 'Opening a room…'); try { const code = makeCode(); await net.host(code); makeMe(net.myId); if (a) army.open(true); enterGame('host'); showInvite(); busy(false); } catch (e) { busy(false, e.message + (/claude|usercontent/.test(location.hostname) ? ' Online play does not work in this preview, but playing against bots does.' : '')); net.close(); } }
 async function startJoin(code) {
   code = cleanCode(code); if (!code || mode) return; busy(true, 'Connecting to room ' + code.toUpperCase() + '…'); net.on('progress', t => setStatus(t));
   for (let attempt = 0; attempt < 2; attempt++) {

@@ -19,7 +19,7 @@ export class HUD {
   // the front page spins in whenever the lead changes hands. If a newer edition is waiting, the old one is skipped.
   paper(p) { this.papers = [p]; }
   showPaper(p) {
-    const e = $('paper'), art = { racer: 'M4 30h70l16 4-16 4H4l-3-4zM14 28l8-16h7l4 16zM38 30l4 18h12l6-18zM66 28q4-7 10 0z', fighter: 'M4 28l78-3 13 9-13 9-78-3zM5 27l6-15h9l4 15zM34 32l6 24h16l4-24zM52 25q9-11 18 0z', bomber: 'M4 26h74q17 2 17 10T78 46H4zM2 28V10h10l5 18zM30 34l4 26h20l4-26zM30 30h36v14H30zM58 26q8-10 17 0z' }[p.type] || '';
+    const e = $('paper'), art = { flag: 'M22 62V4h4v4c16-8 26 8 46 0v28c-20 8-30-8-46 0v26z', racer: 'M4 30h70l16 4-16 4H4l-3-4zM14 28l8-16h7l4 16zM38 30l4 18h12l6-18zM66 28q4-7 10 0z', fighter: 'M4 28l78-3 13 9-13 9-78-3zM5 27l6-15h9l4 15zM34 32l6 24h16l4-24zM52 25q9-11 18 0z', bomber: 'M4 26h74q17 2 17 10T78 46H4zM2 28V10h10l5 18zM30 34l4 26h20l4-26zM30 30h36v14H30zM58 26q8-10 17 0z' }[p.type] || '';
     $('paper-head').textContent = p.head; $('paper-sub').textContent = p.sub; $('paper-art').innerHTML = `<svg viewBox="0 0 100 64" aria-hidden="true"><path d="${art}" fill="${/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#a33'}" stroke="#1d1712" stroke-width="1.6"/><path d="M50 14l-3-11 6 4 4-7 4 7 6-4-3 11z" fill="#e0a52c" stroke="#1d1712" stroke-width="1.4"/></svg>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); this.paperT = 3.4;
   }
   // who is in front, or how the waves are going
