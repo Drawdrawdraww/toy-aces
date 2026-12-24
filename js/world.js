@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=36';
-import { lodReady, lighter } from './lod.js?v=36';
+import { lit, U, dynRoom, Probes, litR } from './shaders.js?v=37';
+import { lodReady, lighter } from './lod.js?v=37';
 
-const A = 'assets/', VER = '?v=36', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const A = 'assets/', VER = '?v=37', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const loadGLB = url => gltf.loadAsync(A + url + VER);
 export const loadJSON = async url => (await fetch(A + url + VER)).json();
 const texCache = new Map(); let maxAniso = 4, texScale = 1, near = false;
@@ -110,24 +110,25 @@ export async function buildWorld(scene, renderer, Q, progress, roomy = false) {
   const surfAt = face => surfs[surf[cidx[face * 3]]];
   const nrm = (face, out) => { const a = cidx[face * 3] * 3, b = cidx[face * 3 + 1] * 3, c = cidx[face * 3 + 2] * 3; _e1.set(cp[b] - cp[a], cp[b + 1] - cp[a + 1], cp[b + 2] - cp[a + 2]); _e2.set(cp[c] - cp[a], cp[c + 1] - cp[a + 1], cp[c + 2] - cp[a + 2]); return out.crossVectors(_e1, _e2).normalize(); };
   // first thing between two points: { point, normal, surf, distance } or null
-  let toys = null; // the army men's battlefield, while it is set up: { bvh, surf }
+  let toys = null; // the army men's battlefield, while it is set up: { bvh, surf, more: what a mode adds }
+  const tray = L => { const a = toys.bvh.raycastFirst(ray, THREE.DoubleSide, 0, L), b = toys.more?.bvh.raycastFirst(ray, THREE.DoubleSide, 0, a ? a.distance : L); return b || a; };
   function hit(a, b) {
     _d.subVectors(b, a); const L = _d.length(); if (L < 1e-6) return null; ray.origin.copy(a); ray.direction.copy(_d).divideScalar(L);
-    const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, L); if (toys) { const t = toys.bvh.raycastFirst(ray, THREE.DoubleSide, 0, h ? h.distance : L); if (t) { const n = t.face.normal.clone(); if (n.dot(ray.direction) > 0) n.negate(); return { point: t.point.clone(), normal: n, surf: toys.surf, distance: t.distance }; } } if (!h) return null;
+    const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, L); if (toys) { const t = tray(h ? h.distance : L); if (t) { const n = t.face.normal.clone(); if (n.dot(ray.direction) > 0) n.negate(); return { point: t.point.clone(), normal: n, surf: toys.surf, distance: t.distance }; } } if (!h) return null;
     const n = nrm(h.faceIndex, new THREE.Vector3()); if (n.dot(ray.direction) > 0) n.negate(); return { point: h.point.clone(), normal: n, surf: surfAt(h.faceIndex), distance: h.distance };
   }
   const clear = (a, b) => !hit(a, b);
   // free distance along a direction, up to max
-  function free(p, dir, max) { ray.origin.copy(p); ray.direction.copy(dir); const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, max), m = h ? h.distance : max; if (toys) { const t = toys.bvh.raycastFirst(ray, THREE.DoubleSide, 0, m); if (t) return t.distance; } return m; }
+  function free(p, dir, max) { ray.origin.copy(p); ray.direction.copy(dir); const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, max), m = h ? h.distance : max; if (toys) { const t = tray(m); if (t) return t.distance; } return m; }
   function inside(p, r = 0) { for (const R of roomList) { const b = R.box; if (p.x > b.min.x + r && p.x < b.max.x - r && p.z > b.min.z + r && p.z < b.max.z - r && p.y > 0 && p.y < b.max.y - r) return R; } for (const d of doors) { const b = d.box; if (p.x > b.min.x - 0.01 && p.x < b.max.x + 0.01 && p.z > b.min.z - 0.01 && p.z < b.max.z + 0.01 && p.y > 0 && p.y < b.max.y) return rooms[d.a]; } return null; }
   function fanHit(p, r) { const f = fan; _d.set(p.x - f.c.x, 0, p.z - f.c.z); return p.y > f.c.y - 0.12 - r && p.y < f.c.y + 0.14 + r && _d.length() < f.r + r; }
   // is a ball at p touching anything?
-  function collide(p, r = 0.1) { if (p.y < r * 0.6) return 'wall'; sphere.center.copy(p); sphere.radius = r; if (bvh.intersectsSphere(sphere) || (toys && toys.bvh.intersectsSphere(sphere))) return 'object'; if (!inside(p)) return 'wall'; if (fanHit(p, 0)) return 'fan'; return null; }
+  function collide(p, r = 0.1) { if (p.y < r * 0.6) return 'wall'; sphere.center.copy(p); sphere.radius = r; if (bvh.intersectsSphere(sphere) || (toys && (toys.bvh.intersectsSphere(sphere) || toys.more?.bvh.intersectsSphere(sphere)))) return 'object'; if (!inside(p)) return 'wall'; if (fanHit(p, 0)) return 'fan'; return null; }
   // like collide(), but swept from the previous position, and says which way to bounce
   function contact(p, r, prev) {
     const s = prev && hit(prev, p); if (s) return { n: s.normal, point: s.point, type: 'object', surf: s.surf };
     const h = bvh.closestPointToPoint(p, _t, 0, r); if (h && h.distance < r) { const n = new THREE.Vector3().subVectors(p, h.point); const fnv = nrm(h.faceIndex, _d); if (n.lengthSq() < 1e-8) n.copy(fnv); n.normalize(); return { n, point: h.point.clone(), type: 'object', surf: surfAt(h.faceIndex) }; }
-    if (toys) { const t = toys.bvh.closestPointToPoint(p, _t, 0, r); if (t && t.distance < r) { const n = new THREE.Vector3().subVectors(p, t.point); if (n.lengthSq() < 1e-8) n.set(0, 1, 0); n.normalize(); return { n, point: t.point.clone(), type: 'object', surf: toys.surf }; } }
+    if (toys) for (const b of [toys, toys.more]) { const t = b?.bvh.closestPointToPoint(p, _t, 0, r); if (t && t.distance < r) { const n = new THREE.Vector3().subVectors(p, t.point); if (n.lengthSq() < 1e-8) n.set(0, 1, 0); n.normalize(); return { n, point: t.point.clone(), type: 'object', surf: toys.surf }; } }
     if (fanHit(p, 0)) return { n: new THREE.Vector3(p.x - fan.c.x, (p.y - fan.c.y) * 6, p.z - fan.c.z).normalize(), point: p.clone(), type: 'fan', surf: 'wood' };
     if (!inside(p)) { const R = nearestRoom(p), c = R.box.clampPoint(p, new THREE.Vector3()); return { n: R.box.getCenter(new THREE.Vector3()).sub(p).normalize(), point: c, type: 'wall', surf: 'plaster', out: true }; }
     return null;

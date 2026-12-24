@@ -1,7 +1,7 @@
 // Power-ups from the parcels: flares, mines, a shield and the shrink ray.
 // Each pilot's own device decides what hits their plane; everyone else is told and plays the same effects.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=36';
+import { lit } from './shaders.js?v=37';
 
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 export const POWERS = {
@@ -17,7 +17,7 @@ export class Powers {
   reset() { for (const m of this.mines) m.mesh.removeFromParent(); this.mines.length = 0; this.flares.length = 0; for (const p of this.G.planes.values()) { p.pw = null; p.shield = p.small = 0; } }
   // a parcel was opened: something random is inside, a little more of whatever helps a plane in trouble
   give(p, k = null) {
-    const G = this.G; if (!k) { const bag = [...KINDS, ...KINDS]; if (p.hp < p.hpMax * 0.5) bag.push('shield', 'shield'); if (p.pw) bag.push(p.pw.k); k = bag[Math.floor(Math.random() * bag.length)]; }
+    const G = this.G; if (!k) { const bag = G.army?.raid ? ['shield', 'shrink'] : [...KINDS, ...KINDS]; /* nothing chases a bomber */ if (p.hp < p.hpMax * 0.5) bag.push('shield', 'shield'); if (p.pw) bag.push(p.pw.k); k = bag[Math.floor(Math.random() * bag.length)]; }
     p.pw = { k, n: Math.min(6, POWERS[k].n + (p.pw?.k === k ? p.pw.n : 0)) }; if (p === G.me) { G.hud.center(`${POWERS[k].name}${p.pw.n > 1 ? ' ×' + p.pw.n : ''}\n${G.isTouch ? 'Tap the parcel' : 'Press G'} ${POWERS[k].tip}`, 2.4); G.sound.ui1('parcel', 0.6); }
   }
   use(p) {

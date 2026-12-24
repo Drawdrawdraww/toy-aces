@@ -22,6 +22,7 @@ Run the scripts from the working folder:
 | 6b | `python3 tools/cat.py` | the cat: body, skeleton, markings and fur directions |
 | 6c | `python3 tools/guns.py`, `python3 tools/hands.py`, `python3 tools/army.py`, then `python3 tools/army_pack.py` | the guns with their moving parts, the jointed hand, the soldier and the pieces he breaks into, all packed into `out/assets/kit.bin` (goes in `assets/army/`) |
 | 6d | `python3 tools/toybox.py` | the picture sheet for the toys on the battlefield |
+| 6e | `node tools/raid.mjs <game folder>` | what Air Raid adds: the five targets, the anti-air gun, the runway and the bombs (`raid_build.js` has the shapes and their pictures), as `assets/army/raid.bin` and `raid.webp` |
 | 7 | `python3 tools/assemble.py && node tools/pack.mjs` | compressed files in `out/assets/`, ready to copy here |
 
 ## Changing the army men's battlefield

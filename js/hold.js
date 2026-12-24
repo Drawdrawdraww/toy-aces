@@ -3,20 +3,19 @@
 // is more hole than wall, the flag moves to another. Everybody picks a kit of two guns before he goes in.
 // The host works out who is inside and who scores; friends are told, and show the same flag.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=36';
-import { GUNS } from './guns.js?v=36';
-import { $ } from './hud.js?v=36';
-import { seats, side } from './match.js?v=36';
+import { lit } from './shaders.js?v=37';
+import { $ } from './hud.js?v=37';
+import { seats, side } from './match.js?v=37';
+import { Sides, SIDES } from './sides.js?v=37';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)];
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), M = 0.096 / 1.94; // a soldier's metre
-export const GOAL = 150, SIDES = [null, { name: 'Red', hex: '#e2412f', ink: '#ff7566', plastic: [0.008, 0.95, 0.42] }, { name: 'Blue', hex: '#2f7fd6', ink: '#74b4ff', plastic: [0.600, 0.86, 0.43] }];
-const IDX = Object.fromEntries(GUNS.map((g, i) => [g.k, i])), ROCKETS = 4; // rockets in one life
+export const GOAL = 150;
 export const KITS = [
   { k: 'assault', name: 'Assault', line: 'Quick, and deadly indoors', guns: ['tommy', 'shotgun'], fast: 1.10 },
   { k: 'rifleman', name: 'Rifleman', line: 'Good at every distance', guns: ['rifle', 'revolver'] },
   { k: 'sniper', name: 'Sniper', line: 'One shot from far away', guns: ['sniper', 'pistol'] },
-  { k: 'heavy', name: 'Heavy', line: 'Four rockets, for the walls', guns: ['mg', 'bazooka'], fast: 0.97 }];
+  { k: 'heavy', name: 'Heavy', line: 'Four rockets, for the walls', guns: ['mg', 'bazooka'], fast: 0.97, rockets: 4 }];
 // the houses, as tools/field_build.js lays them out: name, middle, turn, width, depth (metres). The last number evens out the doors: how many steps further the west end has to walk than the east
 const HOUSES = [['the Keep', -4.2, 11.2, 0, 0.42, 0.32, 5], ['the Gatehouse', -5.27, 10.16, 0.12, 0.30, 0.25, -4], ['the Ruin', -3.13, 10.13, -0.18, 0.30, 0.26, 5], ['the Storehouse', -5.25, 12.18, -0.1, 0.27, 0.30, -6], ['the Barracks', -3.10, 12.22, 0.2, 0.32, 0.26, 6]];
 const EDGE = 0.040, RUG = 0.0125, cap = t => t[0].toUpperCase() + t.slice(1);
@@ -44,32 +43,17 @@ class House {
   left() { let s = 0; for (const p of this.P) if (!p.st) s += p.m; return s / this.all; }
 }
 
-export class Hold {
+export class Hold extends Sides {
+  get key() { return 'hold'; }
   constructor(A) {
-    this.A = A; this.G = A.G; const F = A.field, S = this.S = F.S; this.H = HOUSES.map((_, i) => new House(F, i)); this.site = this.H[0]; this.root = new THREE.Group(); this.root.visible = false; this.G.scene.add(this.root); this.build(S); this.mates = []; this.menu(); this.kit = clamp(this.G.store.get('kit', 1) | 0, 0, 3); this.reset();
+    super(A, KITS, 'kit'); const F = A.field, S = this.S; this.H = HOUSES.map((_, i) => new House(F, i)); this.site = this.H[0]; this.root = new THREE.Group(); this.root.visible = false; this.G.scene.add(this.root); this.build(S); this.reset();
   }
   reset() { this.v = 0; this.owner = 0; this.who = 0; this.n = [0, 0, 0]; this.score = [0, 0, 0]; this.here = 0; this.leaving = 0; this.next = null; this.used = new Set(); this.ruinT = 0; this.told = { owner: 0, near: 0, leaving: 0, who: 0 }; this.win = 0; this.open = this.picked = false; this.t = 0; this.pop = 0; this.low = 1; this.flip = Math.random() < 0.5; this.put(this.H[0], true); }
-  show(on) { this.root.visible = on; document.body.classList.toggle('hold', on); if (!on) { $('kits').classList.add('hidden'); $('flag-mark').style.display = 'none'; for (const m of this.mates) m.style.display = 'none'; } }
-
-  // ---------- who plays for whom ----------
-  // red and blue plastic, no two men quite the same
-  paint(t, i) { const [h, s, l] = SIDES[t].plastic; return '#' + _k.setHSL(h, s + ((i * 5) % 7 - 3) * 0.012, l + ((i * 37) % 9 - 4) * 0.011).getHexString(); }
-  people(extra = 0) { const h = [0, 0]; for (const m of this.A.men) if (!m.bot && !m.gone && m.team) h[m.team - 1]++; if (extra) h[extra - 1]++; return h; }
+  show(on) { this.root.visible = on; document.body.classList.toggle('hold', on); this.screen(on); if (!on) $('flag-mark').style.display = 'none'; }
   want(extra = 0) { const S = this.G.settings; return seats(S.bots.fr, S.bots.fb, this.people(extra), S.friends === 'add'); }
   sideFor() { const S = this.G.settings; return side(S.bots.fr, S.bots.fb, this.people(), S.friends === 'add', this.score); }
-  bots(t) { return this.A.men.filter(m => m.bot && !m.gone && m.team === t); }
-
-  // ---------- kits ----------
-  give(m) { if (m === this.A.me && !window.__auto) m.kit = this.kit; else if (!m.pup) m.kit = this.choose(m); m.bag = KITS[m.kit || 0].guns.map(k => ({ gi: IDX[k], ammo: GUNS[IDX[k]].mag, left: k === 'bazooka' ? ROCKETS - 1 : Infinity })); m.slot = 0; m.to = null; m.fresh = true; m.fast = KITS[m.kit || 0].fast || 1; }
-  // the gun he is bringing up now
-  arm(m) { if (m.pup) { m.gi = m.gi || 0; return; } if (m.to !== null && m.to !== undefined) { m.slot = m.to; m.to = null; } const b = m.bag[m.slot]; m.gi = b.gi; m.ammo = b.ammo; }
-  spare(m) { return m.bag ? m.bag[m.slot].left : Infinity; }
-  loaded(m) { if (m.bag) m.bag[m.slot].left--; }
-  swap(m, s) { if (!m.alive || !m.bag || s === m.slot || m.swap > 0 || m.mel > 0) return false; m.bag[m.slot].ammo = m.ammo; m.to = s; m.rel = null; m.pump = 0; m.press = 0; m.swap = m.bot ? 0.26 : 0.18; if (m === this.A.me) { this.A.aimHold = false; this.G.sound.play('cloth', { vol: 0.4 }); } return true; }
-  // before going in, or in the first moments of a life, the choice counts at once. Otherwise it is for next time
-  pickKit(i) { const A = this.A, m = A.me; if (!KITS[i]) return; this.kit = i; this.G.store.set('kit', i); this.open = false; if (m.alive) this.picked = true; this.G.sound.ui1('click', 0.5); if (m.alive && m.fresh && A.t - (m.born || 0) < 9) { this.give(m); m.swap = 0; A.equip(m); m.fresh = true; } this.cards(); }
-  // what the team is short of
-  choose(m) { const L = [3, 4, 1.5, 1.6]; for (const o of this.A.men) if (o !== m && o.team === m.team && !o.gone && o.kit !== undefined) L[o.kit] *= 0.52; if (this.site.left() > 0.8 && this.owner === 3 - m.team) L[3] *= 1.8; let r = Math.random() * L.reduce((a, b) => a + b); for (let i = 0; i < 4; i++) if ((r -= L[i]) <= 0) return i; return 1; }
+  // how much each kit is wanted
+  odds(m) { const L = [3, 4, 1.5, 1.6]; if (this.site.left() > 0.8 && this.owner === 3 - m.team) L[3] *= 1.8; return L; }
 
   // ---------- the host's arithmetic ----------
   // how long until he is back: the side that is behind returns a little sooner, the side in front a little later
@@ -139,13 +123,6 @@ export class Hold {
   }
 
   // ---------- on screen ----------
-  menu() {
-    const A = this.A, K = $('kits'), row = K.querySelector('.row'); row.textContent = ''; KITS.forEach((q, i) => { const b = document.createElement('button'), n = document.createElement('b'), l = document.createElement('small'), g = document.createElement('span'); b.type = 'button'; n.textContent = q.name; l.textContent = q.line; for (const k of q.guns) { const e = document.createElement('i'); e.style.setProperty('--g', `url(${A.badges[k].url})`); e.style.aspectRatio = A.badges[k].ar; g.append(e); } b.append(g, n, l); if (!this.G.isTouch) { const d = document.createElement('kbd'); d.textContent = i + 1; n.prepend(d); } b.onclick = e => { e.stopPropagation(); this.pickKit(i); }; row.append(b); });
-    $('swap-btn').addEventListener('pointerdown', e => { e.preventDefault(); if (A.hold) this.other(); }); $('other-gun').onpointerdown = e => { if (!A.hold) return; e.preventDefault(); e.stopPropagation(); this.other(); };
-    addEventListener('keydown', e => { if (A.hold !== this || !A.on || A.over || e.repeat || e.target.tagName === 'INPUT') return; const n = /^Digit([1-4])$/.exec(e.code); if (n) { const i = n[1] - 1; if (!A.me.alive || this.open) this.pickKit(i); else if (i < 2) this.swap(A.me, i); } else if (e.code === 'KeyB') { this.open = !this.open; this.G.sound.ui1('click', 0.4); } else if (e.code === 'KeyX') this.other(); });
-  }
-  other() { const m = this.A.me; if (m.alive && this.swap(m, 1 - (m.to ?? m.slot))) return true; return false; }
-  cards() { const L = $('kits').querySelectorAll('.row button'); L.forEach((b, i) => { b.classList.toggle('on', i === this.kit); b.setAttribute('aria-pressed', i === this.kit); }); }
   hud(dt) {
     const A = this.A, G = this.G, m = A.me, me = m.team, set = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } }, B = $('holdbar'), cam = G.camera, W = innerWidth, H = innerHeight;
     // the score, and what is going on up there
@@ -154,11 +131,7 @@ export class Hold {
     // where it is, and how far
     const K = $('flag-mark'), foot = m.alive && !A.over, inn = foot && this.site.holds(m.feet); if (!foot || inn || A.scope) K.style.display = 'none'; else {
       const p = _a.copy(this.site.c).setY(0.60 * this.S), far = Math.round(_b.copy(this.site.c).sub(m.feet).setY(0).length() / M); p.project(cam); let x = p.x, y = p.y; if (p.z > 1) { x = -x; y = -0.9; } const mx = 1 - 60 / W, my = 1 - (G.isTouch ? 84 : 96) / H, off = p.z > 1 || Math.abs(x) > mx; if (off) x = Math.sign(x || 1) * mx; y = clamp(y, -my * 0.4, my); K.style.display = ''; K.style.transform = `translate(${((x * 0.5 + 0.5) * W).toFixed(1)}px,${((0.5 - y * 0.5) * H).toFixed(1)}px)`; K.style.setProperty('--c', own ? SIDES[own].hex : '#efe6d2'); K.classList.toggle('dark', !own); K.classList.toggle('hot', w === 3); K.classList.toggle('off', off); set(K.querySelector('span'), far + ' m'); }
-    // your own side, wherever they are
-    let n = 0; if (foot && !A.scope) for (const o of A.men) { if (o === m || o.team !== me || !o.alive) continue; const p = _a.copy(o.feet).setY(o.feet.y + 0.112), d = p.distanceTo(cam.position); p.project(cam); if (p.z > 1 || Math.abs(p.x) > 1.02 || Math.abs(p.y) > 1.02) continue; const e = this.mates[n] ||= $('mates').appendChild(document.createElement('div')); n++; e.style.display = ''; e.style.transform = `translate(${((p.x * 0.5 + 0.5) * W).toFixed(1)}px,${((0.5 - p.y * 0.5) * H).toFixed(1)}px) scale(${clamp(1.15 - d * 0.10, 0.62, 1.05).toFixed(2)})`; e.style.setProperty('--c', SIDES[me].ink); set(e, d < 3.2 ? o.name : ''); } for (let i = n; i < this.mates.length; i++) this.mates[i].style.display = 'none';
-    // kits: before you go in, for the first moments, or when you ask
-    const early = m.alive && m.fresh && !this.picked && A.t < (G.isTouch ? 5.5 : 9) && A.t - (m.born || 0) < 9, up = !A.over && !document.body.classList.contains('menu-open') && (!m.alive || this.open || early), Q = $('kits'); if (Q._on !== up) { Q._on = up; Q.classList.toggle('hidden', !up); this.cards(); } if (up) set(Q.querySelector('p'), m.alive && !early ? 'Your next life' : m.alive ? 'Pick your kit' : `Pick your kit. Back in ${Math.max(0, Math.ceil(m.back - A.t))}`);
-    const o = $('other-gun'), b = m.bag?.[1 - (m.slot || 0)], g = b && GUNS[b.gi]; if (g && o._g !== g.k) { o._g = g.k; const i = o.querySelector('i'); i.style.setProperty('--g', `url(${A.badges[g.k].url})`); i.style.aspectRatio = A.badges[g.k].ar; set(o.querySelector('span'), g.name); } o.style.visibility = m.alive && g ? '' : 'hidden';
+    this.friends(foot && !A.scope); this.cardsUp();
   }
   board(mini, body, line) {
     const A = this.A, row = m => { const tr = document.createElement('tr'); for (const [v, c] of [[m.name + (m === A.me ? ' (you)' : ''), SIDES[m.team]?.ink], [m.kills], [m.deaths]]) { const td = document.createElement('td'); td.textContent = v; if (c) td.style.color = c; tr.append(td); } return tr; }, L = A.men.filter(m => !m.gone).sort((a, b) => a.team - b.team || b.kills - a.kills || a.deaths - b.deaths); mini.textContent = ''; body.textContent = ''; for (const m of L) body.append(row(m));

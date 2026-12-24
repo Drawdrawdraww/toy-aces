@@ -1,7 +1,7 @@
 // The mixer: positions every sound in 3D, muffles what is behind walls, echoes to suit the room,
 // and layers the engine, the wind and the house itself.
 import * as THREE from 'three';
-import { buildBank } from './soundbank.js?v=36';
+import { buildBank } from './soundbank.js?v=37';
 
 const MAT = { ceramic: 'ceramic', glass: 'glass', metal: 'metal', wood: 'wood', paper: 'paper', wax: 'wax', rubber: 'rubber', ball: 'ball', balloon: 'balloon', stone: 'ceramic' };
 const HIT = { plaster: 'plaster', wood: 'wood', stone: 'stone', metal: 'metal', cloth: 'cloth', leaf: 'cloth', paper: 'paper', glass: 'glass' };
@@ -36,6 +36,8 @@ export class Sound {
     at('fire', [7.5, 0.3, 0.9], 0.9, { ref: 0.9 }); this.trainL = this.loopAt('train', new THREE.Vector3(), 0.35, this.amb, { ref: 0.6 });
     this.radios = (this.props?.radios || []).map(it => ({ it, l: this.loopAt('swing', it.c.clone(), 0, this.amb, { ref: 0.55, radio: true }) }));
   }
+  // another wireless somewhere: { c: where, dead: whether it has stopped }
+  addRadio(it) { if (!this.radios) { (this.props.radios ||= []).push(it); return; } if (this.ctx) this.radios.push({ it, l: this.loopAt('swing', it.c.clone(), 0, this.amb, { ref: 0.55, radio: true }) }); }
   loopAt(n, pos, vol, to, { ref = 0.6, radio = false } = {}) {
     const c = this.ctx, s = c.createBufferSource(); s.buffer = this.buf[n][0]; s.loop = true; const g = c.createGain(), f = c.createBiquadFilter(), p = this.panner(pos, ref); f.type = 'lowpass'; f.frequency.value = 18000; g.gain.value = vol;
     if (radio) { const h = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 420; const b = c.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = 1500; b.gain.value = 7; b.Q.value = 0.8; f.frequency.value = 3400; s.connect(h); h.connect(b); b.connect(f); } else s.connect(f);

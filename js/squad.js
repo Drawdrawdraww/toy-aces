@@ -2,8 +2,9 @@
 // soldier and judges his own shots, so what you see in your sights is what you hit. Thirty times a second everybody says where they are
 // and what happened; the others show it a blink later, smoothly and in the right order.
 import * as THREE from 'three';
-import { GUNS } from './guns.js?v=36';
-import { MOST } from './match.js?v=36';
+import { GUNS } from './guns.js?v=37';
+import { MOST } from './match.js?v=37';
+import { FLAK } from './raid.js?v=37';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = new V3(0, 1, 0), RATE = 1 / 30, PLACES = MOST;
 const BONES = ['chest', 'head', 'spine', 'pelvis', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR', 'ftL', 'ftR', 'haL', 'haR'], F = { alive: 1, ground: 2, crouch: 4, dash: 8, inv: 16, flow: 32, ready: 64, slide: 128, plane: 256 };
 const clock = () => performance.now() / 1000, I = (v, k) => Math.round(v * k), turn = d => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2, num = a => Array.isArray(a) && a.every(v => typeof v !== 'number' || Number.isFinite(v));
@@ -32,7 +33,7 @@ export class Squad {
   state(m) { const f = (m.alive ? F.alive : 0) | (m.ground ? F.ground : 0) | (m.crouch > 0.5 ? F.crouch : 0) | (m.dash || (m === this.A.me && this.A.sprint) ? F.dash : 0) | (m.inv > 0 ? F.inv : 0) | (m.flow > 0 ? F.flow : 0) | (m.pup ? (m.rdy ? F.ready : 0) : !m.bot || m.ai?.tgt || m.rel || this.A.t - (m.loud ?? -9) < 1.6 ? F.ready : 0) | ((m === this.A.me ? this.A.slideT > 0 : m.slide) ? F.slide : 0) | (m.plane ? F.plane : 0); return [f, ...put(m.feet, 1e4), I(m.yaw % (Math.PI * 2) + (m.ry || 0), 1e3), I(m.pitch + (m.rp || 0), 1e3), I(clamp(m.hp, 0, 100), 1), I(m.lean || 0, 100), I(m.pup ? m.rlp || 0 : this.A.rl(m), 100), I(m.mel || 0, 100), I(m.burn || 0, 100), m.gi, m.lf || 0]; }
   tick(dt) {
     const A = this.A, net = this.G.net; for (const s of this.streams.values()) s.run(); if ((this.T -= dt) > 0) return; this.T = Math.max(0, this.T + RATE); const now = clock();
-    if (this.host) { for (const p of this.fresh) this.say('k', p.i, ...put(p.p, 1e4), ...[p.q.x, p.q.y, p.q.z, p.q.w].map(v => I(v, 1e4)), ...put(p.v, 1e3), ...put(p.w, 1e2), I(p.char, 100)); this.fresh.clear(); if (this.dirty) { this.dirty = false; this.say('b', A.men.map(m => [m.step, m.kills, m.deaths, m.run, m.best, m.place, m.plane ? m.plane.id : 0, Math.round(m.flagT || 0)]), A.need); } }
+    if (this.host) { for (const p of this.fresh) this.say('k', p.i, ...put(p.p, 1e4), ...[p.q.x, p.q.y, p.q.z, p.q.w].map(v => I(v, 1e4)), ...put(p.v, 1e3), ...put(p.w, 1e2), I(p.char, 100)); this.fresh.clear(); if (this.dirty) { this.dirty = false; this.say('b', A.men.map(m => [m.step, m.kills, m.deaths, m.run, m.best, m.place, m.plane ? m.plane.id : 0, Math.round(m.flagT || 0), m.tg || 0, m.downs || 0, Math.round(m.dmg || 0)]), A.need); } }
     for (const [m, b] of this.burns) this.say('h', this.idx(m), I(b.d, 10), 1, 1, 0, 13, ...put(b.dir, 1e3), 0, 500, 0, 4, 0, 0, 0, 0, 0, I(b.h, 100)); this.burns.clear();
     const e = this.E.map(x => { x[1] = I(x[1] - now, 1e3); return x; }); this.E = []; const T = +now.toFixed(4);
     if (this.host) { if (net.conns.size) net.broadcast({ t: 'As', T, n: +this.G.now.toFixed(3), h: A.hold ? A.hold.pack() : 0, m: A.men.map(m => this.state(m)), e }); } else net.send('host', { t: 'Am', T, s: this.state(A.me), e });
@@ -49,7 +50,7 @@ export class Squad {
   }
 
   // ---------- saying what happened ----------
-  fired(m, g, eye, aim, sp, seed) { this.say('f', this.idx(m), GUNS.indexOf(g), ...put(eye, 1e4), ...put(aim, 1e5), I(sp, 1e5), seed); }
+  fired(m, g, eye, aim, sp, seed) { this.say('f', this.idx(m), g.flak ? 99 : GUNS.indexOf(g), ...put(eye, 1e4), ...put(aim, 1e5), I(sp, 1e5), seed); }
   how(m, how) { const g = how.g ? GUNS.findIndex(q => q.k === how.g.k) : -1, kind = how.bash ? (how.bash > 1 ? 3 : 2) : how.fire ? 4 : how.crush ? 5 : how.boom ? 1 : 0; return [how.zone ?? 1, Math.min(40, how.n || 1), Math.max(0, BONES.indexOf(how.bone)), g, ...put(how.dir, 1e3), ...put(_v.copy(how.at || m.pos).sub(m.feet).clampLength(0, 0.4), 1e4), kind, I(how.push ?? -1, 100), I(how.boom || 0, 100), ...put(how.from ? _v.copy(how.from).sub(m.feet) : _v.set(0, 0, 0), 1e4)]; }
   unhow(m, a, i) { const kind = a[i + 10], g = GUNS[a[i + 3]] || null, bash = kind === 2 ? 1 : kind === 3 ? 2 : 0; return { zone: clamp(a[i] | 0, 0, 2), n: clamp(a[i + 1] | 0, 1, 40), bone: BONES[a[i + 2]] || 'chest', g: bash ? { k: 'bash', dmg: 62, rec: { shake: 0.4 } } : g, dir: vec(a, i + 4, 1e3).normalize(), at: vec(a, i + 7, 1e4).add(m.feet), bash: bash || undefined, fire: kind === 4 ? 1 : undefined, crush: kind === 5 ? 1 : undefined, push: a[i + 11] < 0 ? undefined : clamp(a[i + 11] / 100, 0, 2), boom: a[i + 12] > 0 ? a[i + 12] / 100 : undefined, from: a[i + 12] > 0 ? vec(a, i + 13, 1e4).add(m.feet) : undefined }; }
   // a friend hit somebody (told to the host)
@@ -64,7 +65,7 @@ export class Squad {
   pool(p) { this.say('l', this.who(p.o), ...put(p.p, 1e4), I(p.r, 1e4), I(p.t, 10)); }
   seat(m) { this.say('n', this.idx(m), m.id, m.name, m.color, m.bot ? 1 : 0, m.step, m.kills, m.deaths, m.team || 0); }
   // everything a newcomer needs, or everybody at the start of a match
-  whole(go) { const A = this.A, L = A.field.forts; return { t: 'Ag', go: go ? 1 : 0, lv: A.level, over: A.over ? 1 : 0, at: +A.t.toFixed(2), need: A.need, hold: A.hold ? A.hold.pack() : 0, men: A.men.map(m => [m.id, m.name, m.color, m.bot ? 1 : 0, m.step, m.kills, m.deaths, m.run, m.best, m.place, m.plane ? m.plane.id : 0, m.alive ? 1 : 0, ...put(m.feet, 1e4), I(m.yaw, 1e3), I(m.hp, 1), m.lf || 0, m.gone ? 1 : 0, m.team || 0, Math.round(m.flagT || 0)]), pl: A.places.map(m => this.idx(m)), forts: go ? [] : L.P.filter(p => p.st).map(p => [p.i, ...put(p.p, 1e4), I(p.q.x, 1e4), I(p.q.y, 1e4), I(p.q.z, 1e4), I(p.q.w, 1e4), I(p.char, 100)]) }; }
+  whole(go) { const A = this.A, L = A.field.forts; return { t: 'Ag', go: go ? 1 : 0, lv: A.level, over: A.over ? 1 : 0, at: +A.t.toFixed(2), need: A.need, hold: A.hold ? A.hold.pack() : 0, game: A.hold ? A.hold.key : '', men: A.men.map(m => [m.id, m.name, m.color, m.bot ? 1 : 0, m.step, m.kills, m.deaths, m.run, m.best, m.place, m.plane ? m.plane.id : 0, m.alive ? 1 : 0, ...put(m.feet, 1e4), I(m.yaw, 1e3), I(m.hp, 1), m.lf || 0, m.gone ? 1 : 0, m.team || 0, Math.round(m.flagT || 0)]), pl: A.places.map(m => this.idx(m)), forts: go ? [] : L.P.filter(p => p.st).map(p => [p.i, ...put(p.p, 1e4), I(p.q.x, 1e4), I(p.q.y, 1e4), I(p.q.z, 1e4), I(p.q.w, 1e4), I(p.char, 100)]) }; }
   begun() { if (!this.host) return; this.E = []; this.fresh.clear(); this.burns.clear(); for (const s of this.streams.values()) s.Q = []; this.dirty = true; const w = this.whole(true); for (const id of this.guests.keys()) this.G.net.send(id, w); }
 
   // ---------- hearing it ----------
@@ -82,16 +83,19 @@ export class Squad {
   told(m, e) {
     const A = this.A, G = this.G; if (A.over) return; if (e[0] === 'f') { if (!m.alive) return; this.shoot(m, e, 3); }
     else if (e[0] === 'h') { const v = A.men[e[2]], d = clamp(e[3] / 10, 0, 400); if (!v || v === m && !(e[14] === 1)) return; const how = this.unhow(v, e, 4); if (how.fire) { if (v.alive && !(v.inv > 0) && !v.plane) A.blaze.touch(v, m.id, d, how.dir, clamp(e[20] / 100, 0, 1)); return; } if (v.inv > 0) return; how.all = how.boom || how.n < 2 ? null : Array.from({ length: Math.min(6, how.n) }, () => [how.at.clone().add(_v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.016)), how.bone]); A.hurt(v, d, m.id, how); }
+    else if (e[0] === 't') { const R = A.raid, t = R?.T[e[2]]; if (t && !t.dead && R.phase === 'raid') R.hurt(t, clamp(e[3] / 10, 0, 6), m); }
+    else if (e[0] === 'm') { const R = A.raid, p = R?.P[(e[3] | 0) - 1]; if (!R) return; if (p) R.man(m, p); else R.leave(m); }
     else if (e[0] === 'l') { const p = { p: vec(e, 3, 1e4), r: clamp(e[6] / 1e4, 0.005, 0.05), t: clamp(e[7] / 10, 0, 5), o: m.id }; A.blaze.pools.push(p); this.pool(p); }
   }
-  shoot(m, e, i) { const g = GUNS[e[i]]; if (!g || g.fire) return; const eye = vec(e, i + 1, 1e4), aim = vec(e, i + 4, 1e5); if (aim.lengthSq() < 0.5) return; aim.normalize(); const sp = clamp(e[i + 7] / 1e5, 0, 0.4), seed = Math.max(1, Math.abs(e[i + 8] | 0)); if (GUNS[m.gi] !== g) { m.gi = e[i]; m.troop.hold(g.k); } if (this.host) this.fired(m, g, eye, aim, sp, seed); m.quiet = 0; m.shotN = (m.shotN || 0) + 1; m.loud = this.A.t; if (g.pump) m.pump = 1; this.A.loose(m, g, eye, aim, sp, seed); }
+  shoot(m, e, i) { const g = e[i] === 99 ? FLAK : GUNS[e[i]]; if (!g || g.fire || (g.flak && !(this.A.raid && m.post >= 0))) return; const eye = vec(e, i + 1, 1e4), aim = vec(e, i + 4, 1e5); if (aim.lengthSq() < 0.5) return; aim.normalize(); const sp = clamp(e[i + 7] / 1e5, 0, 0.4), seed = Math.max(1, Math.abs(e[i + 8] | 0)); if (g.flak) { if (this.host) this.fired(m, g, eye, aim, sp, seed); this.A.raid.shell(m, eye, aim, sp, seed); return; } if (GUNS[m.gi] !== g) { m.gi = e[i]; m.troop.hold(g.k); } if (this.host) this.fired(m, g, eye, aim, sp, seed); m.quiet = 0; m.shotN = (m.shotN || 0) + 1; m.loud = this.A.t; if (g.pump) m.pump = 1; this.A.loose(m, g, eye, aim, sp, seed); }
   // a friend: what the host says happened
   learn(e) {
     const A = this.A, G = this.G, k = e[0], m = A.men[e[2]]; if (k === 'f') { if (m && m !== A.me && m.alive && m.troop) this.shoot(m, e, 3); return; }
     if (k === 'k') { A.field.forts.told(e[2], vec(e, 3, 1e4), new Q4(e[6], e[7], e[8], e[9]).normalize(), vec(e, 10, 1e3), vec(e, 13, 1e2), e[16] / 100); return; } if (k === 'z') { A.field.forts.lay(e[2], vec(e, 3, 1e4), new Q4(e[6], e[7], e[8], e[9]).normalize()); return; }
     if (k === 'l') { if (A.men[e[2]] !== A.me) A.blaze.pools.push({ p: vec(e, 3, 1e4), r: e[6] / 1e4, t: e[7] / 10, o: this.back(e[2]) }); return; }
+    if (k === 'R') { if (A.raid) A.raid.turn(e[2] | 0, e[3] === 2 ? 2 : 1); return; } if (k === 'T') { const R = A.raid, t = R?.T[e[2]]; if (t && !t.dead) { t.hp = 0; R.down(t, A.men[e[3]] || null); } return; }
     if (k === 'x') { if (A.hold) A.hold.win = e[2] === 2 ? 2 : 1; A.end(); return; }
-    if (k === 'b') { const L = e[2]; if (e[3]) A.need = clamp(e[3] | 0, 1, 3); let mine = false; L.forEach((r, i) => { const q = A.men[i]; if (!q) return; const was = q.step; q.step = r[0]; q.kills = r[1]; q.deaths = r[2]; q.run = r[3]; q.best = r[4]; q.flagT = r[7] | 0; if (r[6]) q.pid = r[6]; if (q === A.me && was !== q.step) { mine = true; if (q.alive && q.step < GUNS.length) q.swap = q.step > was ? 0.27 : 0.4; if (q.step === GUNS.length - 1 && was < q.step) G.hud.medal('Last gun'); } else if (q.step === GUNS.length - 1 && was < q.step) G.hud.feed(`${q.name} is on the last gun`, q.color); }); void mine; A.checkLead(); A.board(); return; }
+    if (k === 'b') { const L = e[2]; if (e[3]) A.need = clamp(e[3] | 0, 1, 3); let mine = false; L.forEach((r, i) => { const q = A.men[i]; if (!q) return; const was = q.step; q.step = r[0]; q.kills = r[1]; q.deaths = r[2]; q.run = r[3]; q.best = r[4]; q.flagT = r[7] | 0; q.tg = r[8] | 0; q.downs = r[9] | 0; q.dmg = r[10] | 0; if (r[6]) q.pid = r[6]; if (q === A.me && was !== q.step) { mine = true; if (q.alive && q.step < GUNS.length) q.swap = q.step > was ? 0.27 : 0.4; if (q.step === GUNS.length - 1 && was < q.step) G.hud.medal('Last gun'); } else if (q.step === GUNS.length - 1 && was < q.step) G.hud.feed(`${q.name} is on the last gun`, q.color); }); void mine; A.checkLead(); A.board(); return; }
     if (k === 'n') { this.settle(+e[2], String(e[3]), String(e[4]).slice(0, 14), String(e[5]), !!e[6], e[7] | 0, e[8] | 0, e[9] | 0, clamp(e[10] | 0, 0, 2)); return; }
     if (!m) return; if (k === 'g') { A.bench(m); A.board(); return; }
     if (k === 'h') { const by = this.back(e[3]); if (!m.alive) return; A.hurt(m, clamp(e[4] / 10, 0, 400), by, { ...this.unhow(m, e, 6), net: 1, hp: e[5] }); if (by === 'cat' && m === A.me) { G.sound.play('thwack', { pos: m.pos, vol: 1.2, ref: 0.8 }); A.shake = 1.2; } }

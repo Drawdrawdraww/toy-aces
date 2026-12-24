@@ -24,6 +24,7 @@ Open the link above, then:
 - **Survival:** waves of raiders that keep growing, with a boss plane every fifth wave. You share 3 spare planes, plus one for each extra friend. Every third wave and every boss gives one back. Your best run is kept on your device.
 - **Army men (against bots or with friends):** see below.
 - **Hold the Fort (against bots or with friends):** red army men against blue, see below.
+- **Air Raid (against bots or with friends):** planes against army men, see below.
 - **How many bots:** from none to 11, twelve players in all. When friends join, they take the bots' places or come on top; the host chooses. With no bots and no friends you have the house to yourself.
 - **Bots:** Easy, Normal or Ace. Aces lead their shots, dodge rockets and use power-ups well.
 - **Results:** kills, deaths, best run and things smashed, plus a few awards. Online, the next match starts by itself after 25 seconds.
@@ -65,6 +66,18 @@ Red against blue, on foot, on the same playroom floor.
 - You can't hurt your own side. Their names float above them, and the flag's own sign shows where it is and how far.
 - You choose how many bots are with you and how many against you. Friends take their places or come on top, as in the other matches.
 - **Keyboard and mouse:** 1 and 2, X or the wheel change guns, B opens the kits. **Phone:** the Swap button changes guns.
+
+## Air Raid
+
+One side flies, the other defends the toy town. Then they change places, and the better raid wins.
+
+- The planes have three minutes to blow up five targets that stand on paper plates round the town: the wireless, the water tower, the ammunition, the fuel dump and the radar. The side that destroys more wins. If both get all five, the faster one does; otherwise a tie goes to the side that did more damage.
+- Planes line up on the runway along the top of the toy shelf. A racer carries 2 bombs, a fighter 3, a bomber 5. The ring on the floor shows where a bomb would land now, and how far it might stray: from low down it is sure, from high up it is a gamble. Three good hits finish a target.
+- Out of bombs, or full of holes? Fly low along the runway, in either direction. Each half second loads a bomb and patches the plane, and touching down does no harm.
+- There are about two soldiers to each plane. Four anti-air guns stand in rings of sandbags. Get behind one and aim at the small ring that runs ahead of the plane. The shells burst when they come close. Fire too long and the gun gets too hot; a bomb on it puts it out of action for a while.
+- Soldiers pick a kit: **Machine gunner**, **Rifleman**, **Sharpshooter** or **Rocketeer**, whose rockets burst near a plane.
+- You choose how many planes and how many soldiers there are, people included: bots fill the places nobody takes. Set both to 0 to raid the empty town on your own.
+- **Keyboard and mouse:** Shift drops a bomb. On foot, F gets you on and off a gun. **Phone:** the Bomb button, and a Man gun button that appears next to a gun.
 
 ## Planes
 
@@ -144,6 +157,9 @@ If the frame rate drops, the game lowers its resolution first, then turns off th
 - `js/powers.js`: flares, mines, shield and shrink ray
 - `js/cat.js`: Marmalade: her body, poses, fur, and how she finds her way
 - `js/army.js`: army men: moving, shooting, damage, bots, the climb to a plane
+- `js/sides.js`: red against blue: teams, kits and the part of the screen that goes with them
+- `js/hold.js`: Hold the Fort
+- `js/raid.js`, `js/raidkit.js`: Air Raid: the rules, bombs, anti-air guns and bots; and the targets, guns and runway themselves
 - `js/guns.js`: the sixteen guns: damage, recoil, how they are held, drawn and reloaded
 - `js/fire.js`: the flamethrower's stream, fires on the floor, burning and melting
 - `js/goo.js`: molten plastic: spray, splashes, runs and pools
