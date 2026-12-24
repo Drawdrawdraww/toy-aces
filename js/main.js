@@ -1,23 +1,23 @@
 // Toy Aces: game loop, controls, camera, combat, bots and multiplayer glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=39';
-import { Renderer } from './render.js?v=39';
-import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=39';
-import { FX } from './fx.js?v=39';
-import { Props } from './props.js?v=39';
-import { Nav } from './nav.js?v=39';
-import { HUD, $ } from './hud.js?v=39';
-import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=39';
-import { Cockpit, loadCockpitKit } from './cockpit.js?v=39';
-import { Net, makeCode, cleanCode } from './net.js?v=39';
-import { Sound } from './sound.js?v=39';
-import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=39'; import { Army } from './army.js?v=39'; import { Pace } from './pace.js?v=39';
-import { Powers, POWERS, parcelMesh } from './powers.js?v=39';
-import { Replay } from './replay.js?v=39';
-import { Cat, loadCat } from './cat.js?v=39';
-import { LOAD } from './raid.js?v=39';
-import { MISSIONS } from './op.js?v=39';
-import { lit } from './shaders.js?v=39';
+import { buildWorld } from './world.js?v=40';
+import { Renderer } from './render.js?v=40';
+import { Plane, COLORS, TYPES, K, SPEED, loadPlaneKit, makePlaneMesh } from './plane.js?v=40';
+import { FX } from './fx.js?v=40';
+import { Props } from './props.js?v=40';
+import { Nav } from './nav.js?v=40';
+import { HUD, $ } from './hud.js?v=40';
+import { Touch, canFullscreen, isFullscreen, goFullscreen, leaveFullscreen, stayFullscreen } from './touch.js?v=40';
+import { Cockpit, loadCockpitKit } from './cockpit.js?v=40';
+import { Net, makeCode, cleanCode } from './net.js?v=40';
+import { Sound } from './sound.js?v=40';
+import { Match, MODES, LEVELS, BOTMAX, botsFrom, levelAt } from './match.js?v=40'; import { Army } from './army.js?v=40'; import { Pace } from './pace.js?v=40';
+import { Powers, POWERS, parcelMesh } from './powers.js?v=40';
+import { Replay } from './replay.js?v=40';
+import { Cat, loadCat } from './cat.js?v=40';
+import { LOAD } from './raid.js?v=40';
+import { MISSIONS } from './op.js?v=40';
+import { lit } from './shaders.js?v=40';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 // a phone or tablet: touch is the main input and there's no mouse or trackpad
@@ -48,7 +48,7 @@ const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE
 const sound = new Sound(); sound.enabled = settings.sound; sound.music = settings.music; sound.hrtf = !isTouch; const net = new Net(), hud = new HUD();
 const addDyn = m => R.addDyn(m); let world, fx, props, nav, cockpit = null, cat = null, catKit = null;
 try {
-  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=39'), fetch('assets/house/floor.json?v=39').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
+  const [w] = await Promise.all([buildWorld(scene, R.r, Q, v => bar(v * 0.72), roomy()), loadPlaneKit(Q), loadCockpitKit(), Promise.all([loadCat('assets/cat.bin?v=40'), fetch('assets/house/floor.json?v=40').then(r => r.json())]).then(k => { catKit = k; }).catch(e => console.warn('The cat is out:', e))]); world = w; msg('Setting out the good china'); bar(0.75); await breathe();
   fx = new FX(scene, Q); await fx.load(); props = new Props(world, fx, sound, Q, addDyn); await props.load(); R.onSee = () => { props.cull(camera.position); for (const p of planes.values()) p.detail(camera.position); }; bar(0.82); msg('Letting the sun in'); await breathe();
   R.setup(world, scene); R.overlayEnv = e => { overlay.environment = e; overlay.environmentIntensity = 0.9; }; R.envs(); bar(0.9); msg('Warming up the engines'); await breathe();
   nav = new Nav(world); sound.setWorld(world); sound.props = props; await sound.prepare(breathe); bar(1);
@@ -605,7 +605,7 @@ function makeMe(id) { me = addPlane(id, settings.name, settings.color, { type: s
 async function testConnection() {
   const b = $('btn-net'), rows = $('net-rows'); b.disabled = true; b.textContent = 'Testing…'; rows.textContent = ''; $('net-verdict').textContent = ''; toggle('net-report', true);
   const row = (name, state, text) => { let dt = [...rows.children].find(x => x.tagName === 'DT' && x.textContent === name); if (!dt) { dt = document.createElement('dt'); dt.textContent = name; rows.append(dt, document.createElement('dd')); } dt.className = state; dt.nextSibling.textContent = text; };
-  try { const { checkConnection } = await import('./netcheck.js?v=39'); $('net-verdict').textContent = await checkConnection(row); } catch (e) { console.error(e); $('net-verdict').textContent = 'The test could not run. Check your internet and try again.'; }
+  try { const { checkConnection } = await import('./netcheck.js?v=40'); $('net-verdict').textContent = await checkConnection(row); } catch (e) { console.error(e); $('net-verdict').textContent = 'The test could not run. Check your internet and try again.'; }
   b.disabled = false; b.textContent = 'Test again';
 }
 function busy(b, text) { for (const id of ['btn-host', 'btn-solo', 'btn-join', 'btn-join-code']) $(id).disabled = b; setStatus(text || ''); $('status').classList.toggle('busy', b); }

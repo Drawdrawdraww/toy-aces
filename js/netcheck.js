@@ -1,7 +1,7 @@
 // "Test my connection" in the menu: is the matchmaking server up, can this
 // network connect directly, and does the relay let us in? Nothing is sent
 // anywhere except the few packets that find these things out.
-import { loadPeerJS, peerOptions, findRelays, FINDERS } from './net.js?v=39';
+import { loadPeerJS, peerOptions, findRelays, FINDERS } from './net.js?v=40';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function matchmaking() {

@@ -3,12 +3,12 @@
 // soldiers she keeps in her basket by the fire and bring them home. Whoever she catches ends up in the basket until a friend unties him.
 // The host's computer runs the cat, the prisoners and the rules (prowl.js); everybody moves his own soldier, and the driver drives.
 import * as THREE from 'three';
-import { GUNS } from './guns.js?v=39';
-import { $ } from './hud.js?v=39';
-import { Sides, SIDES } from './sides.js?v=39';
-import { OpKit, Truck, Basket, House, Gate, Den, HQ, GATES, TOPV, turn } from './opkit.js?v=39';
-import { Prowl, WITS, MOOD } from './prowl.js?v=39';
-import { Cat } from './cat.js?v=39';
+import { GUNS } from './guns.js?v=40';
+import { $ } from './hud.js?v=40';
+import { Sides, SIDES } from './sides.js?v=40';
+import { OpKit, Truck, Basket, House, Gate, Den, HQ, GATES, TOPV, turn } from './opkit.js?v=40';
+import { Prowl, WITS, MOOD } from './prowl.js?v=40';
+import { Cat } from './cat.js?v=40';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0), I = (v, k) => Math.round(v * k);
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _q = new THREE.Quaternion(), M = 0.096 / 1.94, write = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } }, PISTOL = GUNS.findIndex(g => g.k === 'pistol');
