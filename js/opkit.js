@@ -11,7 +11,8 @@ export const turn = d => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2;
 export const HQ = { x: 0.60, z: 7.85, door: 7.9795, r: 0.42 };
 export const SEATS = [[-0.0148, 0.0215, -0.0065], [0.0148, 0.0215, -0.0065], [-0.0205, 0.0287, 0.0330], [0.0205, 0.0287, 0.0330], [-0.0205, 0.0287, 0.0760], [0.0205, 0.0287, 0.0760]]; // the driver, his mate, and four in the back
 export const GATES = [{ x: -6.15, z: 8.232 }, { x: -1.75, z: 8.232 }]; // the cardboard in the two doors to the hall. Only the first gives way
-const GW = 0.70, TOPV = 1.16, WHEELS = [[-1, -0.066], [1, -0.066], [-1, 0.064], [1, 0.064]];
+export const TOPV = 1.22, BOOST = 1.78; // metres a second, and with the spring let go
+const GW = 0.70, WHEELS = [[-1, -0.066], [1, -0.066], [-1, 0.064], [1, 0.064]];
 
 export class OpKit extends RaidKit {
   static async load(G) { return new OpKit(G, ...await RaidKit.fetch('op'), []); }
@@ -24,22 +25,25 @@ export class Truck {
   constructor(kit) {
     const S = this.S = kit.S, G = this.G = kit.G; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); G.scene.add(this.root); this.P = {}; for (const k of ['truck', 'swheel']) { const m = this.P[k] = kit.mesh(k); this.body.add(m); }
     this.lens = kit.lamp('lens', '#ffd9a0', 0); this.body.add(this.lens); this.wheels = WHEELS.map(([x, z]) => { const hub = new THREE.Group(), m = kit.mesh('wheel'); m.position.set(0, 0, 0); if (x < 0) m.rotation.y = Math.PI; const spin = new THREE.Group(); spin.add(m); hub.add(spin); hub.position.set(x * 0.0372 * S, 0.0165 * S, z * S); hub.userData.spin = spin; this.root.add(hub); return hub; });
-    this.key = new THREE.Group(); const k = kit.mesh('key'); k.position.set(0, 0, 0); this.key.add(k); this.key.position.set(0.010 * S, 0.0330 * S, 0.1078 * S); this.body.add(this.key);
+    this.key = new THREE.Group(); const k = kit.mesh('key'); k.position.set(0, 0, 0); this.key.add(k); this.key.position.set(0.010 * S, 0.0330 * S, 0.1078 * S); this.body.add(this.key); this.beam = new THREE.Mesh(new THREE.PlaneGeometry(0.40 * S, 0.60 * S).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: Truck.cone(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); this.beam.position.set(0, 0.0016 * S, -0.36 * S); this.beam.renderOrder = 3; this.root.add(this.beam);
     this.pos = new V3(); this.vel = new V3(); this.prey = { id: 'truck', pos: new V3(), vel: this.vel, alive: true, army: 1, truck: 1, hitR: 0.10, inv: 0 }; this.reset(0, 0, 0, true);
   }
-  reset(x, z, yaw, whole) { this.pos.set(x * this.S, 0, z * this.S); this.yaw = yaw; this.v = 0; this.steer = 0; this.vel.set(0, 0, 0); this.pitch = this.roll = this.sway = this.nod = 0; this.seat = [-1, -1, -1, -1, -1, -1]; this.wound = whole ? 1 : 0; this.has = { key: whole, wheel: whole, swheel: whole }; this.hits = 0; this.net = null; this.turned = 0; this.keyA = 0; this.shut = 0; this.t = 0; this.place(0); }
+  // what the two headlamps throw on the floor
+  static cone() { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); for (const s of [-1, 1]) { const g = x.createRadialGradient(64 + s * 16, 176, 4, 64 + s * 24, 112, 92); g.addColorStop(0, 'rgba(255,222,160,.62)'); g.addColorStop(0.45, 'rgba(255,206,130,.24)'); g.addColorStop(1, 'rgba(255,190,110,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 256); } const m = x.createLinearGradient(0, 0, 0, 256); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(0.45, 'rgba(0,0,0,.75)'); m.addColorStop(0.80, 'rgba(0,0,0,.9)'); m.addColorStop(1, 'rgba(0,0,0,0)'); x.globalCompositeOperation = 'destination-in'; x.fillStyle = m; x.fillRect(0, 0, 128, 256); const w = x.createLinearGradient(0, 0, 128, 0); w.addColorStop(0, 'rgba(0,0,0,0)'); w.addColorStop(0.30, 'rgba(0,0,0,1)'); w.addColorStop(0.70, 'rgba(0,0,0,1)'); w.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = w; x.fillRect(0, 0, 128, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+  reset(x, z, yaw, whole) { this.going = !!whole; this.fast = 0; this.pos.set(x * this.S, 0, z * this.S); this.yaw = yaw; this.v = 0; this.steer = 0; this.vel.set(0, 0, 0); this.pitch = this.roll = this.sway = this.nod = 0; this.seat = [-1, -1, -1, -1, -1, -1]; this.wound = whole ? 1 : 0; this.has = { key: whole, wheel: whole, swheel: whole }; this.hits = 0; this.net = null; this.turned = 0; this.keyA = 0; this.shut = 0; this.t = 0; this.place(0); }
   get ready() { return this.has.key && this.has.wheel && this.has.swheel; }
-  get runs() { return this.ready && this.wound >= 1; }
+  // wound: how much is left in the spring. It has to be wound right up once; after that it goes until the spring has run down
+  get runs() { return this.ready && this.going; }
   // a point of the truck, in the world
   at(x, y, z, o) { return o.set(x, y, z).multiplyScalar(this.S).applyQuaternion(this.root.quaternion).add(this.root.position); }
   seatAt(i, o) { const s = SEATS[i]; return this.at(s[0], s[1], s[2], o); }
   gap(p) { this.local(p, _d); return Math.hypot(Math.max(0, Math.abs(_d.x) - 0.045 * this.S), Math.max(0, Math.abs(_d.z) - 0.108 * this.S)); }
   local(p, o) { const x = p.x - this.pos.x, z = p.z - this.pos.z, c = Math.cos(this.yaw), s = Math.sin(this.yaw); return o.set(x * c - z * s, p.y - this.pos.y, x * s + z * c); }
   // drive it: throttle -1..1, wheel -1 (left)..1. F: what there is to bump into. on: what to tell the rest of the game
-  sim(dt, thr, str, F, on = {}) {
-    const S = this.S, max = TOPV * S; let a = 0; if (thr > 0.05) a = this.v < 0 ? 4.6 : 1.75 * thr * (1 - this.v / max * 0.86); else if (thr < -0.05) a = this.v > 0.02 ? -4.6 : 1.4 * thr * (1 + this.v / (max * 0.42)); else a = -Math.sign(this.v) * Math.min(1.15, Math.abs(this.v) / Math.max(dt, 1e-3)); this.v = clamp(this.v + a * S * 0.62 * dt, -max * 0.42, max); if (Math.abs(this.v) < 0.004 && Math.abs(thr) < 0.05) this.v = 0;
-    this.steer += (str - this.steer) * Math.min(1, dt * 8); const rate = clamp(this.v / (0.13 * S) * Math.tan(this.steer * 0.52), -2.5, 2.5) * (1 - 0.18 * Math.abs(this.v) / max); this.yaw -= rate * dt; const n = Math.max(1, Math.ceil(Math.abs(this.v) * dt / (0.02 * S)));
-    for (let i = 0; i < n; i++) this.nudge(dt / n, F, on); this.vel.set(-Math.sin(this.yaw) * this.v, 0, -Math.cos(this.yaw) * this.v); this.sway += (clamp(rate * this.v * 0.030, -0.10, 0.10) - this.sway) * Math.min(1, dt * 7); this.nod += (clamp(a * 0.012, -0.05, 0.05) - this.nod) * Math.min(1, dt * 7);
+  sim(dt, thr, str, F, on = {}, boost = false) {
+    const S = this.S; this.fast += ((boost && thr > 0 ? 1 : 0) - this.fast) * Math.min(1, dt * (boost ? 5 : 1.8)); const max = lerp(TOPV, BOOST, this.fast) * S; let a = 0; if (thr > 0.05) a = this.v < 0 ? 4.6 : (1.95 + 1.9 * this.fast) * thr * (1 - this.v / max * 0.86); else if (thr < -0.05) a = this.v > 0.02 ? -4.6 : 1.4 * thr * (1 + this.v / (max * 0.42)); else a = -Math.sign(this.v) * Math.min(1.15, Math.abs(this.v) / Math.max(dt, 1e-3)); this.v = clamp(this.v + a * S * 0.62 * dt, -max * 0.42, max); if (Math.abs(this.v) < 0.004 && Math.abs(thr) < 0.05) this.v = 0;
+    this.steer += (str - this.steer) * Math.min(1, dt * 9); const rate = clamp(this.v / (0.13 * S) * Math.tan(this.steer * 0.52), -2.75, 2.75) * (1 - 0.12 * Math.abs(this.v) / max); this.yaw -= rate * dt; const n = Math.max(1, Math.ceil(Math.abs(this.v) * dt / (0.02 * S)));
+    for (let i = 0; i < n; i++) this.nudge(dt / n, F, on); this.vel.set(-Math.sin(this.yaw) * this.v, 0, -Math.cos(this.yaw) * this.v); this.sway += (clamp(rate * this.v * 0.036, -0.13, 0.13) - this.sway) * Math.min(1, dt * 7); this.nod += (clamp(a * 0.012, -0.05, 0.05) - this.nod) * Math.min(1, dt * 7);
   }
   // one short step, with a round bumper at either end
   nudge(dt, F, on) {
@@ -57,7 +61,7 @@ export class Truck {
   // put the pieces where they belong this frame
   place(dt) {
     const S = this.S, on = this.runs, busy = this.runs && this.seat[0] >= 0; this.t += dt; const lame = this.has.wheel ? 0 : 1, sh = busy ? Math.sin(this.t * 58) * 0.0016 + Math.sin(this.t * 41) * 0.0012 : 0; this.root.position.copy(this.pos); this.root.quaternion.setFromAxisAngle(UP, this.yaw).multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), this.pitch + lame * -0.035)).multiply(_q2.setFromAxisAngle(_a.set(0, 0, 1), lame * -0.075));
-    this.body.rotation.set(this.nod + sh, 0, this.sway + sh * 1.4 + (this.wob || 0) * Math.sin(this.t * 22)); this.wob = Math.max(0, (this.wob || 0) - dt * 0.35); this.body.position.y = busy ? Math.abs(Math.sin(this.t * 29)) * 0.0005 * S : 0; this.turned += this.v * dt / (0.0165 * S); this.wheels.forEach((w, i) => { w.visible = i !== 1 || this.has.wheel; w.rotation.y = i < 2 ? -this.steer * 0.52 : 0; w.userData.spin.rotation.x = -this.turned; }); this.P.swheel.visible = this.has.swheel; this.key.visible = this.has.key; this.keyA += dt * (on && busy ? -(2.2 + Math.abs(this.v) * 3) : 0); this.key.rotation.z = this.keyA; this.lens.material.emissiveIntensity += ((on ? 2.6 : 0) - this.lens.material.emissiveIntensity) * Math.min(1, dt * 5);
+    this.body.rotation.set(this.nod + sh, 0, this.sway + sh * 1.4 + (this.wob || 0) * Math.sin(this.t * 22)); this.wob = Math.max(0, (this.wob || 0) - dt * 0.35); this.body.position.y = busy ? Math.abs(Math.sin(this.t * 29)) * 0.0005 * S : 0; this.turned += this.v * dt / (0.0165 * S); this.wheels.forEach((w, i) => { w.visible = i !== 1 || this.has.wheel; w.rotation.y = i < 2 ? -this.steer * 0.52 : 0; w.userData.spin.rotation.x = -this.turned; }); this.P.swheel.visible = this.has.swheel; this.key.visible = this.has.key; this.keyA += dt * (on && busy ? -(1.2 + Math.abs(this.v) * 3 + this.fast * 14) : 0); this.beam.visible = on; this.beam.material.opacity = 0.62 + 0.06 * Math.sin(this.t * 31) * (busy ? 1 : 0); this.key.rotation.z = this.keyA; this.lens.material.emissiveIntensity += ((on ? 2.6 : 0) - this.lens.material.emissiveIntensity) * Math.min(1, dt * 5);
     this.prey.pos.copy(this.pos).setY(this.pos.y + 0.05 * S); this.root.updateMatrixWorld(true);
   }
   show(on) { this.root.visible = on; }

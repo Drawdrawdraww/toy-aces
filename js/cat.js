@@ -16,8 +16,11 @@ export async function loadCat(url) {
 }
 
 export class Cat {
+  // the paw on the key: how high it is (0 on the key, 1 well clear) t seconds into her sleep. Every six and a half seconds, for easy, normal and ace
+  static LIFT = [3.4, 2.5, 1.9];
+  static lifted(t, level) { const P = 6.5, w = Cat.LIFT[level] || 2.5, u = (t % P + P) % P - (P - w); return u <= 0 ? 0 : sm(0, 0.40, u) * (1 - sm(w - 0.45, w, u)); }
   // asleep: a ring of cat. Hips and chest turned towards each other, rolled so that belly and paws are inside it, nose on the tail (metres; hips p, chest c)
-  static CURL = { p: [0.052, 0.074, 0.078], c: [0.052, 0.070, -0.070], pw: -0.95, cw: 0.95, roll: -0.75, cr: -1.15, pp: 0, cp: 0, bow: 0.030, nw: 0.75, neck: -0.75, hw: 2.15, hq: -0.10, hr: 0.25, f: [[-0.010, 0.0, -0.100, 0.4], [-0.035, 0.0, -0.075, 0.4], [-0.005, 0, 0.012, 1], [0.010, 0, 0.038, 1]], t: [-0.9, -0.34, -0.78, -0.40] };
+  static CURL = { p: [0.052, 0.074, 0.078], c: [0.052, 0.070, -0.070], pw: -0.95, cw: 0.95, roll: -0.75, cr: -1.15, pp: 0, cp: 0, bow: 0.030, nw: 0.75, neck: -0.75, hw: 2.15, hq: -0.10, hr: 0.25, f: [[-0.010, 0.0, -0.100, 0.4], [-0.035, 0.0, -0.075, 0.4], [-0.005, 0, 0.012, 1], [0.010, 0, 0.038, 1]], t: [-0.9, -0.34, 0.02, -0.38], k: [-0.160, 0, -0.030], yaw: 1.70 };
   constructor(data, S, Q, addDyn, G = null, floor = null) {
     this.G = G; this.floor = floor && new Floor(floor, S);
     this.S = S; this.Q = Q; const { J, A } = data; this.root = new THREE.Group(); this.root.visible = false;
@@ -55,7 +58,7 @@ export class Cat {
     // ---------- state ----------
     this.pos = new V3(); this.yaw = 0; this.vel = 0; this.state = ST.sit; this.t = 0; this.tgt = new V3(); this.look = new V3(0, 1, 5); this.phase = 0; this.time = 0; this.hop = 0; this.paw = 1; this.P = null; this.hy = this.hp = 0; this.blink = 3; 
     // what she is really doing; the fields above are only what is being drawn
-    this.L = { pos: new V3(), yaw: 0, vel: 0, state: ST.sit, t: 0, tgt: new V3(), look: new V3(0, 1, 5), hop: 0, paw: 1 }; this.path = null; this.rest_ = 3; this.cool = 3; this.wake = 0; this.hits = 0; this.hitT = 0; this.madAt = null; this.mad = 0; this.net = null; this.purr = 0;
+    this.L = { pos: new V3(), yaw: 0, vel: 0, state: ST.sit, t: 0, tgt: new V3(), look: new V3(0, 1, 5), hop: 0, paw: 1 }; this.path = null; this.rest_ = 3; this.cool = 3; this.wake = 0; this.hits = 0; this.hitT = 0; this.madAt = null; this.mad = 0; this.net = null; this.purr = 0; this.keyed = -1;
     this.len = {}; for (const [a, b] of [['fu', 'fl'], ['fl', 'fp'], ['hu', 'hl'], ['hl', 'hm'], ['hm', 'hp']]) for (const s of ['L', 'R']) this.len[a + s] = this.rest[a + s].distanceTo(this.rest[b + s]);
   }
   // ---------- poses: where the hips, the chest, the feet and the tail go (metres, she faces -z) ----------
@@ -73,7 +76,7 @@ export class Cat {
       const w = Math.sin(t * 13) * sm(0.15, 0.5, this.t); for (let i = 0; i < 4; i++) foot(i, X4[i], 0, Z4[i] + (i > 1 ? -0.035 : 0.02), i > 1 ? 0.35 : 0); P.py = 0.150; P.cy = 0.128; P.pp = -0.10; P.px = w * 0.011; P.roll = w * 0.10; P.hk = [0.35, 0.35]; P.neck = -0.45; tail(-0.75, -0.06, w * 0.10, Math.sin(t * 6) * 0.25);
     } else if (st === ST.pounce || st === ST.jump) this.leap(P, foot, tail, X4, Z4, st === ST.jump);
     else if (st === ST.sleep) { // curled up, chin on her paws, breathing slowly. She twitches when something disturbs her
-      const b = Math.sin(t * 1.15), tw = Math.max(0, Math.sin(t * 0.83) - 0.93) * 9 * (this.stir || 0); const C = Cat.CURL; for (let k = 0; k < 4; k++) foot(k, ...C.f[k]); P.hk = [1, 1]; P.curl = 1; P.px = C.p[0]; P.py = C.p[1] + b * 0.0030; P.pz = C.p[2]; P.cx = C.c[0]; P.cy = C.c[1] + b * 0.0046; P.cz = C.c[2]; P.pw = C.pw; P.cw = C.cw; P.roll = C.roll; P.cr = C.cr; P.pp = C.pp; P.cp = C.cp; P.bow = C.bow; P.nw = C.nw; P.neck = C.neck; P.hw = C.hw + tw * 0.05; P.hq = C.hq + b * 0.012; P.lid = 1; P.ear = 0.10 + tw * 0.5; tail(C.t[0], C.t[1], C.t[2] + tw * 0.10, C.t[3]);
+      const b = Math.sin(t * 1.15), tw = Math.max(0, Math.sin(t * 0.83) - 0.93) * 9 * (this.stir || 0); const C = Cat.CURL; for (let k = 0; k < 4; k++) foot(k, ...C.f[k]); if (this.keyed >= 0) { const u = Cat.lifted(this.t, this.keyed); foot(0, C.k[0], 0.004 + 0.042 * u, C.k[2] + 0.026 * u, 0.10 - 0.45 * u); } /* one paw on what she is guarding; now and then it lifts */ P.hk = [1, 1]; P.curl = 1; P.px = C.p[0]; P.py = C.p[1] + b * 0.0030; P.pz = C.p[2]; P.cx = C.c[0]; P.cy = C.c[1] + b * 0.0046; P.cz = C.c[2]; P.pw = C.pw; P.cw = C.cw; P.roll = C.roll; P.cr = C.cr; P.pp = C.pp; P.cp = C.cp; P.bow = C.bow; P.nw = C.nw; P.neck = C.neck; P.hw = C.hw + tw * 0.05; P.hq = C.hq + b * 0.012; P.lid = 1; P.ear = 0.10 + tw * 0.5; tail(C.t[0], C.t[1], C.t[2] + tw * 0.10, C.t[3]);
     } else if (st === ST.play) { // down on her elbows, back end up, batting at it with one paw and then the other
       const k = t * 5.2, s = Math.floor(k) & 1, u = k % 1, hit = Math.sin(Math.PI * Math.min(1, u * 1.35)); this.reach(_a); _a.x = clamp(_a.x, -0.13, 0.13); _a.z = clamp(_a.z, -0.27, -0.13); for (let i = 2; i < 4; i++) foot(i, X4[i] * 1.15, 0, Z4[i] + 0.005, 0.1); foot(1 - s, X4[1 - s] * 1.5, 0, -0.150, 0.1); foot(s, lerp(X4[s] * 1.4, _a.x, hit * 0.9), 0.012 + 0.058 * Math.sin(Math.PI * u) , lerp(-0.150, _a.z, hit), 0.5 * hit); P.py = 0.205; P.pp = -0.16; P.cy = 0.128 + 0.006 * hit; P.cz = -0.062; P.cp = -0.14; P.roll = (s ? -1 : 1) * 0.07 * hit; P.neck = -0.42; P.jaw = 0.12 * hit; P.lid = 0; tail(0.25, 0.10, Math.sin(t * 7) * 0.35, Math.sin(t * 5) * 0.2);
     } else if (st === ST.eat) { // head down over something delicious
@@ -191,7 +194,7 @@ export class Cat {
     this.say('swish', 1, 0.8);
   }
   strike(dt) {
-    const L = this.L, G = this.G, p = G.who(this.preyId), t = L.t; if (p && p.alive && t < HIT) { _a.copy(p.pos).addScaledVector(p.vel, HIT - t); L.tgt.lerp(_a, Math.min(1, dt * 9)); L.look.copy(p.pos); } this.turnTo(L.tgt, dt, 8);
+    const L = this.L, G = this.G, p = G.who(this.preyId), t = L.t; if (p && p.alive && t < HIT) { _a.copy(p.pos).addScaledVector(p.vel, HIT - t); L.tgt.lerp(_a, Math.min(1, dt * 9 * (this.brain ? this.brain.K.track : 1))); L.look.copy(p.pos); } this.turnTo(L.tgt, dt, 8);
     const k = this.dive ? sm(0.03, 0.40, t) : sm(0.03, 0.24, t); L.pos.lerpVectors(this.from, this.to, k).setY(this.dive ? this.from.y * (1 - sm(0.22, 0.56, t)) : this.from.y); L.hop = this.up * (t < 0.22 ? sm(0.03, 0.22, t) : Math.max(0, 1 - Math.pow((t - 0.22) / 0.34, 2)));
     if (!this.done && t >= HIT) { this.done = true; if (p && p.alive && !(p.inv > 0) && p.pos.distanceTo(L.tgt) < 0.17 + p.hitR * 0.6) { const v = new V3(L.paw ? -1 : 1, -0.15, -0.35).applyAxisAngle(Y, L.yaw).normalize().multiplyScalar(2.6); G.swat(p, v); } }
     if (t > 1.05) { L.hop = 0; if (this.dive) { this.spot = null; L.pos.y = 0; } else if (this.spot) L.pos.copy(this.from); this.cool = this.mad > 0 ? 0.9 : this.army ? rnd(9, 17) : rnd(2.2, 4.5); if (this.mad > 0) { L.state = ST.angry; L.t = 0; this.repath = 0; } else { this.settle(ST.sit); this.rest_ = rnd(1.5, 4); if (this.done && Math.random() < 0.35) L.state = ST.groom; } }
