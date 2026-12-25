@@ -15,7 +15,7 @@ export function guide(m, g, S, dt) { const f = g.foot, h = g.head, x = h.x - f.x
 // ---------- mission 3: the library ----------
 const TORCH = [[5.72, 10.34, Math.PI / 2], [2.95, 12.58, 0], [6.24, 11.92, 0.927]], ROBOT = [[6.95, 12.15], [3.05, 13.12], [6.85, 8.95]], TABLE = { x: 4.25, z: 11.0, w: 0.575, h: 0.44 }; // where the torch lies and which way it shines, where the robot stands, and the low table
 export const STRIKE = [[24, 8], [28, 6.5], [32, 5]]; // the clock strikes every so many seconds, for so many
-export const CALL = [13, 19, 25], BEAM = 1.70; // how many seconds at the dial the call takes, and how far the torch reaches (metres)
+export const CALL = [15, 25, 33], BEAM = 1.70; // how many seconds at the dial the call takes, and how far the torch reaches (metres)
 const BAYS = [0.0650, 0.0840, 0.1030], RADIO = [1.02, 7.44];
 
 export class Library {
@@ -83,7 +83,7 @@ export class Library {
 
 // ---------- mission 4: her dinner, and the bell ----------
 const FEED = [[-7.13, -3.05], [-7.13, -4.55], [-7.13, -0.35]], MARBLE = { x: 4.6, z: 1.0, d: 0.34, h: 0.42 };
-export const HANG = [4.5, 6.5, 8.5], REFILL = [12, 18, 24]; // how long it takes to hang the bell, and how long the feeder needs between two dinners
+export const HANG = [6, 10, 12.5], REFILL = [12, 18, 24]; // how long it takes to hang the bell, and how long the feeder needs between two dinners
 
 export class Finale {
   constructor(kit) {
