@@ -234,7 +234,9 @@ function takePickup(q, p) {
   if (q.k === 'power') { powers.give(p); return; } if (q.k === 'repair') { p.hp = Math.min(p.hpMax, p.hp + 50); } if (q.k === 'boost') p.boost = 1; if (q.k === 'rocket' && army.raid) p.bombs = Math.min(6, (p.bombs || 0) + 1); else if (q.k === 'rocket') { if (p === me) myRockets = Math.min(MAX_ROCKETS, myRockets + 1); else p.botRockets = Math.min(MAX_ROCKETS, (p.botRockets || 0) + 1); }
   if (p === me) { sound.ui1(q.k === 'repair' ? 'repair' : 'pickup', 0.6); hud.center({ repair: 'Hull patched', boost: 'Boost refilled', rocket: army.raid ? 'One bomb more' : 'Rocket loaded' }[q.k], 1.2); }
 }
+let pickOff = false;
 function updatePickups(dt) {
+  { const off = !!army.hold && !army.raid; if (off !== pickOff) { pickOff = off; for (const q of pickups) q.g.visible = !off && !q.taken; } if (off) return; } // nobody flies there, so nobody can fetch them
   for (const q of pickups) {
     if (q.taken) { if (now > q.taken) { q.taken = 0; q.g.visible = true; } continue; }
     q.g.rotation.y = now * 1.6 + q.i; q.g.position.y = q.p.y + Math.sin(now * 2 + q.i) * 0.025; if (Math.random() < dt * 5) fx.part(2, _a.set(rnd(-0.08, 0.08), rnd(-0.08, 0.08), rnd(-0.08, 0.08)).add(q.p), _b.set(0, 0.12, 0), 0.007, 0.9, { col: { repair: '#9fe08a', boost: '#7fd0ff', rocket: '#ffb557', power: '#4fe0d2' }[q.k], k: 2.4 });

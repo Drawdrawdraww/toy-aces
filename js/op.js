@@ -10,7 +10,7 @@ import { Sides, SIDES } from './sides.js?v=40';
 import { OpKit, Truck, Basket, House, Gate, Den, HQ, GATES, TOPV, turn } from './opkit.js?v=40';
 import { Prowl, WITS, MOOD } from './prowl.js?v=40';
 import { Cat } from './cat.js?v=40';
-import { Library, Finale, Flight, CALL, HANG, REFILL } from './opgear.js?v=40';
+import { Library, Finale, Flight, guide, CALL, HANG, REFILL } from './opgear.js?v=40';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0), I = (v, k) => Math.round(v * k);
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _q = new THREE.Quaternion(), M = 0.096 / 1.94, write = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } }, PISTOL = GUNS.findIndex(g => g.k === 'pistol');
@@ -132,13 +132,13 @@ export class Op extends Sides {
   ending(dt) { this.outT += dt; for (const m of this.A.men) m.inv = 9; if (this.outT > (this.mission === 3 ? 9.6 : 12.4)) this.done(1); }
   // footsteps: how far they carry (metres) and how loud they are
   steps(v) { return v > 0.42 ? [2.7, 0.36] : v > 0.21 ? [1.3, 0.22] : v > 0.06 ? [0.38, 0.05] : [0, 0]; }
-  done(w) { if (this.A.over) return; this.win = w; if (w === 1) { this.queue = this.story ? this.mission % LAST + 1 : this.mission; if (this.story) this.G.store.set('op.next', this.queue); if (this.mission === LAST) this.G.store.set('op.bell', 1); this.score = [0, this.mission, 0]; } else this.queue = this.mission; this.stars = this.rate(); this.A.end(); }
+  done(w) { if (this.A.over) return; this.win = w; if (w === 1) { this.queue = this.story ? this.mission % LAST + 1 : this.mission; if (this.story) this.G.store.set('op.next', this.queue); if (this.mission === LAST) this.G.store.set('op.bell', 1); this.score = [0, this.mission, 0]; } else this.queue = this.mission; this.stars = this.rate(); const film = this.phase === 9; this.A.end(); if (film) { this.A.cp = null; this.G.hud.center('', 0); } }
   rate() { let s = 3; if (this.caughtN) s--; if (this.caughtN > 2 || this.clock > [0, 600, 540, 660, 540][this.mission]) s--; return Math.max(1, s); }
 
   // what somebody does. The host checks that he can
   act(m, c, a = 0, b = 0, d = 0, x = 0, y = 0, z = 0) {
     const A = this.A, T = this.truck, S = this.S, i = A.men.indexOf(m); if (A.over || !m.alive) return; const near = r => T.gap(m.pos) < r * S;
-    if (c === 1 && a >= CELL) { const p = this.parts[a]; if (!p || p.done || p.by >= 0 || p.cargo >= 0 && T.gap(m.pos) > 0.22 * S || m.grabbed || (m.item ?? -1) >= 0 || !(p.cargo >= 0) && p.pos.distanceTo(m.feet) > 0.34 * S) return; if (p.inside) { if (a === CELL + 2 && this.lib.robot.toy && !this.lib.robot.toy.rest && !this.lib.robot.down) return; p.inside = false; this.gut(a - CELL, m); } p.cargo = -1; p.by = i; m.item = a; if (!p.found) { p.found = true; m.finds++; } this.say('got', i, a); if (a === BELL) this.sound('bigbell', m.pos, 0.6, 1); }
+    if (c === 1 && a >= CELL) { const p = this.parts[a]; if (!p || p.done || p.by >= 0 || p.cargo >= 0 && T.gap(m.pos) > 0.22 * S || m.grabbed || (m.item ?? -1) >= 0 || !(p.cargo >= 0) && (p.inside ? this.lib.home(a - CELL) : p.pos).distanceTo(m.feet) > 0.34 * S) return; if (p.inside) { if (a === CELL + 2 && this.lib.robot.toy && !this.lib.robot.toy.rest && !this.lib.robot.down) return; p.inside = false; this.gut(a - CELL, m); } p.cargo = -1; p.by = i; m.item = a; if (!p.found) { p.found = true; m.finds++; } this.say('got', i, a); if (a === BELL) this.sound('bigbell', m.pos, 0.6, 1); }
     else if (c === 1) { const p = this.bits[a]; if (this.mission !== 1 || !p || p.done || p.by >= 0 || m.grabbed || (m.item ?? -1) >= 0 || p.pos.distanceTo(m.feet) > (p.ride ? 0.34 : 0.22) * S) return; if (p.pawed && this.brain?.s === 'sleep' && Cat.lifted(this.G.cat.L.t, A.level) < 0.45) { this.brain.wake = 1.1; this.brain.quiet = 0; (this.brain.ear ||= new V3()).copy(m.pos); this.say('pat', i); return; } if (p.ride) this.sound('clank', p.pos, 0.5, 1.7); p.pawed = p.ride = false; p.by = i; m.item = a; m.finds++; this.say('got', i, a); }
     else if (c === 2 && m.item >= CELL) { const p = this.parts[m.item], W = this.lib.radio; if (this.mission !== 3 || m.item >= BELL || W.pos.distanceTo(m.feet) > 0.36 * S) return; p.done = true; p.by = -1; p.slot = W.n++; this.sound('mag_in', W.pos, 0.8, 0.75); this.brain?.heard(W.pos, 1.8, 0.06); this.say('charge', i, m.item); m.item = -1; if (W.n === 2) this.brain && (this.brain.cross = this.brain.K.walk * 0.6); }
     else if (c === 2) { const p = this.bits[m.item]; if (!p || !near(0.30)) return; p.done = true; p.by = -1; T.has[p.k] = true; this.brain?.heard(T.pos, 2.4, 0.07); this.say('fit', i, m.item); m.item = -1; if (this.bits.filter(q => q.done).length === 2) this.brain?.up(this.brain.K.walk * 1.3); }
@@ -273,7 +273,7 @@ export class Op extends Sides {
   // ---------- every frame ----------
   step(dt) {
     const A = this.A, G = this.G, T = this.truck, guest = A.guest, F = A.field, me = A.me, S = this.S; this.t += dt; if (!A.over) { if (!guest) this.rule(dt); this.mine(dt); } const d = A.men[T.seat[0]], mine = d === me && me && !A.over;
-    this.railway(dt); this.tune(dt);
+    this.railway(dt); this.tune(dt); if (this.gear && me?.alive && !me.grabbed && !(me.seat >= 0)) guide(me, this.gear, S, dt);
     const hooks = this.hooks ||= { gate: i => !this.gates[i].down, smash: (i, v) => { if (i === 0 && this.phase >= 2 && Math.abs(v) > 0.42 * S) { this.send(15, 0, Math.abs(v)); if (A.guest) this.gates[0].solid(false); } else if (this.t > (this.tapeT || 0)) { this.tapeT = this.t + 4; if (i === 1) G.hud.center('This one is taped shut.\nTry the other door', 2.4); } }, bump: v => { G.sound.play('clank', { pos: T.pos, vol: clamp(v, 0.3, 1), ref: 0.6, rate: 0.8 }); if (me.seat >= 0) A.shake = Math.min(1, A.shake + v * 0.5); if (!A.guest) this.brain?.heard(T.pos, 3, 0.08); } };
     if (T.runs && mine) { const I_ = G.keys, k = c => I_.has(c) ? 1 : 0, t = G.touch, free = !document.body.classList.contains('menu-open') || G.mode !== 'solo'; const thr = free ? clamp(k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') - t.sy, -1, 1) : 0, str = free ? clamp(k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') + t.sx, -1, 1) : 0; T.sim(dt, window.__drive ? window.__drive[0] : thr, window.__drive ? window.__drive[1] : str, F, hooks, window.__drive ? !!window.__drive[2] : !!(k('ShiftLeft') || k('Space') || t.boost)); if (k('KeyC') && !this.cabT) this.cab = !this.cab; this.cabT = k('KeyC'); if (k('KeyH') && this.t > this.honkT) { this.honkT = this.t + 0.8; this.send(14); } if (guest && (this.drvT = (this.drvT || 0) - dt) <= 0) { this.drvT = 0.033; this.send(13, T.yaw, T.v, T.steer, T.pos.x, T.pos.y, T.pos.z); } } else if (guest || (d && d.pup)) T.follow(dt); else T.sim(dt, 0, 0, F, hooks);
     T.place(dt); this.ty = T.yaw; if (Math.abs(T.v) > 0.03 || (T.runs && T.seat[0] >= 0)) { if (G.sound.every('motor', 0.115)) G.sound.play('clockwork', { pos: T.pos, vol: 0.42 + 0.5 * Math.min(1, Math.abs(T.v) / S), ref: 0.7, rate: 0.78 + 0.42 * Math.abs(T.v) / S }); if (Math.abs(T.v) > 0.5 && Math.random() < dt * 22 && G.fx.k > 0.4) { T.at(rnd(-0.03, 0.03), 0.004, 0.09, _a); G.fx.part(0, _a, _b.set(rnd(-0.03, 0.03), 0.03, rnd(-0.03, 0.03)), 0.008, 0.9, { grow: 3.4, col: '#cfc6b6', a: 0.16, drag: 2 }); } }
@@ -376,12 +376,12 @@ export class Op extends Sides {
   parade(m, dt) {
     const A = this.A, S = this.S, L = A.men.filter(q => !q.gone && q.alive), i = L.indexOf(m), n = L.length, t = this.outT || 0; m.vel.set(0, 0, 0); m.ground = true; m.crouch = 0; m.lean = 0; m.pitch = 0; m.seat = -1; m.grabbed = 0; m.inv = 9; m.troop.root.visible = true; void dt;
     if (this.mission === 3) { const W = this.lib.radio.pos; m.feet.set(W.x - (0.092 + 0.062 * i) * S, 0.002, W.z + (0.070 + 0.030 * (i % 2)) * S); m.yaw = Math.atan2(-(W.x + 0.02 * S - m.feet.x), -(W.z + 0.05 * S - m.feet.z)) + 0.15 * Math.sin(this.t * 1.3 + i); m.pitch = -0.08; }
-    else { const w = Math.min(0.105, 0.78 / Math.max(1, n - 1)), x = (i - (n - 1) / 2) * w, k = t > 4 ? Math.max(0, Math.sin(this.t * 6.4 + i * 1.7)) : 0; m.feet.set((HQ.x + 0.01 + x) * S, 0.002 + k * 0.026, (7.80 + 0.035 * (i % 2) - 0.10 * x * x) * S); m.yaw = x * 1.3 + 0.12 * Math.sin(this.t * 2 + i * 2); m.pitch = 0.12; m.ground = k < 0.05; }
+    else { const w = Math.min(0.066, 0.46 / Math.max(1, n - 1)), x = (i - (n - 1) / 2) * w, k = t > 4 ? Math.max(0, Math.sin(this.t * 6.4 + i * 1.7)) : 0; m.feet.set((HQ.x + 0.01 + x) * S, 0.002 + k * 0.026, (7.785 + 0.032 * (i % 2) - 0.25 * x * x) * S); m.yaw = x * 1.3 + 0.12 * Math.sin(this.t * 2 + i * 2); m.pitch = 0.12; m.ground = k < 0.05; }
     m.pos.copy(m.feet).setY(m.feet.y + 0.048); return true;
   }
   // what happens while the pictures run: voices, the plane, the parachute
   scene(dt) {
-    const A = this.A, G = this.G, S = this.S, F = this.flight ||= new Flight(this.kit_), was = this.sc ?? -1; if (A.over) { F.show(false); return; } if (A.guest) this.outT += dt; const t = this.sc = this.outT, at = v => was < v && t >= v, H = G.hud, snd = G.sound, c = G.cat, host = !A.guest, V = (x, y, z) => ({ x, y, z });
+    const A = this.A, G = this.G, S = this.S, F = this.flight ||= new Flight(this.kit_), was = this.sc ?? -1; if (A.over) { F.show(false); return; } if (A.guest) this.outT += dt; const t = this.sc = this.outT, at = v => was < v && t >= v, H = G.hud, snd = G.sound, c = G.cat, host = !A.guest, V = (x, y, z) => [x, y, z];
     if (this.mission === 3) {
       if (at(0.25)) { snd.play('voice', { pos: this.lib.radio.pos, vol: 1.2, ref: 1.4 }); H.center('“Headquarters, this is the air force.\nWe hear you, loud and clear.”', 2.7); } if (at(2.75)) snd.ui1('flypast', 0.9); if (at(3.6)) H.center('“One brass bell, coming down.\nYou know what to do with it.”', 3.2); if (at(3.4)) snd.play('voice', { pos: this.lib.radio.pos, vol: 0.9, ref: 1.6, rate: 1.05 }); if (at(6.9)) H.center('It has come down by the fire,\nright under her nose', 2.8);
       if (t > 2.7 && t < 6.8) F.fly([V(-7.4, 1.75, 6.75), V(-4.4, 1.35, 6.8), V(-1.6, 0.92, 6.85), V(0.7, 0.80, 6.65), V(2.6, 1.05, 6.8), V(5.6, 1.55, 6.9), V(9.6, 1.75, 6.9)], (t - 2.7) / 4.1, Math.sin((t - 2.7) * 1.9) * 0.22, dt); else F.plane.visible = false;
@@ -389,19 +389,21 @@ export class Op extends Sides {
     } else {
       if (host && c) { const L = c.L; if (!this.posed) { this.posed = true; c.path = null; c.spot = null; } L.pos.set(1.95 * S, 0, 3.30 * S); L.yaw = Math.PI + 0.10; L.vel = 0; L.hop = 0; L.state = 0; const sh = t > 0.9 && t < 2.3 ? Math.sin(t * 17) * 0.75 : 0; L.look.set((1.95 + sh + 0.15) * S, (t > 2.6 ? 0.10 : 0.34) * S, 4.4 * S); L.yaw += sh * 0.10; }
       if (at(0.5)) H.center('She shakes her head. It rings.\nShe sits still. She thinks about it.', 3.3); if (at(4.05)) { snd.ui1('fanfare', 0.8); H.center('Everybody home, and nobody in the basket', 3.4); } if (at(8.0)) snd.ui1('flypast', 0.9); if (at(8.5)) H.center('“Lovely bell, headquarters.\nWe can hear her from up here.”', 3.6); if (at(8.4)) snd.ui1('voice', 0.5);
-      if (t > 4 && t < 9.5 && G.fx.k > 0.2) for (let i = 0; i < 3; i++) if (Math.random() < dt * 34) G.fx.part(3, _a.set((HQ.x + rnd(-0.42, 0.42)) * S, 0.150 * S, (7.70 + rnd(-0.10, 0.10)) * S), _b.set(rnd(-0.12, 0.12), rnd(-0.02, 0.10), rnd(-0.12, 0.12)), rnd(0.0035, 0.0065), rnd(1.0, 1.9), { col: pick(['#e0483a', '#f2c14a', '#4a9fd8', '#7cc36a', '#f6efe0', '#e58ab8']), k: 1.1, g: 0.22, drag: 1.6 });
+      if (t > 3.9 && t < 8.1) G.fx.light(_a.set(0.52 * S, 0.21 * S, 7.46 * S), '#ffe6c2', 0.42, 14, 1.1); if (t > 4 && t < 9.5 && G.fx.k > 0.2) for (let i = 0; i < 3; i++) if (Math.random() < dt * 34) G.fx.part(3, _a.set((HQ.x + rnd(-0.24, 0.24)) * S, 0.155 * S, (7.72 + rnd(-0.09, 0.09)) * S), _b.set(rnd(-0.12, 0.12), rnd(-0.02, 0.10), rnd(-0.12, 0.12)), rnd(0.0035, 0.0065), rnd(1.0, 1.9), { col: pick(['#e0483a', '#f2c14a', '#4a9fd8', '#7cc36a', '#f6efe0', '#e58ab8']), k: 1.1, g: 0.22, drag: 1.6 });
       if (t > 8.0) F.fly([V(-7.4, 1.60, 6.8), V(-4.2, 1.25, 6.85), V(-1.4, 0.86, 6.90), V(0.8, 0.74, 6.62), V(2.8, 1.05, 6.8), V(5.8, 1.6, 6.9), V(9.6, 1.8, 6.9)], (t - 8.0) / 4.3, sm_(clamp((t - 9.3) / 1.5, 0, 1)) * Math.PI * 2, dt); else F.plane.visible = false;
     }
   }
+  // through a long lens: the plane fills the same piece of the picture, far or near
+  tele(e, l) { const F = this.flight, S = this.S; l.copy(F?.plane.visible ? F.plane.position : _a.set(-7 * S, 1.2 * S, 6.8 * S)); return clamp(2 * Math.atan(0.165 * S / Math.max(0.1, l.distanceTo(e))) * 57.3, 10, 60); }
   outro(dt, cam) {
     const S = this.S, t = this.outT || 0, A = this.A, V = (x, y, z, o) => o.set(x * S, y * S, z * S), F = this.flight, c = this.G.cat; document.body.classList.add('op-film'); let fov = 44; const e = _d, l = _e;
     if (this.mission === 3) {
       if (t < 2.7) { const u = t / 2.7; V(1.115 - 0.05 * u, 0.074, 7.700 - 0.03 * u, e); V(0.985, 0.046, 7.455, l); fov = 40; }
-      else if (t < 6.6) { V(0.62, 0.085, 7.50, e); l.copy(F?.plane.visible ? F.plane.position : V(-4, 1.2, 6.8, _a)); fov = 58; }
+      else if (t < 6.6) { V(0.62, 0.085, 7.42, e); fov = this.tele(e, l); }
       else { const u = (t - 6.6) / 3; V(3.62 + 0.10 * u, 0.60 - 0.05 * u, 2.28 - 0.16 * u, e); V(4.72, 0.52 + 0.22 * (1 - Math.min(1, u * 1.1)), 1.20, l); fov = 42; }
     } else if (t < 4) { const u = t / 4; const r = c ? c.ringAt(_a) : V(1.95, 0.24, 3.3, _a); e.copy(r).add(V(0.16 - 0.10 * u, -0.012, 0.50 - 0.07 * u, _b)); l.copy(r).add(V(0, 0.045, 0, _b)); fov = 40; }
-    else if (t < 8) { const u = (t - 4) / 4; V(0.40 + 0.34 * u, 0.080, 7.24 + 0.02 * u, e); V(0.61, 0.062, 7.90, l); fov = 54; }
-    else { V(0.52, 0.075, 7.46, e); l.copy(F?.plane.visible ? F.plane.position : V(-4, 1.2, 6.8, _a)); fov = 58; }
+    else if (t < 8) { const u = (t - 4) / 4; V(0.60 + 0.16 * u, 0.066, 7.44 + 0.01 * u, e); V(0.695, 0.044, 7.80, l); fov = 46; }
+    else { V(0.62, 0.085, 7.42, e); fov = this.tele(e, l); }
     if (this.cut !== (t < 2.7 ? 0 : t < 4 ? 1 : t < 6.6 ? 2 : t < 8 ? 3 : 4) || !this.lk) { this.cut = t < 2.7 ? 0 : t < 4 ? 1 : t < 6.6 ? 2 : t < 8 ? 3 : 4; (this.lk ||= new V3()).copy(l); } this.lk.lerp(l, 1 - Math.exp(-14 * dt)); cam.position.copy(e); cam.up.copy(UP); cam.lookAt(this.lk); cam.fov = fov; cam.updateProjectionMatrix(); A.hands.root.visible = false; A.cp = null; A.cl = null; return true;
   }
   // your own picture while she has you: from the front, so that you can see how pleased she is
@@ -409,7 +411,7 @@ export class Op extends Sides {
     if (this.phase === 9 && !this.A.over) return this.outro(dt, cam); if (this.cinema(dt, cam)) return true; if (this.third && !this.A.over && !window.__cab) return this.ride(dt, cam); this.eyeP = null;
     const A = this.A, m = A.me, c = this.G.cat; if (A.over || !m.alive || m.grabbed !== 1 || !c) { this.grab = 0; return false; } this.grab = (this.grab || 0) + dt; c.mouth(_a); const f = c.root.rotation.y, S = this.S; _b.set(-Math.sin(f), 0, -Math.cos(f)); _c.set(Math.cos(f), 0, -Math.sin(f)); const at = _d.copy(_a).addScaledVector(_b, 0.36 * S).addScaledVector(_c, (0.12 + 0.05 * Math.sin(this.t * 0.6)) * S); at.y = Math.max(0.05 * S, at.y - 0.07 * S); const h = A.field.hit(_a, at); if (h) at.copy(h.point).addScaledVector(h.normal, 0.01); this.vp ||= at.clone(); if (this.grab < 0.05 || this.vp.distanceTo(at) > 1.5) this.vp.copy(at); this.vp.lerp(at, 1 - Math.exp(-6 * dt)); cam.position.copy(this.vp); cam.up.copy(UP); cam.lookAt(_a.addScaledVector(_b, -0.03 * S)); cam.fov += (52 - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); A.hands.root.visible = false; A.cp = cam.position.clone(); A.cl = null; return true;
   }
-  orbit(o) { const S = this.S; if (this.win === 1 && this.mission === 4 && this.G.cat) { o.copy(this.G.cat.root.position).setY(0.24 * S); return 0.70 * S; } if (this.win === 1) { o.set(HQ.x * S, 0.07 * S, 7.70 * S); return 0.62 * S; } o.copy(this.basket.c).setY(0.08 * S); return 0.75 * S; }
+  orbit(o) { const S = this.S, s = Math.sin(this.t * 0.16) * 0.30; this.arc = undefined; if (this.win === 1 && this.mission === 4 && this.G.cat) { this.arc = 1.35 + s; o.copy(this.G.cat.root.position).setY(0.22 * S).add(_a.set(-0.38 * S, 0, 0)); return 0.90 * S; } if (this.win === 1 && this.mission === 3) { this.arc = 1.25 + s; o.copy(this.lib.radio.pos).setY(0.050 * S).add(_a.set(-0.185 * S, 0, 0.06 * S)); return 0.36 * S; } if (this.win === 1) { o.set(HQ.x * S, 0.07 * S, 7.70 * S); return 0.62 * S; } o.copy(this.basket.c).setY(0.08 * S); return 0.75 * S; }
 
   // ---------- telling everybody ----------
   // something happened: here, and on every friend's screen
