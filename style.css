@@ -488,3 +488,6 @@ body.op-film :is(#mates,#room-tag,#btn-board,#btn-menu){visibility:hidden}
 /* driving on a phone: the toys move to where the fire button was, and nothing covers the truck */
 body.touch.op.op-ride.on-foot #op-toys{right:calc(var(--sr) + 14px);width:calc(var(--u)*144);flex-wrap:wrap-reverse;justify-content:flex-end;gap:calc(var(--u)*12)}
 body.touch.op-ride #op-spring{top:auto;bottom:calc(var(--sb) + 10px)}
+/* the clock in the library: how long until it strikes, and how long it still will */
+#op-kit .tick{--p:0;margin-left:6px;background:radial-gradient(circle,rgba(14,10,7,.92) 58%,transparent 60%),conic-gradient(rgba(255,205,120,.95) calc(var(--p)*360deg),rgba(251,245,234,.16) 0);box-shadow:none}
+#op-kit .tick.loud{background:radial-gradient(circle,#7cc36a 58%,transparent 60%),conic-gradient(#c8f2a6 calc(var(--p)*360deg),rgba(251,245,234,.16) 0);animation:tick .35s linear infinite}#op-kit .tick.loud svg{stroke:#16240e}@keyframes tick{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
