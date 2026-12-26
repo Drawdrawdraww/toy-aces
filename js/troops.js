@@ -1,10 +1,10 @@
 // The plastic army men: how they run, aim, reload and flinch, and how they come apart.
 // Sizes in this file are a real soldier's metres; K shrinks them to 6 cm. The shapes come from tools/army.py.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=41';
-import { loadKit, PAINT, HASH } from './kit.js?v=41';
-import { Ragdoll, BREAK } from './ragdoll.js?v=41';
-import { loadTex } from './world.js?v=41';
+import { lit } from './shaders.js?v=42';
+import { loadKit, PAINT, HASH } from './kit.js?v=42';
+import { Ragdoll, BREAK } from './ragdoll.js?v=42';
+import { loadTex } from './world.js?v=42';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, PI = Math.PI;
 const sm = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _q = new Q4(), _q2 = new Q4(), _q3 = new Q4(), _m = new THREE.Matrix4();
@@ -48,7 +48,7 @@ const FROM = { head: 'chest', waist: 'spine', armL: 'chest', armR: 'chest', fore
 const BEYOND = { armL: ['foreL'], armR: ['foreR'], legL: ['footL'], legR: ['footR'], waist: ['legL', 'legR', 'footL', 'footR'] };
 
 export class Barracks {
-  static async load(G) { const T = n => loadTex('army/' + n, { srgb: false, flip: false, repeat: false }), [kit, ...M] = await Promise.all([loadKit('assets/army/kit.bin?v=41'), ...['man_n', 'man_d', 'hand_n', 'hand_d'].map(T)]); kit.maps = { man: M.slice(0, 2), hand: M.slice(2) }; return new Barracks(G, kit); }
+  static async load(G) { const T = n => loadTex('army/' + n, { srgb: false, flip: false, repeat: false }), [kit, ...M] = await Promise.all([loadKit('assets/army/kit.bin?v=42'), ...['man_n', 'man_d', 'hand_n', 'hand_d'].map(T)]); kit.maps = { man: M.slice(0, 2), hand: M.slice(2) }; return new Barracks(G, kit); }
   constructor(G, kit) {
     this.G = G; Object.assign(this, kit); const J = kit.extra.soldier; this.J = J; this.rest = {}; J.bones.forEach(([n, , x, y, z]) => { this.rest[n] = new V3(x, y, z); }); this.cuts = J.cuts.map(c => c[0]); this.groups = kit.info.man.groups;
     const R = this.rest, dir = (a, b) => new V3().subVectors(R[b], R[a]), AD = new V3(0.62, -0.785, 0).normalize(); this.len = { th: dir('thL', 'shL').length(), sh: dir('shL', 'ftL').length(), ua: dir('uaL', 'faL').length(), fa: dir('faL', 'haL').length() }; this.inv = {}; // rest direction of each limb, so a new direction gives its turn
@@ -116,7 +116,7 @@ export class Troop {
     const lq = new Q4().setFromAxisAngle(Y, this.leg + tl * 0.6 * mv), fwd = new V3(0, 0, -1).applyQuaternion(lq), cy = Math.cos(stt.yaw), sy = Math.sin(stt.yaw), o = this.o; let busy = this.foot.L.u < 1 || this.foot.R.u < 1;
     for (const [s, x, off] of [['L', -1, 0], ['R', 1, 0.5]]) {
       const hip = _b.subVectors(R['th' + s], R.pelvis).applyQuaternion(qP).add(P).clone(), F = this.foot[s], ft = new V3(), hm = new V3(x * (0.140 + 0.026 * this.rdy + cr * 0.03), 0.095, (s === 'L' ? -0.17 : 0.15) * (0.62 + 0.38 * this.rdy + cr * 0.7)); let toe = 0, fy = 0;
-      const w = _c.set((hm.x * cy + hm.z * sy) * K + stt.feet.x, 0, (-hm.x * sy + hm.z * cy) * K + stt.feet.z).clone(); if (!this.set || mv > 0.5) { F.p.copy(w); F.u = 1; F.yaw = stt.yaw; F.look = 1; } else if (F.u >= 1 && !busy && (F.p.distanceTo(w) > 0.17 * K || Math.abs(turn(stt.yaw - F.yaw)) > 0.5)) { F.a.copy(F.p); F.u = 0; F.y0 = F.yaw; busy = true; } if (F.u < 1) { F.u = Math.min(1, F.u + dt / 0.20); const e = F.u * F.u * (3 - 2 * F.u); F.p.copy(F.a).lerp(w, e); F.yaw = F.y0 + turn(stt.yaw - F.y0) * e; fy = Math.sin(F.u * PI) * 0.085; F.look = 1; } if (mv < 0.5 && F.look && F.u >= 1) { F.look = 0; F.to = this.ground(F, stt.feet); } F.h = (F.h || 0) + ((mv > 0.5 || air > 0.5 ? 0 : F.to || 0) - (F.h || 0)) * (1 - Math.exp(-dt * 14));
+      const w = _c.set((hm.x * cy + hm.z * sy) * K + stt.feet.x, 0, (-hm.x * sy + hm.z * cy) * K + stt.feet.z).clone(); if (!this.set || mv > 0.5 || stt.ride) { F.p.copy(w); F.u = 1; F.yaw = stt.yaw; F.look = 1; } else if (F.u >= 1 && !busy && (F.p.distanceTo(w) > 0.17 * K || Math.abs(turn(stt.yaw - F.yaw)) > 0.5)) { F.a.copy(F.p); F.u = 0; F.y0 = F.yaw; busy = true; } if (F.u < 1) { F.u = Math.min(1, F.u + dt / 0.20); const e = F.u * F.u * (3 - 2 * F.u); F.p.copy(F.a).lerp(w, e); F.yaw = F.y0 + turn(stt.yaw - F.y0) * e; fy = Math.sin(F.u * PI) * 0.085; F.look = 1; } if (mv < 0.5 && F.look && F.u >= 1) { F.look = 0; F.to = this.ground(F, stt.feet); } F.h = (F.h || 0) + ((mv > 0.5 || air > 0.5 || stt.ride ? 0 : F.to || 0) - (F.h || 0)) * (1 - Math.exp(-dt * 14));
       const px = (F.p.x - stt.feet.x) / K, pz = (F.p.z - stt.feet.z) / K; const idle = _d.set(px * cy - pz * sy, 0.095 + fy + F.h, px * sy + pz * cy).clone(), kneel = cr > 0.5 && s === 'R' ? cr * (1 - mv) : 0; idle.y += kneel * 0.05; // one knee nearly down
       gait((ph + off) % 1, cf, fA, fB, lift, o); ft.set(x * lerp(0.105, 0.062, gr), 0.095 + o[1], 0).applyQuaternion(lq); ft.x += dx * o[0]; ft.z += dz * o[0] + 0.02 * mv; toe = o[2] * PI / 180 * (0.55 + 0.45 * gr) * back; if (back < 0) toe = -toe * 0.55; ft.lerp(idle, 1 - mv); toe = lerp(kneel * 0.9, toe, mv);
       if (air > 0.01) { _d.set(x * 0.13, hipY - 0.60 + (s === 'L' ? 0.17 : -0.02), s === 'L' ? -0.20 : 0.22).applyQuaternion(lq); ft.lerp(_d, air); toe = lerp(toe, 0.55, air); } if (stt.slide) { ft.set(x * 0.13, 0.12, s === 'L' ? -0.78 : -0.42); toe = -0.3; }

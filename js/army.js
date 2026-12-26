@@ -2,22 +2,22 @@
 // come back as a plane that hunts the rest. The match ends when a third soldier earns his wings.
 // Alone against bots, or with friends in the bots' places (squad.js).
 import * as THREE from 'three';
-import { Field } from './field.js?v=41';
-import { Barracks, TALL, K } from './troops.js?v=41';
-import { segSeg } from './ragdoll.js?v=41';
-import { Hands } from './viewmodel.js?v=41';
-import { GUNS, RL, GLOW, RAD as DEG } from './guns.js?v=41';
-import { Debris, Flash, glass } from './debris.js?v=41';
-import { Fire } from './fire.js?v=41';
-import { Goo } from './goo.js?v=41';
-import { Playback } from './playback.js?v=41';
-import { Squad } from './squad.js?v=41';
-import { $ } from './hud.js?v=41';
-import { LEVELS, MOST } from './match.js?v=41';
-import { Hold } from './hold.js?v=41';
-import { Raid } from './raid.js?v=41';
-import { Op } from './op.js?v=41';
-import { U } from './shaders.js?v=41';
+import { Field } from './field.js?v=42';
+import { Barracks, TALL, K } from './troops.js?v=42';
+import { segSeg } from './ragdoll.js?v=42';
+import { Hands } from './viewmodel.js?v=42';
+import { GUNS, RL, GLOW, RAD as DEG } from './guns.js?v=42';
+import { Debris, Flash, glass } from './debris.js?v=42';
+import { Fire } from './fire.js?v=42';
+import { Goo } from './goo.js?v=42';
+import { Playback } from './playback.js?v=42';
+import { Squad } from './squad.js?v=42';
+import { $ } from './hud.js?v=42';
+import { LEVELS, MOST } from './match.js?v=42';
+import { Hold } from './hold.js?v=42';
+import { Raid } from './raid.js?v=42';
+import { Op } from './op.js?v=42';
+import { U } from './shaders.js?v=42';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0);
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _g = new V3(), _dir = new V3(), _p0 = new V3();
@@ -427,7 +427,7 @@ export class Army {
   }
   rails(m) { if (!m.alive || m.feet.y > 0.13 || this.G.world.rail.still) return; const S = this.G.world.S; for (const c of this.G.world.train) { const d = _a.subVectors(m.pos, c.position); if (Math.abs(d.x) > 0.3 || Math.abs(d.z) > 0.3) continue; d.applyAxisAngle(UP, -c.rotation.y); if (Math.abs(d.x) < 0.050 * S + 0.008 && Math.abs(d.z) < 0.112 * S) { const v = _b.set(Math.sign(d.x || 1) * 0.8, 0.8, -1).applyAxisAngle(UP, c.rotation.y).clone(); this.G.sound.play('thwack', { pos: m.pos, vol: 0.9 }); this.hurt(m, 300, 'train', { dir: v.normalize(), at: m.pos.clone(), bone: 'pelvis', zone: 1, n: 1, push: 1.1 }); return; } } }
   // what his body does this frame
-  act(m, dt) { if (this.raid) m.troop.gun.visible = !(m.post >= 0); if (this.op) { m.troop.gun.visible = this.op.armed(m); if (m.cap === 4 && this.op.phase !== 9) { m.troop.root.visible = false; return; } } m.troop.update(dt, { feet: m.feet, vel: m.vel, yaw: m.yaw, pitch: m.pitch, crouch: m.crouch > 0.5, air: !m.ground, reload: m.pup ? m.rlp || 0 : this.rl(m), sprint: m.dash, lean: m.lean || 0, pump: m.pump, bash: m.mel > 0 ? 0.56 - m.mel : 0, panic: m.grabbed === 1 ? 0.8 : m.burn > 0.12 ? Math.min(1, m.burn * 1.6) : 0, ready: m.pup ? (m.rdy ? 1 : 0) : !m.bot || m.ai?.tgt || m.rel || this.t - (m.loud ?? -9) < 1.6 || this.t - m.hurtT < 2.2 || (m.alert && this.t - m.alert.t < 2.5) ? 1 : 0 }, this.G.camera.position); }
+  act(m, dt) { if (this.raid) m.troop.gun.visible = !(m.post >= 0); if (this.op) { m.troop.gun.visible = this.op.armed(m); if (m.cap === 4 && this.op.phase !== 9) { m.troop.root.visible = false; return; } } m.troop.update(dt, { feet: m.feet, vel: m.vel, yaw: m.yaw, pitch: m.pitch, crouch: m.crouch > 0.5, ride: m.seat >= 0, air: !m.ground, reload: m.pup ? m.rlp || 0 : this.rl(m), sprint: m.dash, lean: m.lean || 0, pump: m.pump, bash: m.mel > 0 ? 0.56 - m.mel : 0, panic: m.grabbed === 1 ? 0.8 : m.burn > 0.12 ? Math.min(1, m.burn * 1.6) : 0, ready: m.pup ? (m.rdy ? 1 : 0) : !m.bot || m.ai?.tgt || m.rel || this.t - (m.loud ?? -9) < 1.6 || this.t - m.hurtT < 2.2 || (m.alert && this.t - m.alert.t < 2.5) ? 1 : 0 }, this.G.camera.position); }
   // smoke curls off a hot barrel
   wisps(dt) { for (const m of this.men) { if (!(m.hot > 0)) continue; m.hot = Math.max(0, m.hot - dt * 0.35); if (!m.alive || m.plane || m.cd > 0 || m.hot < 0.25 || Math.random() > dt * 26 * m.hot) continue; const me = m === this.me; if (!me && m.pos.distanceTo(this.G.camera.position) > 1.2) continue; const p = me ? this.hands.muzzle(this.G.camera, _a) : m.troop.muzzle(_a); this.G.fx.part(0, p, _b.set(rnd(-0.006, 0.006), rnd(0.025, 0.05), rnd(-0.006, 0.006)), 0.0011, rnd(0.6, 1.1), { grow: 5, col: '#e4dfd4', a: 0.20 * m.hot, drag: 1 }); } }
   // boots, bodies and puddles press the rug down
