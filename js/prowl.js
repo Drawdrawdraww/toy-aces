@@ -41,7 +41,7 @@ export class Prowl {
   get mood() { const s = this.s; if (s === 'trot' || this.supper) return MOOD.come; if (s === 'dine') return this.chew ? MOOD.chew : MOOD.peek; if (s === 'panic') return MOOD.panic; if (s === 'maul') return MOOD.busy; return s === 'sleep' ? (this.wake > 0.45 ? MOOD.stir : MOOD.sleep) : s === 'hunt' || s === 'aim' || s === 'paw' ? MOOD.hunt : s === 'carry' || s === 'drop' ? MOOD.carry : s === 'play' ? MOOD.busy : s === 'eat' ? MOOD.eat : s === 'light' ? MOOD.light : s === 'search' || s === 'look' || s === 'stare' || s === 'rouse' ? MOOD.look : MOOD.calm; }
 
   // ---------- eyes and ears ----------
-  speed(q) { if (q.truck) return Math.abs(this.O.truck.v) > 0.05 ? 0.62 : 0; if (q.seat >= 0) return 0; return Math.hypot(q.vel.x, q.vel.z) + (q.ground === false ? 0.2 : 0); }
+  speed(q) { if (q.truck) return Math.abs(this.O.truck.v) > 0.05 ? 0.62 : 0; if (q.seat >= 0) return 0; return Math.hypot(q.vel.x, q.vel.z) + (q.ground === false && (q.moved ?? 1) > 0.004 ? 0.2 : 0); /* wedged in between two things is not a leap */ }
   flat(p) { return Math.hypot(p.x - this.L.pos.x, p.z - this.L.pos.z); }
   eye(o) { const L = this.L; return o.copy(L.pos).setY(L.pos.y + (L.state === ST.lie || L.state === ST.sleep ? 0.17 : 0.31) * this.S); }
   sees(p) { this.eye(_eye); return this.G.world.clear(_eye, p) && this.O.A.field.clear(_eye, p); }
@@ -62,7 +62,7 @@ export class Prowl {
 
   // ---------- every frame ----------
   think(dt) {
-    const c = this.c, L = this.L, O = this.O; if (O.phase === 9) { L.t += dt; L.vel = 0; c.path = null; return; } L.t += dt; this.t += dt; this.cool -= dt; this.alarm = Math.max(0, (this.alarm || 0) - dt * 0.05); this.tired = Math.max(0, this.tired - dt); this.cross = Math.max(0, this.cross - dt); this.deaf = Math.max(0, (this.deaf || 0) - dt); if (this.s !== 'sleep') this.walkT -= dt; if (O.A.over) { L.vel *= 0.9; if (L.state === ST.walk || L.state === ST.angry || L.state === ST.carry) { c.path = null; L.state = ST.sit; } if (L.state === ST.pounce) c.strike(dt); return; }
+    const c = this.c, L = this.L, O = this.O; if (O.phase === 9) { L.t += dt; L.vel = 0; c.path = null; return; } L.t += dt; this.t += dt; if ((this.stirT = (this.stirT || 0) - dt) <= 0) { this.stirT = 0.1; for (const m of O.A.men) { if (!m.mp) m.mp = new V3(0, -9, 0); m.moved = m.mp.distanceTo(m.feet); m.mp.copy(m.feet); } } this.cool -= dt; this.alarm = Math.max(0, (this.alarm || 0) - dt * 0.05); this.tired = Math.max(0, this.tired - dt); this.cross = Math.max(0, this.cross - dt); this.deaf = Math.max(0, (this.deaf || 0) - dt); if (this.s !== 'sleep') this.walkT -= dt; if (O.A.over) { L.vel *= 0.9; if (L.state === ST.walk || L.state === ST.angry || L.state === ST.carry) { c.path = null; L.state = ST.sit; } if (L.state === ST.pounce) c.strike(dt); return; }
     if (L.state === ST.pounce) { c.strike(dt); if (L.state !== ST.pounce) this.landed(); return; } if (L.state === ST.jump) { const s = this.s; c.jumping(dt); if (L.state !== ST.jump && s === 'home' && this.m === 1) { this.to('sleep'); L.state = ST.sleep; L.t = 0; this.wake = 0.2; } else if (L.state !== ST.jump && !c.path) { L.state = ST.sit; } return; }
     if (this.supper && !this.got && !['carry', 'drop', 'aim', 'dine', 'trot', 'panic'].includes(this.s)) { /* nothing in the world is as important as dinner */ this.supper = false; if (this.toy) { this.toy.stale = O.t + 4; this.toy = null; } this.q = null; this.n.clear(); c.path = null; this.to('trot'); this.tries = 0; c.say('meow', 1.15, 1); O.say('supper'); }
     if (this.got && this.s !== 'carry' && this.s !== 'drop') { /* somebody came off the truck into her paws */ this.to('carry'); this.c.path = null; L.state = ST.carry; O.say('caught', this.got); }
@@ -125,7 +125,7 @@ export class Prowl {
     if (this.t > this.len) { this.perkUp = 0; if (this.meal <= 0) { F.food = 0; this.n.clear(); this.cool = 1.5; this.stay = rnd(2.4, 3.6); O.say('fed'); O.sound('purr', L.pos, 0.8, 1); this.to('look'); return; } this.chew = true; this.warned = false; this.t = 0; L.t = 0; this.len = rnd(...D.chew); O.say('chew'); }
   }
   // somebody fumbled at her neck while her head was up
-  felt(m) { if (this.s !== 'dine' || this.chew || this.t < (DINE[this.O.A.level] || DINE[1]).feel || !this.who(m)) return; this.O.say('felt', m); this.q = m; this.last.copy(m.pos); this.lost = 0; this.wait = 0.10; this.cool = 0; this.c.path = null; this.to('hunt'); this.O.spotted(m, true); }
+  felt(m) { if (this.s !== 'dine' || this.chew || this.t < (DINE[this.O.A.level] || DINE[1]).feel + (m === this.O.A.me ? 0 : 0.18) /* what a friend sees and does takes a moment to get here */ || !this.who(m)) return; this.O.say('felt', m); this.q = m; this.last.copy(m.pos); this.lost = 0; this.wait = 0.10; this.cool = 0; this.c.path = null; this.to('hunt'); this.O.spotted(m, true); }
   // it hangs. She runs from it, it runs with her
   panic_() { const L = this.L; this.supper = false; this.wild = true; this.q = null; this.toy = null; this.n.clear(); this.c.path = null; this.to('panic'); this.laps = 0; L.vel = 0; L.state = ST.perk; this.c.say('hiss', 1.1, 1); this.mad = (DINE[this.O.A.level] || DINE[1]).mad; }
   panic(dt) {
