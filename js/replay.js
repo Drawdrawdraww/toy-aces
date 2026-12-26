@@ -1,8 +1,8 @@
 // Kill replay: every device keeps the last few seconds of the fight, and can play them back from behind the plane that won it.
 // The real match carries on underneath; only the pictures change.
 import * as THREE from 'three';
-import { FX } from './fx.js?v=40';
-import { $ } from './hud.js?v=40';
+import { FX } from './fx.js?v=41';
+import { $ } from './hud.js?v=41';
 
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new V3(), _q = new THREE.Quaternion(), UP = new V3(0, 1, 0), clamp = THREE.MathUtils.clamp;
 const KEEP = 6, STEP = 1 / 40, BEFORE = 2.7, AFTER = 0.75;

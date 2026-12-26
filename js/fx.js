@@ -1,7 +1,7 @@
 // Effects: smoke, fire, sparks and dust as one batch of billboards, plus tracers, trails, scorch marks and flashes.
 import * as THREE from 'three';
-import { U } from './shaders.js?v=40';
-import { loadTex } from './world.js?v=40';
+import { U } from './shaders.js?v=41';
+import { loadTex } from './world.js?v=41';
 
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new THREE.Color(), rnd = (a, b) => a + Math.random() * (b - a), zero = new V3();
 // particle kinds: 0 smoke, 1 explosion film strip, 2 glow, 3 spark streak, 4 ring, 5 tongue of flame

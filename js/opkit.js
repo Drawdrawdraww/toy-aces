@@ -2,8 +2,8 @@
 // the sheet of cardboard that closes the playroom door until something heavy drives into it. The shapes come from tools/op_build.js.
 import * as THREE from 'three';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit } from './shaders.js?v=40';
-import { RaidKit } from './raidkit.js?v=40';
+import { lit } from './shaders.js?v=41';
+import { RaidKit } from './raidkit.js?v=41';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), UP = new V3(0, 1, 0), _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _q = new Q4(), _q2 = new Q4(), _m = new THREE.Matrix4();
 export const turn = d => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2;
@@ -84,7 +84,7 @@ export class Basket {
 // The house itself, up to knee height, and whatever a mission has put down. Behaves like one tree of triangles, as field.js expects.
 export class House {
   constructor(W, extra) {
-    if (!House.base || House.of !== W) { const S = W.S, cp = W.collision, box = [-8.4, 0.75, 7.9, 14.0].map(v => v * S), top = 0.72 * S, L = []; for (let i = 0; i < cp.length; i += 9) { if (Math.min(cp[i + 1], cp[i + 4], cp[i + 7]) > top) continue; const x0 = Math.min(cp[i], cp[i + 3], cp[i + 6]), x1 = Math.max(cp[i], cp[i + 3], cp[i + 6]), z0 = Math.min(cp[i + 2], cp[i + 5], cp[i + 8]), z1 = Math.max(cp[i + 2], cp[i + 5], cp[i + 8]); if (x1 > box[0] && x0 < box[1] && z1 > box[2] && z0 < box[3]) continue; /* field.js has those */ if (x0 > 10.7 * S || z0 > 8.5 * S) continue; for (let k = 0; k < 9; k++) L.push(cp[i + k]); } House.base = House.tree(L); House.of = W; }
+    if (!House.base || House.of !== W) { const S = W.S, cp = W.collision, box = [-8.4, 0.75, 7.9, 14.0].map(v => v * S), top = 0.72 * S, L = []; for (let i = 0; i < cp.length; i += 9) { if (Math.min(cp[i + 1], cp[i + 4], cp[i + 7]) > top) continue; const x0 = Math.min(cp[i], cp[i + 3], cp[i + 6]), x1 = Math.max(cp[i], cp[i + 3], cp[i + 6]), z0 = Math.min(cp[i + 2], cp[i + 5], cp[i + 8]), z1 = Math.max(cp[i + 2], cp[i + 5], cp[i + 8]); if (x1 > box[0] && x0 < box[1] && z1 > box[2] && z0 < box[3]) continue; /* field.js has those */ if (x0 > 10.7 * S || z0 > 14.0 * S) continue; for (let k = 0; k < 9; k++) L.push(cp[i + k]); } House.base = House.tree(L); House.of = W; }
     this.T = [House.base]; this.set(extra || []);
   }
   static tree(L) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(L), 3)); return new MeshBVH(g, { maxLeafTris: 8 }); }
