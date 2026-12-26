@@ -2,8 +2,8 @@
 // robot, the wireless their batteries are for, and a metre stick to walk up. The finale: her automatic feeder, her bowl, and the bell on its
 // parachute. The shapes come from tools/op_build.js; the rules are in op.js, and what she makes of it all is in prowl.js.
 import * as THREE from 'three';
-import { Den, HQ, turn } from './opkit.js?v=40';
-import { makePlaneMesh } from './plane.js?v=40';
+import { Den, HQ, turn } from './opkit.js?v=41';
+import { makePlaneMesh } from './plane.js?v=41';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), UP = new V3(0, 1, 0), sm = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), r3 = v => Math.round(v * 1e3) / 1e3;
 // a box one can stand on or bump into, as triangles in the world. M: where its middle is; the sizes are in metres

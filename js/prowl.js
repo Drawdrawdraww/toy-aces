@@ -2,7 +2,7 @@
 // moves; whoever stands quite still is just another toy. A dot of light, a ball of wool or a biscuit will take her mind off anything.
 // Runs on the host's computer only. The body, and how she walks and leaps, are in cat.js.
 import * as THREE from 'three';
-import { ST, Cat } from './cat.js?v=40';
+import { ST, Cat } from './cat.js?v=41';
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], turn = d => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2, _a = new V3(), _b = new V3(), _eye = new V3();
 // easy, normal, ace: how well she hears and sees, how long she remembers, how fast she runs, how long things amuse her
 export const WITS = [

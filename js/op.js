@@ -4,13 +4,13 @@
 // wireless. Mission 4: hang a bell on her collar. Whoever she catches ends up in the basket until a friend unties him.
 // The host's computer runs the cat, the prisoners and the rules (prowl.js); everybody moves his own soldier, and the driver drives.
 import * as THREE from 'three';
-import { GUNS } from './guns.js?v=40';
-import { $ } from './hud.js?v=40';
-import { Sides, SIDES } from './sides.js?v=40';
-import { OpKit, Truck, Basket, House, Gate, Den, HQ, GATES, TOPV, turn } from './opkit.js?v=40';
-import { Prowl, WITS, MOOD } from './prowl.js?v=40';
-import { Cat } from './cat.js?v=40';
-import { Library, Finale, Flight, guide, CALL, HANG, REFILL } from './opgear.js?v=40';
+import { GUNS } from './guns.js?v=41';
+import { $ } from './hud.js?v=41';
+import { Sides, SIDES } from './sides.js?v=41';
+import { OpKit, Truck, Basket, House, Gate, Den, HQ, GATES, TOPV, turn } from './opkit.js?v=41';
+import { Prowl, WITS, MOOD } from './prowl.js?v=41';
+import { Cat } from './cat.js?v=41';
+import { Library, Finale, Flight, guide, CALL, HANG, REFILL } from './opgear.js?v=41';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], UP = new V3(0, 1, 0), I = (v, k) => Math.round(v * k);
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _q = new THREE.Quaternion(), M = 0.096 / 1.94, write = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } }, PISTOL = GUNS.findIndex(g => g.k === 'pistol');
@@ -461,7 +461,7 @@ export class Op extends Sides {
     if (k === 'rings') { if (me) T(`It rings with every step!\n${touch ? 'Creep' : 'Creep with C'}, or stop and stuff it with wool`, 3.2); return true; } if (k === 'muffled') { if (me) T('Not a sound', 1.6); return true; }
     if (k === 'served') { if (this.A.guest) this.fin.serve(); H.feed(`${who} rang for dinner`, col); if (me) T('She is coming!\nHide until her head is in the bowl', 3.4); return true; } if (k === 'supper') { H.feed('Marmalade has heard her dinner', '#f09a4a'); return true; }
     if (k === 'dine') { H.medal('Head down'); if (this.parts[BELL].by === A.men.indexOf(A.me)) T(`Now! ${touch ? 'Hold the button' : 'Hold F'} at her collar.\nLet go and stand still when she looks up`, 4); else H.feed('Marmalade is eating', '#9fe08a'); return true; }
-    if (k === 'ears') { if (by(this.fin.at, 1.7)) { S.ui1('warn', 0.45); this.flash_(H, 'Careful'); } return true; } if (k === 'peek') { if (by(this.fin.at, 1.7)) { this.flash_(H, 'Freeze!'); S.ui1('warn', 0.8); } return true; } if (k === 'chew') { if (by(this.fin.at, 1.7)) this.flash_(H, 'Go on'); return true; }
+    if (k === 'ears') { if (this.G.cat) this.G.cat.prick = this.G.cat.time + 1.2; if (by(this.fin.at, 1.7)) { S.ui1('warn', 0.45); this.flash_(H, 'Careful'); } return true; } if (k === 'peek') { if (this.G.cat) this.G.cat.prick = 0; if (by(this.fin.at, 1.7)) { this.flash_(H, 'Freeze!'); S.ui1('warn', 0.8); } return true; } if (k === 'chew') { if (by(this.fin.at, 1.7)) this.flash_(H, 'Go on'); return true; }
     if (k === 'felt') { if (me) { T('She felt that!', 1.8); A.shake = 0.7; } return true; } if (k === 'fed') { H.feed('Her bowl is empty', '#f09a4a'); return true; }
     if (k === 'belled') { const c = this.G.cat; if (c) { c.bell.visible = true; c.loudBell = 1; } this.fin.on = true; H.medal('It is on!'); H.feed(`${who} hung the bell on her collar`, col); T('She hears herself, and she hates it.\nHome, everybody, quick!', 5); S.ui1('fanfare', 0.6); this.G.sound.play('bigbell', { pos: c ? c.ringAt(_a).clone() : this.fin.at, vol: 1.2, ref: 1.2 }); return true; }
     if (k === 'answer' || k === 'theend') { this.phase = 9; this.outT = 0; this.sc = -1; for (const e of ['fanfare']) S.ui1(e, 0.45); return true; } return false;

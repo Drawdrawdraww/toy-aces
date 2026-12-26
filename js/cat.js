@@ -2,8 +2,8 @@
 // Her body is one skinned mesh under a few layers of fur; every pose is worked out here, legs included.
 // The host's cat decides what to do; everyone else is told and plays the same moves.
 import * as THREE from 'three';
-import { lit } from './shaders.js?v=40';
-import { lighter } from './lod.js?v=40';
+import { lit } from './shaders.js?v=41';
+import { lighter } from './lod.js?v=41';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, X = new V3(1, 0, 0), Y = new V3(0, 1, 0), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const sm = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, rnd = (a, b) => a + Math.random() * (b - a);
@@ -112,7 +112,7 @@ export class Cat {
     } else if (st === ST.play) { // down on her elbows, back end up, batting at it with one paw and then the other
       const k = t * 5.2, s = Math.floor(k) & 1, u = k % 1, hit = Math.sin(Math.PI * Math.min(1, u * 1.35)); this.reach(_a); _a.x = clamp(_a.x, -0.13, 0.13); _a.z = clamp(_a.z, -0.27, -0.13); for (let i = 2; i < 4; i++) foot(i, X4[i] * 1.15, 0, Z4[i] + 0.005, 0.1); foot(1 - s, X4[1 - s] * 1.5, 0, -0.150, 0.1); foot(s, lerp(X4[s] * 1.4, _a.x, hit * 0.9), 0.012 + 0.058 * Math.sin(Math.PI * u) , lerp(-0.150, _a.z, hit), 0.5 * hit); P.py = 0.205; P.pp = -0.16; P.cy = 0.128 + 0.006 * hit; P.cz = -0.062; P.cp = -0.14; P.roll = (s ? -1 : 1) * 0.07 * hit; P.neck = -0.42; P.jaw = 0.12 * hit; P.lid = 0; tail(0.25, 0.10, Math.sin(t * 7) * 0.35, Math.sin(t * 5) * 0.2);
     } else if (st === ST.eat) { // head down over something delicious
-      const c = Math.sin(t * 11); for (let i = 0; i < 4; i++) foot(i, X4[i], 0, Z4[i] + (i < 2 ? 0.015 : 0)); P.py = 0.208; P.cy = 0.136; P.cz = -0.050; P.cp = -0.22; P.neck = -1.02; P.jaw = 0.16 + 0.14 * c; P.lid = 0.45; tail(0.45, 0.05, Math.sin(t * 1.9) * 0.18, 0.08);
+      const c = Math.sin(t * 11); for (let i = 0; i < 4; i++) foot(i, X4[i], 0, Z4[i] + (i < 2 ? 0.015 : 0)); P.py = 0.208; P.cy = 0.136; P.cz = -0.050; P.cp = -0.22; P.neck = -1.02; P.jaw = 0.16 + 0.14 * c; P.lid = 0.45; P.ear = 0.34; tail(0.45, 0.05, Math.sin(t * 1.9) * 0.18, 0.08); if (this.prick > this.time) { /* she has heard something: the chewing stops and the ears go up, a moment before the head does */ P.jaw = 0; P.lid = 0.05; P.ear = -0.42 + 0.12 * Math.sin(t * 34); P.neck = -0.94; tail(0.45, 0.05, 0, 0.02); }
     } else if (st === ST.lie) { // tucked up like a loaf
       foot(0, -0.040, 0, -0.105, 0.2); foot(1, 0.040, 0, -0.105, 0.2); foot(2, -0.056, 0, 0.075, 1); foot(3, 0.056, 0, 0.075, 1); P.hk = [1, 1]; P.py = 0.092 + br; P.pz = 0.125; P.cy = 0.098 + br * 1.5; P.cz = -0.045; P.neck = 0.42; P.lid = 0.62 + 0.25 * Math.sin(t * 0.4); tail(-1.0, -0.2, 0.55, 0.40);
     } else if (st === ST.perk) { // standing over her bowl, head up, listening

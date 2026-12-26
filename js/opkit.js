@@ -2,8 +2,8 @@
 // the sheet of cardboard that closes the playroom door until something heavy drives into it. The shapes come from tools/op_build.js.
 import * as THREE from 'three';
 import { MeshBVH } from './../lib/three-mesh-bvh.module.js';
-import { lit } from './shaders.js?v=40';
-import { RaidKit } from './raidkit.js?v=40';
+import { lit } from './shaders.js?v=41';
+import { RaidKit } from './raidkit.js?v=41';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), UP = new V3(0, 1, 0), _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _q = new Q4(), _q2 = new Q4(), _m = new THREE.Matrix4();
 export const turn = d => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2;
